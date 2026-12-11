@@ -42,8 +42,13 @@ const LENS_MIN_RADIUS: float = 72.0
 const LENS_MAX_RADIUS: float = 220.0
 const LENS_FEATHER_FRACTION: float = 0.35
 
-## A thin, low-alpha accent line marks the 50% feather boundary of the lens.
-const LENS_RING: rl.Color = rl.Color(r = 122, g = 217, b = 192, a = 96)
+## An embossed metallic rim at the 50% feather boundary: a dark outer edge,
+## a light band, then a top-left highlight and bottom-right shadow.  All of it is
+## cosmetic and is clipped to the image.
+const LENS_RIM: rl.Color = rl.Color(r = 226, g = 240, b = 234, a = 195)
+const LENS_RIM_DARK: rl.Color = rl.Color(r = 6, g = 12, b = 12, a = 145)
+const LENS_RIM_LIGHT: rl.Color = rl.Color(r = 250, g = 255, b = 252, a = 150)
+const LENS_RIM_SHADOW: rl.Color = rl.Color(r = 0, g = 0, b = 0, a = 105)
 
 ## GLSL 330 matches raylib's default vertex shader.  The built-in vertex shader
 ## supplies fragTexCoord; this fragment shader samples the sharp full texture
@@ -253,7 +258,42 @@ function draw_lens(
     rl.begin_scissor_mode(
         int<-fitted.x, int<-fitted.y, int<-fitted.width, int<-fitted.height
     )
-    rl.draw_circle_lines_ex(center, ring_radius, 1.25, LENS_RING)
+    # Embossed rim: dark outer edge, metallic band, then the offset highlight
+    # and shadow that make it read as a bevel rather than a flat outline.  A
+    # filled ring takes an explicit segment count; 128 keeps a 220-pixel rim
+    # smooth.
+    rl.draw_ring(
+        center, ring_radius - 3.0, ring_radius + 3.0, 0.0, 360.0, 128, LENS_RIM_DARK
+    )
+    rl.draw_ring(
+        center,
+        ring_radius - 2.0,
+        ring_radius + 2.0,
+        0.0,
+        360.0,
+        128,
+        LENS_RIM,
+    )
+    let upper = rl.Vector2(x = center.x - 1.0, y = center.y - 1.0)
+    rl.draw_ring(
+        upper,
+        ring_radius - 1.5,
+        ring_radius + 0.5,
+        0.0,
+        360.0,
+        128,
+        LENS_RIM_LIGHT,
+    )
+    let lower = rl.Vector2(x = center.x + 1.0, y = center.y + 1.0)
+    rl.draw_ring(
+        lower,
+        ring_radius - 0.5,
+        ring_radius + 2.5,
+        0.0,
+        360.0,
+        128,
+        LENS_RIM_SHADOW,
+    )
     rl.end_scissor_mode()
     return true
 
