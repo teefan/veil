@@ -21,12 +21,12 @@ project: the upstream defects it found were fixed in `mt-lang` and released as
 
 | Layer | Files | Responsibility |
 |---|---|---|
-| Core | `src/core/reveal.mt`, `mosaic.mt`, `scroll.mt`, `library.mt` | Pure reveal rules, mosaic geometry and tone mapping, scroll math, folder scan |
+| Core | `src/core/reveal.mt`, `mosaic.mt`, `scroll.mt`, `library.mt`, `window_state.mt` | Pure reveal rules, mosaic geometry and tone mapping, scroll math, folder scan, window-state parser |
 | Model | `src/model.mt` | Selection, filmstrip position, session settings, panic flag |
 | Media | `src/media/mosaics.mt`, `reveal_image.mt` | The only texture owners and the only `load_image` callers; the reveal also derives the 1/8 lens blur |
 | UI | `src/ui/layout.mt`, `draw.mt`, `script.mt` | Layout, all drawing, hidden-window input and screenshots |
-| App | `src/app.mt` | Input latch, reveal transitions, lazy decode, panic, finish |
-| Entry | `src/main.mt` | CLI, folder open, window flags, `std.app` run |
+| App | `src/app.mt` | Input latch, reveal transitions, lazy decode, panic, finish, window placement and persistence |
+| Entry | `src/main.mt` | CLI, folder open, window flags, state path, `std.app` run |
 
 The dependency direction is one-way: `main -> app -> ui/media -> model -> core`.
 `ui/draw.mt` imports the model and media types but not `app`, so the app can call
@@ -109,8 +109,18 @@ full image to the UI process.
 
 Every thumbnail cache is a copy of the thing the viewer is trying to hide.
 Veil's cache is in RAM only. The folder scan stores paths, not pixels. There is no
-config file, no recent list, and no log. The CLI folder is the only input, and it
-is never echoed in the window.
+image cache, recent list, or log. The only file is the four-integer window
+geometry (`$XDG_STATE_HOME/veil/window`); it holds no folder, filenames, or image
+data, and `--no-window-state` disables even that.
+
+## Window geometry
+
+`main` reads the state file, sets the initial window size, and starts hidden when
+a valid position is available. The first fixed step applies the position and
+shows the window, so there is no visible jump. A saved rectangle that no longer
+intersects a monitor is centred on the primary monitor and clamped to it.
+`finish` writes the geometry on normal interactive exits; scripted and headless
+runs use the default 1280x800 window and never read or write the file.
 
 ## Reveal state machine
 
@@ -149,6 +159,8 @@ OS pointer.
 - `tests/scroll_test.mt` — filmstrip visibility and selection clamping.
 - `tests/library_test.mt` — extension filter, hidden files, directories, sorting,
   empty and missing folders.
+- `tests/window_state_test.mt` — window-state parsing, negative positions,
+  malformed and out-of-range rejection.
 - `tests/model_test.mt` — selection, navigation lock, mosaic cycle, lens zoom
   clamping.
 - `tests/script_test.mt` — command parsing, held keys, wheel, pointer, right

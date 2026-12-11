@@ -8,9 +8,12 @@ import media.mosaics as mosaics
 import media.reveal_image as reveal_image
 import model
 import std.app as sapp
+import std.fs as fs
 import std.input as inp
+import std.path as path
 import std.raylib as rl
 import std.stdio as io
+import std.string as string
 import ui.draw as ui
 import ui.layout as layout
 import ui.script as script
@@ -19,6 +22,10 @@ import ui.script as script
 const NAV_REPEAT_DELAY: int = 18
 const NAV_REPEAT_RATE: int = 6
 
+## The smallest rectangle that counts as "the saved window is still visible".
+const MIN_VISIBLE_WIDTH: int = 160
+const MIN_VISIBLE_HEIGHT: int = 100
+
 public struct Config:
     ## Mosaic long-edge size in pixels.
     mosaic_dim: int
@@ -26,11 +33,25 @@ public struct Config:
     reveal_seconds: int
     ## Maximum number of tiny mosaic textures kept resident.
     mosaic_cache_capacity: int
+    ## Where to persist window geometry; an empty string disables persistence.
+    window_state_path: str
+    ## The saved window position; only meaningful when `place_window` is true.
+    window_x: int
+    window_y: int
+    ## Start hidden and apply the saved position before the first frame.
+    place_window: bool
 
 public struct App:
     viewer: model.Viewer
     mosaic_cache: mosaics.MosaicCache
     full_image: reveal_image.RevealImage
+    ## Persisted geometry path, owned for the session.  Empty disables saving.
+    window_state_path: string.String
+    window_x: int
+    window_y: int
+    ## True until the hidden startup has applied the saved position and shown
+    ## the window.
+    show_on_first_step: bool
     ## The last displayed-frame latch consumed by `step`.  `std.app` may run
     ## several fixed steps for one latched snapshot; one-shot keys and the wheel
     ## must only apply to the first.
@@ -74,10 +95,104 @@ public function open(folder: str, config: Config) -> Result[App, library.Library
         viewer = viewer,
         mosaic_cache = mosaics.MosaicCache.create(config.mosaic_cache_capacity),
         full_image = reveal_image.RevealImage.create(),
+        window_state_path = string.String.from_str(config.window_state_path),
+        window_x = config.window_x,
+        window_y = config.window_y,
+        show_on_first_step = config.place_window,
         last_latch_generation = -1,
         nav_cooldown = 0,
         cache_mosaic_dim = viewer.mosaic_dim,
     ))
+
+
+## The monitor with the largest overlap with a saved client rectangle, or -1
+## when less than `MIN_VISIBLE_WIDTH` x `MIN_VISIBLE_HEIGHT` would be visible.
+function monitor_for(x: int, y: int, width: int, height: int) -> int:
+    let count = rl.get_monitor_count()
+    var best = -1
+    var best_area: int = 0
+    var index: int = 0
+    while index < count:
+        let position = rl.get_monitor_position(index)
+        let monitor_width = rl.get_monitor_width(index)
+        let monitor_height = rl.get_monitor_height(index)
+        let right_edge = int<-position.x + monitor_width
+        let bottom_edge = int<-position.y + monitor_height
+        let left = if x > int<-position.x: x else: int<-position.x
+        let top = if y > int<-position.y: y else: int<-position.y
+        let right = if x + width < right_edge: x + width else: right_edge
+        let bottom = if y + height < bottom_edge: y + height else: bottom_edge
+        let overlap_width = if right > left: right - left else: 0
+        let overlap_height = if bottom > top: bottom - top else: 0
+        let area = overlap_width * overlap_height
+        if area > best_area:
+            best_area = area
+            best = index
+        index += 1
+    if best_area < MIN_VISIBLE_WIDTH * MIN_VISIBLE_HEIGHT:
+        return -1
+    return best
+
+
+## Apply the saved position to the hidden startup window and show it.  A saved
+## rectangle that no longer touches a monitor is centred on the primary monitor;
+## its size is clamped to that monitor so it cannot open larger than the screen.
+function show_saved_window(app: ref[App]) -> void:
+    app.show_on_first_step = false
+    let width = rl.get_screen_width()
+    let height = rl.get_screen_height()
+    let monitor = monitor_for(app.window_x, app.window_y, width, height)
+    let monitor_count = rl.get_monitor_count()
+    if monitor >= 0:
+        rl.set_window_position(app.window_x, app.window_y)
+    else if monitor_count > 0:
+        let position = rl.get_monitor_position(0)
+        let monitor_width = rl.get_monitor_width(0)
+        let monitor_height = rl.get_monitor_height(0)
+        var placed_width = width
+        var placed_height = height
+        if placed_width > monitor_width:
+            placed_width = monitor_width
+        if placed_height > monitor_height:
+            placed_height = monitor_height
+        if placed_width != width or placed_height != height:
+            rl.set_window_size(placed_width, placed_height)
+        rl.set_window_position(
+            int<-position.x + (monitor_width - placed_width) / 2,
+            int<-position.y + (monitor_height - placed_height) / 2,
+        )
+    rl.clear_window_state(rl.ConfigFlags.FLAG_WINDOW_HIDDEN)
+
+
+## Save the window rectangle on a normal interactive exit.  Scripted and
+## headless runs are skipped: their hidden window geometry is meaningless and a
+## gate must not write to the user's state file.  Fullscreen, maximized, and
+## minimized windows keep the previous normal geometry.
+function save_window_state(app: ref[App]) -> void:
+    if (
+        rl.is_window_fullscreen()
+        or rl.is_window_maximized()
+        or rl.is_window_minimized()
+    ):
+        return
+    let position = rl.get_window_position()
+    var text: str_buffer[96]
+    text.assign_format(f"#{rl.get_screen_width()} #{rl.get_screen_height()}")
+    text.append_format(f" #{int<-position.x} #{int<-position.y}\n")
+    let directory = path.dirname(app.window_state_path.as_str())
+    match fs.create_directories(directory):
+        Result.failure as failure:
+            var error = failure.error
+            error.release()
+            return
+        Result.success:
+            pass
+    match fs.write_text(app.window_state_path.as_str(), text.as_str()):
+        Result.failure as failure:
+            var error = failure.error
+            error.release()
+        Result.success:
+            pass
 
 
 ## One fixed step.  The privacy-critical transitions happen here:
@@ -86,6 +201,8 @@ public function open(folder: str, config: Config) -> Result[App, library.Library
 ## hold; the state machine only sees the combined boolean.
 public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -> void:
     let _ = dt
+    if app.show_on_first_step:
+        show_saved_window(ref_of(app))
     if app.viewer.panic:
         # A draw-time PANIC button sets the flag; route it through the same
         # wipe/hide/exit path as the keyboard.
@@ -256,6 +373,14 @@ public function draw(app: ref[App], frame: sapp.Frame) -> void:
 ## Release every texture before the window closes.  A headless run reports the
 ## leak counters; a non-zero return fails the smoke gate.
 public function finish(app: ref[App], headless_frames: int) -> int:
+    if (
+        app.window_state_path.len() > 0
+        and headless_frames == 0
+        and not script.active()
+        and not app.show_on_first_step
+        and not app.viewer.panic
+    ):
+        save_window_state(ref_of(app))
     let load_count = app.full_image.load_count
     let mosaic_live_count = app.mosaic_cache.live_count()
     let full_live_count = app.full_image.live_count()
@@ -263,6 +388,7 @@ public function finish(app: ref[App], headless_frames: int) -> int:
     app.full_image.release()
     app.mosaic_cache.release()
     app.viewer.release()
+    app.window_state_path.release()
     ui.release()
     # Read after release: closing the window while Space is held unloads here,
     # and the smoke must count that final unload rather than report a leak.

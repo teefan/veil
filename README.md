@@ -69,8 +69,10 @@ The consequences shape the whole app:
 - **Tone-mapped, not just downscaled.** Every mosaic pixel is quantized onto a
   fixed five-tone teal/cream ramp. Colour, skin tone, text edges, and smooth
   gradients do not survive; composition still reads.
-- **No disk cache, history, config, or recent list.** The folder and filenames
-  are never displayed. The app writes nothing.
+- **No disk cache, history, or recent list.** The only file Veil writes is the
+  four-integer window geometry (`$XDG_STATE_HOME/veil/window`); it holds no
+  folder, filenames, or pixels, and `--no-window-state` disables it. The folder
+  and filenames are never displayed.
 - **Panic is unconditional.** Esc/F12 hides the window, drops every texture, and
   exits without a confirmation dialog.
 
@@ -137,22 +139,26 @@ veil [options] <folder>
   --mosaic N           mosaic long-edge size (default 16)
   --reveal-seconds N   reveal lease per press, 0 disables (default 180)
   --fullscreen         start fullscreen
+  --no-window-state    do not remember window size or position
   -h, --help           show help
   -V, --version        show the version
 ```
 
-The folder is read only. Veil does not create thumbnails, logs, config, or a
-recent list, and it never changes the window title from `Veil`.
+The folder is read only. The only file Veil writes is the window-geometry state
+(`$XDG_STATE_HOME/veil/window`, disable with `--no-window-state`); there are no
+thumbnails, logs, folder paths, or recent list, and the window title never changes
+from `Veil`.
 
 ## What is in this repo
 
 | Path | Purpose |
 |---|---|
-| `src/main.mt` | CLI, window flags, `std.app` entry |
-| `src/app.mt` | Input latch, reveal transitions, lazy decode, panic, finish |
+| `src/main.mt` | CLI, window flags, state path, `std.app` entry |
+| `src/app.mt` | Input latch, reveal transitions, lazy decode, panic, finish, window placement |
 | `src/model.mt` | Selection, filmstrip position, settings, panic flag |
 | `src/core/reveal.mt` | The hold/release/focus/lease state machine |
 | `src/core/mosaic.mt` | Mosaic target size, duotone tone mapping, aspect-fit geometry |
+| `src/core/window_state.mt` | Window-geometry state parser |
 | `src/core/scroll.mt` | Filmstrip visibility and selection clamping |
 | `src/core/library.mt` | Top-level folder scan, extension filter, sort |
 | `src/media/mosaics.mt` | Bounded LRU of tiny mosaic textures |
@@ -160,7 +166,7 @@ recent list, and it never changes the window title from `Veil`.
 | `src/ui/layout.mt` | Top bar, rail, pane, footer geometry |
 | `src/ui/draw.mt` | All drawing, focus lens, Raygui theme, help overlay, screenshots |
 | `src/ui/script.mt` | Hidden-window scripted input and screenshot driver |
-| `tests/` | 6 files / 41 pure and in-language tests |
+| `tests/` | 7 files / 44 pure and in-language tests |
 | `design/privacy-model.md` | Threat model, guarantees, non-goals, texture audit |
 | `design/architecture.md` | Layers, data flow, why no shader cache, testing |
 | `design/mt-dogfooding.md` | The upstream defects Veil found and their fixes |
@@ -199,6 +205,9 @@ pointer is never read. It covers:
 6. panic with a texture wipe;
 7. a broken image that stays veiled;
 8. a 1,800-frame reveal/navigation soak.
+
+Scripted and headless runs use the default 1280x800 window and never read or
+write the window-state file, so the tour is deterministic.
 
 A headless run prints one line and exits 0:
 

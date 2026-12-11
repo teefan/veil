@@ -12,7 +12,8 @@ states the guarantee, the threat model, and the places where the guarantee stops
 > blur is unloaded with it.
 
 The guarantee is architectural, not a setting. There is no "show all" mode and
-no thumbnail cache on disk.
+no thumbnail cache on disk. The only on-disk value is the four-integer window
+geometry, which is not image or folder data.
 
 ## What Veil protects against
 
@@ -34,8 +35,9 @@ no thumbnail cache on disk.
   prevent the OS compositor or a phone camera from capturing a visible frame.
 - **An attacker with root, debugger, or GPU memory access.** A revealed texture
   is plain GPU memory. Veil is not a trusted-display system.
-- **Disk forensics.** Veil reads the original files and writes nothing; it does
-  not encrypt, delete, or sanitize the folder. Use disk encryption.
+- **Disk forensics.** Veil reads the original files and writes only the
+  four-integer window geometry; it does not encrypt, delete, or sanitize the
+  folder. Use disk encryption.
 - **A malicious image decoder.** Raylib's image loaders are C code. A malformed
   image could crash or exploit the process; the same risk exists in any viewer.
 - **A keylogger.** Space, the right mouse button, and Esc are normal input events.
@@ -100,7 +102,11 @@ reveal is held.
 
 - No thumbnail cache. A thumbnail is a full-pixel cache on disk, often synced
   and indexed by other software. Veil derives a tiny mosaic in RAM every session.
-- No recent list, history, bookmarks, or config. The folder comes from argv.
+- No recent list, history, or bookmarks. The folder comes from argv.
+- **Window geometry is the one persisted value.** Veil writes
+  `$XDG_STATE_HOME/veil/window` (or `$HOME/.local/state/veil/window`) with four
+  integers: width, height, x, y. It contains no folder, filenames, or pixels, and
+  `--no-window-state` disables it. There is no other config file.
 - No filename or folder path in the window title, filmstrip, or status line.
   The UI shows an index and, while revealed, the extension. Filenames can be as
   sensitive as pixels.
