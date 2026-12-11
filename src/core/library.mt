@@ -45,10 +45,16 @@ extending Library:
     ## with a supported image extension.  Hidden files (leading `.`) are skipped
     ## so editor swap files and dotfiles do not enter the viewer.
     public static function open(folder: str) -> Result[Library, LibraryError]:
-        var canonical = fs.canonicalize(folder) else:
-            return Result[
-                Library, LibraryError
-            ].failure(error = LibraryError.cannot_open)
+        var canonical: string.String
+        match fs.canonicalize(folder):
+            Result.success as payload:
+                canonical = payload.value
+            Result.failure as failure:
+                var error = failure.error
+                error.release()
+                return Result[
+                    Library, LibraryError
+                ].failure(error = LibraryError.cannot_open)
 
         var paths = vec.Vec[string.String].create()
         match fs.list_entries(canonical.as_str()):
