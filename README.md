@@ -12,9 +12,9 @@ subfolders into the same filmstrip, while the navigator still walks one folder a
 a time. **Esc** (or **F12**) is a panic quit: it hides the window, drops every
 texture, and exits.
 
-Written in **Milk Tea 0.29.7**, using `std.raylib`, `std.raygui`, and `std.app`.
+Written in **Milk Tea 0.29.8**, using `std.raylib`, `std.raygui`, and `std.app`.
 The compiler emits C; there is no hand-written C in the app. The upstream fixes
-are tagged `v0.29.5`, `v0.29.6`, and `v0.29.7`.
+are tagged `v0.29.5` through `v0.29.8`.
 
 ![Veil, veiled](docs/veiled.png)
 
@@ -265,7 +265,7 @@ memory matters.
 | `scripts/install-local.sh` | Release build + versioned `~/.local/bin/veil` link |
 | `scripts/make-demo-images.py` | Reproducible abstract demo folder |
 | `scripts/ui-tour.sh` | Hidden-window screenshots, navigator, recursive, lease, panic, broken, soak |
-| `toolchain.env` | Pinned Milk Tea 0.29.7 |
+| `toolchain.env` | Pinned Milk Tea 0.29.8 |
 
 ## Development
 
@@ -324,8 +324,8 @@ Veil is a first-party Milk Tea project. The language and `std/` are ours to
 change when the app exposes a real gap. The fixes land in `mt-lang` with tests,
 then `toolchain.env` moves.
 
-Six upstream defects found here are fixed in **0.29.5**, **0.29.6**, and
-**0.29.7**:
+Seven upstream defects found here are fixed in **0.29.5**, **0.29.6**,
+**0.29.7**, and **0.29.8**:
 
 1. **`std.fs` on a release install** failed with `vendored libuv source not found`
    because the libuv source was never fetched on demand. The prepare step now
@@ -351,6 +351,11 @@ Six upstream defects found here are fixed in **0.29.5**, **0.29.6**, and
    warning, then emitted `memcpy(values[0], ...)` and failed in C. It is now a
    hard `ref cannot be indexed directly; use read(ref)[index]` error; the valid
    `read(values)[index]` spelling is pinned by a test.
+7. **Builtin methods on a `ref[T]` receiver** matched only the concrete type.
+   `str_buffer` methods, `atomic`, `array.as_span`, `simd.with`, and struct
+   `.with` passed `mtc check` and emitted undeclared `*_ref_*` calls in C. The
+   dispatch predicates now unwrap `ref`/`own` and each lowering dereferences
+   the receiver; regressions cover all five families.
 
 One Raygui lifecycle quirk is documented, not patched upstream: style setup must
 happen after `InitWindow`. The navigator now loads a 20-pixel Inter/DejaVu atlas
@@ -366,7 +371,7 @@ for repros and regressions.
 - [x] Mosaic cache and transient full texture
 - [x] Raylib/Raygui UI, hold-to-reveal, lease, help, panic
 - [x] Hidden-window UI tour, screenshots, leak soak
-- [x] Six upstream fixes, released as 0.29.5 through 0.29.7
+- [x] Seven upstream fixes, released as 0.29.5 through 0.29.8
 - [x] Folder navigator: free navigation, `--root`, Tab folder list, Unicode names
 - [x] Optional recursive folder mode behind `--recursive`
 - [ ] Manual usability pass on a real photo library

@@ -255,7 +255,7 @@ renders names in a real TTF and also registers it with Raygui.
   with a warning and then fails in the C compiler (see the upstream table).
 
 
-## Upstream verification (pinned 0.29.7)
+## Upstream verification (pinned 0.29.8)
 
 Every API this design needs was exercised with a compiled probe against the
 installed compiler, not just read from the signatures.
@@ -273,13 +273,15 @@ installed compiler, not just read from the signatures.
 | Font load/measure/draw | `load_font_ex` with a codepoint array, `measure_text_ex`, and `draw_text_ex` all work. Static Inter, InterVariable, and DejaVu render Vietnamese; `Inter.ttc` silently falls back to the default font. |
 | UTF-8 slicing | `str.slice` enforces codepoint boundaries and traps on a mid-codepoint bound; `get_codepoint_count` counts UTF-8 codepoints correctly. Walk with `utf8_continuation_byte` before slicing. |
 | `ref[array]` indexing | **Fixed in 0.29.7:** direct `values[0]` on a `ref[array[T, N]]` is now a hard `ref cannot be indexed directly; use read(ref)[index]` error. `read(values)[0]` works and is the idiom to use. |
+| `ref[str_buffer]` methods | **Fixed in 0.29.8:** builtin methods on a `ref[T]` receiver now follow the documented auto-dereference. `label.assign(...)`, `atomic.add(...)`, `array.as_span()`, `simd.with()`, and struct `.with()` work through a ref instead of emitting undeclared `*_ref_*` calls. |
 | `ref[str_buffer[N]]` methods | **Open candidate:** calling `label.assign`/`append` through a `ref[str_buffer[N]]` parameter emits undeclared `*_ref_assign`/`*_ref_append` helpers. The app fills buffers in the caller instead; this should become a clear diagnostic or a working projection in a later compiler release. |
 | Non-UTF-8 names | **Fixed in 0.29.7:** one `0xFF` byte no longer fails the directory. Use `list_entries_lossy`; `Entries.skipped_non_utf8` carries the count. Strict `list_entries` still rejects the batch. |
 
 Both upstream gaps found by this design are fixed in 0.29.7: the lossy listing
-and the `ref[array]` diagnostic. The remaining traps are library behavior the app
-handles directly: raylib's silent default-font fallback for an unsupported TTF
-(including `.ttc`) and `str.slice`'s hard boundary check.
+and the `ref[array]` diagnostic. The later builtin-receiver gap is fixed in
+0.29.8. The remaining traps are library behavior the app handles directly:
+raylib's silent default-font fallback for an unsupported TTF (including `.ttc`)
+and `str.slice`'s hard boundary check (now documented).
 
 ## Module changes
 

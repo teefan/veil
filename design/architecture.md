@@ -6,7 +6,7 @@ general image framework.
 
 ## Stack
 
-- **Milk Tea 0.29.7** (`mtc`), emitting C.
+- **Milk Tea 0.29.8** (`mtc`), emitting C.
 - `std.app` for the window, fixed timestep, input latch, and smoke harness.
 - `std.raylib` for window, textures, drawing, and screenshots.
 - `std.raygui` for the panel, status bar, and reveal-lease progress bar.
@@ -15,7 +15,7 @@ general image framework.
 
 The compiler pin lives in `toolchain.env`. Veil is a first-party dogfooding
 project: the upstream defects it found were fixed in `mt-lang` and released as
-0.29.5, 0.29.6, and 0.29.7, not worked around in the app.
+0.29.5 through 0.29.8, not worked around in the app.
 
 ## Layers
 

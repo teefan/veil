@@ -1,12 +1,12 @@
 # Milk Tea dogfooding - Veil
 
-**Date:** 2026-12-11 · **Toolchain:** `mtc 0.29.7` (`mt-lang` commit `d5ae87a6`)
+**Date:** 2026-12-11 · **Toolchain:** `mtc 0.29.8` (`mt-lang` commit `f9ae7990`)
 **Context:** a privacy-first image viewer using `std.app`, `std.raylib`,
 `std.raygui`, `std.fs`, `std.path`, `std.string`, and `std.input`.
 
-Veil found six upstream defects and two library lifecycle quirks. The defects
-were fixed in `mt-lang` with regressions, released as 0.29.5, 0.29.6, and
-0.29.7, and pinned here. Nothing is forked or vendored into the app.
+Veil found seven upstream defects and two library lifecycle quirks. The defects
+were fixed in `mt-lang` with regressions, released as 0.29.5 through 0.29.8, and
+pinned here. Nothing is forked or vendored into the app.
 
 ## Findings
 
@@ -22,17 +22,18 @@ were fixed in `mt-lang` with regressions, released as 0.29.5, 0.29.6, and
 | 8 | The vendored raylib build defined only `PLATFORM_DESKTOP_GLFW` and `GRAPHICS_API_OPENGL_43`, so raylib's `config.h` kept JPEG, TGA, PSD, HDR, KTX, ASTC, PKM, and PVR disabled by default. `std.raylib.load_image` returned a 0x0 image for every JPEG. | **Blocking for real photo folders.** Veil advertised JPEG support and showed NO PREVIEW for every ordinary photo. | **Fixed in 0.29.6.** `prepare_vendored_raylib` defines `SUPPORT_FILEFORMAT_{TGA,JPG,PSD,HDR,KTX,ASTC,PKM,PVR}=1`. Regression: `test/mt/raylib_image_test.mt` loads an embedded JPEG. |
 | 9 | `fs.list_entries` validated every name and failed the whole directory on the first non-UTF-8 name. A single `0xFF` byte in a filename made a folder unreadable. | **Blocking for free folder navigation.** A system browser would refuse a folder because of one file it cannot represent as text. | **Fixed in 0.29.7.** `list_entries_lossy` skips such names and counts them in `Entries.skipped_non_utf8`; strict `list_entries` keeps its contract. Regression: `test/mt/fs_test.mt` creates a raw `0xFF` name through C stdio and checks both modes. |
 | 10 | `values[i]` on a `ref[array[T, N]]` typed as the whole array, emitted only a strict-types warning in `mtc check`, and failed in C with `memcpy(values[0], ...)`. | **Silent miscompile trap.** The natural spelling passed the front-end gate and produced invalid C. | **Fixed in 0.29.7.** The semantic analyzer reports `ref cannot be indexed directly; use read(ref)[index]`. Regression: `test/mt/diagnostics/ref_array_index.mt` plus the positive `test/mt/ref_array_test.mt`. |
+| 11 | Builtin methods on a `ref[T]` receiver matched only the concrete type. `buffer.assign(...)` inside a `ref[str_buffer[N]]` helper, `value.add(...)` on `ref[atomic[T]]`, `values.as_span()` on `ref[array]`, `values.with(...)` on `simd`, and `point.with(...)` on a struct all passed `mtc check` and emitted undeclared `*_ref_*` calls in C. | **Silent miscompile trap.** The manual promises method calls auto-dereference `ref[T]`, so the natural helper form failed only in the generated C. | **Fixed in 0.29.8.** The builtin dispatch predicates unwrap `ref`/`own`, and each lowering dereferences the receiver before using its value or address. Regressions cover str_buffer, atomic, ref-array span, simd, and struct `.with`; `path.extension` and `str.slice` documentation traps are also fixed. |
 
 ### Browsing pass
 
 The navigator implementation found one more compiler diagnostic gap, two
 library traps, and one app bug:
 
-- **Open candidate: `ref[str_buffer[N]]` methods.** Calling `label.assign` or
-  `label.append` through a `ref[str_buffer[N]]` parameter emits undeclared
-  `*_ref_assign` / `*_ref_append` helpers and fails in C. The app fills the
-  buffer in the caller instead. A later compiler release should either project
-  the builtin methods or reject the receiver with a clear diagnostic.
+- **Resolved in 0.29.8: `ref[str_buffer[N]]` methods.** Calling `label.assign`
+  or `label.append` through a `ref[str_buffer[N]]` parameter used to emit
+  undeclared `*_ref_assign` / `*_ref_append` helpers. The builtin method
+  dispatch now unwraps `ref`/`own` and dereferences the receiver; the same pass
+  fixed `atomic[T]`, `array.as_span()`, `simd.with()`, and struct `.with()`.
 - **Raylib `.ttc` fallback.** `load_font_ex` returns the default font for a font
   collection and `is_font_valid` still reports true. `ui/font.mt` accepts a
   candidate only when `baseSize` matches the request.
@@ -174,7 +175,67 @@ memcpy(values[1], 9, sizeof(values[1]));
 and the C compiler rejected the integer-to-pointer argument. The documented
 spelling `read(values)[0] = 7` works.
 
+### 11. Builtin method through a `ref` receiver
+
+```milk-tea
+function fill(buffer: ref[str_buffer[32]]) -> void:
+    buffer.assign("hello")
+    buffer.append_format(f" #{42}")
+
+function main() -> int:
+    var buffer: str_buffer[32]
+    fill(ref_of(buffer))
+    return 0
+```
+
+`mtc check -Werror` printed `checked ...` and exited 0. `mtc build` emitted:
+
+```c
+strbuf_ref_ref_assign(buffer, mt_str_lit_1);
+strbuf_ref_ref_append_format(buffer, __mt_fmt_str_1);
+```
+
+and the C compiler reported implicit declarations. The same shape failed for
+`atomic[T].add/load`, `ref[array].as_span()`, `simd.with()`, and struct
+`.with()`. The manual says method calls auto-dereference `ref[T]`; the builtin
+dispatch was checking the literal receiver type only.
+
 ## Resolutions
+
+### 0.29.8
+
+- **Finding 11.** The builtin receiver predicates now unwrap `ref` and `own`
+  (`is_str_buffer_type`, `is_atomic_type`, `is_array_receiver_type`,
+  `is_simd_receiver_type`), and the lowerings dereference the receiver before
+  using its value or address (`lower_atomic_method` uses the ref itself as the
+  atomic address; `lower_array_as_span`, `lower_simd_with_call`, and
+  `lower_with_call` copy the referent). The member-access dispatch now uses the
+  receiver predicates, so the builtin methods follow the same auto-deref rule
+  as ordinary methods.
+- **Docs.** `std.path.extension` now states that it includes the leading dot;
+  `std.str.slice` now states that both the start and the resulting end must be
+  UTF-8 boundaries. Both were discoverability traps recorded in this file.
+- **Tests.** `fmt_test.mt` exercises every `str_buffer` method through a
+  `ref[str_buffer[64]]`; `atomic_test.mt` covers store/add/sub/exchange/
+  compare_exchange/load through a ref; `ref_array_test.mt` covers
+  `ref[array].as_span()`; a new `simd_test.mt` covers `simd.with` through a
+  ref; `with_alias_test.mt` covers struct `.with()` through a ref.
+
+Validation:
+
+- `test/mt`: 175/175 files, 0 failed.
+- `projects/mtc`: 23/23 files, 0 failed.
+- `tools/bootstrap.sh`: stage2.c == stage3.c, self-test passed.
+- `tools/gates.sh --diff HEAD --run`: dev build, dev tests, refactor guard
+  (baseline refreshed for the added dispatch/deref lines), tools check, guard
+  tests, bootstrap, `test_mt` 175/0, split build, watch smoke, examples 318/0,
+  strict-types census 0, conformance 83/83, `golden_cli` 231/231,
+  `golden_diag` 546 files differ=0, `golden_lint` 730 files differ=0,
+  `golden_format` 961 files × 3 modes differ=0 (6 new files unrecorded).
+- `tools/release.sh --version 0.29.8 --refresh-seed`: artifact
+  `dist/mtc-0.29.8-linux-x86_64.tar.gz` (**4,035,238 B**, sha256
+  `8f678609...ea94d1b`), refreshed seed, `release_smoke` passed.
+
 
 ### 0.29.7
 
