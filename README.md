@@ -74,7 +74,7 @@ mtc build src/main.mt -o veil
 ./veil ~/Pictures/some-folder
 ```
 
-The folder must contain at least one supported image at the top level (PNG, JPG,
+The folder must contain at least one supported image at the top level (PNG, JPG/JPEG,
 BMP, TGA, GIF, QOI, HDR, PSD, DDS, KTX, ASTC, PKM, PVR). Hidden files and
 subdirectories are skipped in v0.1. A file that fails to decode shows
 `NO PREVIEW` and stays veiled.
@@ -129,7 +129,7 @@ recent list, and it never changes the window title from `Veil`.
 | `src/ui/layout.mt` | Top bar, rail, pane, footer geometry |
 | `src/ui/draw.mt` | All drawing, Raygui theme, help overlay, screenshots |
 | `src/ui/script.mt` | Hidden-window scripted input and screenshot driver |
-| `tests/` | 6 files of pure and in-language tests |
+| `tests/` | 6 files / 35 pure and in-language tests |
 | `design/privacy-model.md` | Threat model, guarantees, non-goals, texture audit |
 | `design/architecture.md` | Layers, data flow, why no shader cache, testing |
 | `design/mt-dogfooding.md` | The upstream defects Veil found and their fixes |
