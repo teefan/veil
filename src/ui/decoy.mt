@@ -3,7 +3,7 @@
 ## It is pure drawing.  There are no shell commands, no network, and no real
 ## system data.  The app drops every image texture before this module is drawn,
 ## so the decoy holds no photo pixels.  The return gestures are handled in
-## `app.step`; this module only owns the screen and its animation tick.
+## `app.step`; this module only owns the screen and its animation state.
 
 import std.app as sapp
 import std.raylib as rl
@@ -68,16 +68,119 @@ const PROCESS_LINES: array[str, 6] = array[str, 6](
     "1024  root   2.0    watchdog",
 )
 
-var tick: int = 0
+
+## A small LCG plus bounded random walks.  The seed comes from the frame when
+## the decoy is entered, so real entries vary while a fixed tour frame stays
+## reproducible for screenshots.
+struct Animation:
+    rng: uint
+    seeded: bool
+    network_offset: int
+    access_offset: int
+    network_countdown: int
+    access_countdown: int
+    cpu: int
+    memory: int
+    disk: int
+    network: int
+    bar_countdown: int
+    cursor_on: bool
+    cursor_countdown: int
+    progress: int
+    progress_countdown: int
+
+var animation: Animation
 
 
-## Restart the animation when the decoy is entered or left.
+## Restart the animation when the decoy is entered or left.  The first draw seeds
+## the LCG from the current frame index.
 public function reset() -> void:
-    tick = 0
+    animation = Animation()
+
+
+function next_random() -> uint:
+    animation.rng = animation.rng * 1664525u + 1013904223u
+    return animation.rng
+
+
+function clamp_int(value: int, low: int, high: int) -> int:
+    if value < low:
+        return low
+    if value > high:
+        return high
+    return value
+
+
+function seed_animation(frame_index: int) -> void:
+    var seed = uint<-frame_index * 1103515245u + 12345u
+    if seed == 0u:
+        seed = 0x7F3A5C11u
+    animation.rng = seed
+    animation.seeded = true
+    animation.network_offset = int<-next_random() % 18
+    animation.access_offset = int<-next_random() % 10
+    animation.network_countdown = 2 + int<-next_random() % 10
+    animation.access_countdown = 4 + int<-next_random() % 14
+    animation.cpu = 40 + int<-next_random() % 35
+    animation.memory = 45 + int<-next_random() % 35
+    animation.disk = 12 + int<-next_random() % 24
+    animation.network = 35 + int<-next_random() % 45
+    animation.bar_countdown = 2 + int<-next_random() % 8
+    animation.cursor_on = true
+    animation.cursor_countdown = 8 + int<-next_random() % 24
+    animation.progress = int<-next_random() % 100
+    animation.progress_countdown = 4 + int<-next_random() % 18
+
+
+function advance_animation() -> void:
+    animation.network_countdown -= 1
+    if animation.network_countdown <= 0:
+        animation.network_offset = (
+            animation.network_offset + 1 + int<-next_random() % 3
+        ) % int<-NETWORK_LINES.as_span().len
+        animation.network_countdown = 3 + int<-next_random() % 16
+
+    animation.access_countdown -= 1
+    if animation.access_countdown <= 0:
+        animation.access_offset = (
+            animation.access_offset + 1 + int<-next_random() % 2
+        ) % int<-ACCESS_LINES.as_span().len
+        animation.access_countdown = 5 + int<-next_random() % 18
+
+    animation.bar_countdown -= 1
+    if animation.bar_countdown <= 0:
+        animation.cpu = clamp_int(
+            animation.cpu + int<-next_random() % 9 - 4, 28, 98
+        )
+        animation.memory = clamp_int(
+            animation.memory + int<-next_random() % 9 - 4, 35, 96
+        )
+        animation.disk = clamp_int(
+            animation.disk + int<-next_random() % 9 - 4, 8, 44
+        )
+        animation.network = clamp_int(
+            animation.network + int<-next_random() % 11 - 5, 20, 99
+        )
+        animation.bar_countdown = 2 + int<-next_random() % 8
+
+    animation.cursor_countdown -= 1
+    if animation.cursor_countdown <= 0:
+        animation.cursor_on = not animation.cursor_on
+        animation.cursor_countdown = 5 + int<-next_random() % 30
+
+    animation.progress_countdown -= 1
+    if animation.progress_countdown <= 0:
+        if int<-next_random() % 9 == 0:
+            animation.progress = int<-next_random() % 100
+        else:
+            animation.progress = (animation.progress + 1 + int<-next_random() % 5) % 100
+        animation.progress_countdown = 3 + int<-next_random() % 18
 
 
 public function draw(frame: sapp.Frame) -> void:
-    tick += 1
+    if not animation.seeded:
+        seed_animation(frame.index)
+    advance_animation()
     let width = frame.width
     let height = frame.height
     rl.clear_background(DECOY_BG)
@@ -113,7 +216,7 @@ public function draw(frame: sapp.Frame) -> void:
     draw_panel(left, "NETWORK / INTRUSION")
     draw_panel(system, "SYSTEM")
     draw_panel(access, "ACCESS LOG")
-    draw_lines(left, NETWORK_LINES.as_span(), tick / 10, DECOY_SOFT)
+    draw_lines(left, NETWORK_LINES.as_span(), animation.network_offset, DECOY_SOFT)
     draw_system(system)
     draw_access(access)
     draw_bottom(width, height)
@@ -126,7 +229,7 @@ function draw_top_bar(width: int) -> void:
     let command = "root@localhost:~$ ./breach --target 10.0.0.1"
     rl.draw_text(command, 18, 10, 20, DECOY_GREEN)
     let cursor_x = 18 + rl.measure_text(command, 20) + 2
-    if tick / 24 % 2 == 0:
+    if animation.cursor_on:
         rl.draw_rectangle(cursor_x, 12, 8, 16, DECOY_GREEN)
     let status = "SESSION 0x7F3A | AES-256 | INTRUSION IN PROGRESS"
     let status_width = rl.measure_text(status, 10)
@@ -172,13 +275,13 @@ function draw_lines(
 function draw_system(rect: rl.Rectangle) -> void:
     let x = int<-rect.x + 12
     var y = int<-rect.y + 38
-    draw_bar(x, y, "CPU", 46 + (tick * 3) % 37)
+    draw_bar(x, y, "CPU", animation.cpu)
     y += 28
-    draw_bar(x, y, "MEM", 58 + (tick * 2) % 31)
+    draw_bar(x, y, "MEM", animation.memory)
     y += 28
-    draw_bar(x, y, "DISK", 18 + (tick) % 21)
+    draw_bar(x, y, "DISK", animation.disk)
     y += 28
-    draw_bar(x, y, "NET", 64 + (tick * 4) % 26)
+    draw_bar(x, y, "NET", animation.network)
     y += 34
     rl.draw_text("HEX TRACE", x, y, 10, DECOY_DIM)
     y += 16
@@ -223,7 +326,7 @@ function draw_access(rect: rl.Rectangle) -> void:
     var y = int<-rect.y + 34
     let line_height = 16
     let max_lines = (int<-rect.height - 38) / line_height
-    let offset = tick / 14
+    let offset = animation.access_offset
     var row: int = 0
     while row < max_lines:
         let index = (offset + row) % int<-ACCESS_LINES.as_span().len
@@ -261,12 +364,12 @@ function draw_bottom(width: int, height: int) -> void:
         10,
         DECOY_SOFT,
     )
-    let percent = (tick * 2) % 100
+    let percent = animation.progress
     let bar_width = width - 36
     rl.draw_rectangle(18, y + 28, bar_width, 4, DECOY_DARK)
     rl.draw_rectangle(18, y + 28, bar_width * percent / 100, 4, DECOY_GREEN)
     rl.draw_text("REC", width - 44, y + 8, 10, DECOY_RED)
-    if tick / 20 % 2 == 0:
+    if animation.cursor_on:
         rl.draw_circle(width - 12, y + 13, 3.0, DECOY_RED)
 
 

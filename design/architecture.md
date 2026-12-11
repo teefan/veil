@@ -134,10 +134,12 @@ A left-click on the photo pane sets `Viewer.decoy`, calls `full_image.veil()` an
 `mosaic_cache.drop_all()`, and gives the window a fake terminal title. While the
 decoy is active, `step` only handles panic and the double gestures; `draw`
 delegates the whole frame to `ui/decoy.mt`, which draws embedded ASCII text and no
-image data. Returning sets `Viewer.decoy = false`, locks the reveal with
-`RevealLock.decoy` until the final gesture press is released, restores the `Veil`
-title, and re-decodes the visible mosaics. The decoy is a cover, not a security
-boundary.
+image data. The animation uses a small LCG seeded from the entry frame, random
+hold intervals, and bounded random-walk bars; real entries vary, while a
+fixed-frame tour screenshot is reproducible. Returning sets `Viewer.decoy =
+false`, locks the reveal with `RevealLock.decoy` until the final gesture press is
+released, restores the `Veil` title, and re-decodes the visible mosaics. The decoy
+is a cover, not a security boundary.
 
 ## Reveal state machine
 
