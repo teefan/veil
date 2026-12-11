@@ -50,12 +50,18 @@ const LENS_RIM_DARK: rl.Color = rl.Color(r = 6, g = 12, b = 12, a = 145)
 const LENS_RIM_LIGHT: rl.Color = rl.Color(r = 250, g = 255, b = 252, a = 150)
 const LENS_RIM_SHADOW: rl.Color = rl.Color(r = 0, g = 0, b = 0, a = 105)
 
+## The upscaler used when the lens magnifies past the source density.  Lanczos3
+## is the default; bicubic remains available by changing this constant.
+const LENS_FILTER_BICUBIC: int = 0
+const LENS_FILTER_LANCZOS3: int = 1
+const LENS_UPSCALER: int = LENS_FILTER_LANCZOS3
+
 ## GLSL 330 matches raylib's default vertex shader.  The built-in vertex shader
 ## supplies fragTexCoord; this fragment shader samples the sharp full texture
 ## inside the circle and the 1/8 blurred texture outside it, with a smoothstep
 ## feather.  The full texture is bound to texture0 by the draw call.
 # lint: ignore(line-too-long)
-const LENS_FRAGMENT_SHADER: cstr = c"#version 330\nin vec2 fragTexCoord;\nout vec4 finalColor;\nuniform sampler2D texture0;\nuniform sampler2D blurTexture;\nuniform vec2 imageSize;\nuniform vec2 lensOrigin;\nuniform vec2 lensSize;\nuniform vec2 lensCenter;\nuniform float lensRadius;\nuniform float lensFeather;\nuniform float lensZoom;\n\nvec4 cubic(float v) {\n    vec4 n = vec4(1.0, 2.0, 3.0, 4.0) - v;\n    vec4 s = n * n * n;\n    float x = s.x;\n    float y = s.y - 4.0 * s.x;\n    float z = s.z - 4.0 * s.y + 6.0 * s.x;\n    float w = 6.0 - x - y - z;\n    return vec4(x, y, z, w) * (1.0 / 6.0);\n}\n\nvec3 textureBicubic(sampler2D tex, vec2 uv, vec2 texSize) {\n    vec2 texel = 1.0 / texSize;\n    uv = uv * texSize - 0.5;\n    vec2 f = fract(uv);\n    uv -= f;\n    vec4 xc = cubic(f.x);\n    vec4 yc = cubic(f.y);\n    vec4 c = uv.xxyy + vec4(-0.5, 1.5, -0.5, 1.5);\n    vec4 s = vec4(xc.xz + xc.yw, yc.xz + yc.yw);\n    vec4 offset = c + vec4(xc.yw, yc.yw) / s;\n    offset = clamp(offset * texel.xxyy, vec4(0.0), vec4(1.0));\n    vec4 s0 = texture(tex, offset.xz);\n    vec4 s1 = texture(tex, offset.yz);\n    vec4 s2 = texture(tex, offset.xw);\n    vec4 s3 = texture(tex, offset.yw);\n    float sx = s.x / (s.x + s.y);\n    float sy = s.z / (s.z + s.w);\n    return mix(mix(s3, s2, sx), mix(s1, s0, sx), sy).rgb;\n}\n\nvoid main() {\n    vec2 uv = fragTexCoord;\n    vec2 screen = lensOrigin + uv * lensSize;\n    vec2 center = (lensCenter - lensOrigin) / lensSize;\n    vec2 lens = clamp(center + (uv - center) / lensZoom, vec2(0.0), vec2(1.0));\n    float sourcePerPixel = (imageSize.x / lensSize.x) / lensZoom;\n    vec3 sharp;\n    if (sourcePerPixel < 1.0) {\n        sharp = textureBicubic(texture0, lens, imageSize);\n    } else {\n        sharp = texture(texture0, lens).rgb;\n    }\n    vec3 blurred = texture(blurTexture, uv).rgb;\n    float mask = smoothstep(lensRadius - lensFeather, lensRadius, distance(screen, lensCenter));\n    finalColor = vec4(mix(sharp, blurred, mask), 1.0);\n}\n"
+const LENS_FRAGMENT_SHADER: cstr = c"#version 330\nin vec2 fragTexCoord;\nout vec4 finalColor;\nuniform sampler2D texture0;\nuniform sampler2D blurTexture;\nuniform vec2 imageSize;\nuniform vec2 lensOrigin;\nuniform vec2 lensSize;\nuniform vec2 lensCenter;\nuniform float lensRadius;\nuniform float lensFeather;\nuniform float lensZoom;\nuniform int lensFilter;\n\nvec4 cubic(float v) {\n    vec4 n = vec4(1.0, 2.0, 3.0, 4.0) - v;\n    vec4 s = n * n * n;\n    float x = s.x;\n    float y = s.y - 4.0 * s.x;\n    float z = s.z - 4.0 * s.y + 6.0 * s.x;\n    float w = 6.0 - x - y - z;\n    return vec4(x, y, z, w) * (1.0 / 6.0);\n}\n\nvec3 textureBicubic(sampler2D tex, vec2 uv, vec2 texSize) {\n    vec2 texel = 1.0 / texSize;\n    uv = uv * texSize - 0.5;\n    vec2 f = fract(uv);\n    uv -= f;\n    vec4 xc = cubic(f.x);\n    vec4 yc = cubic(f.y);\n    vec4 c = uv.xxyy + vec4(-0.5, 1.5, -0.5, 1.5);\n    vec4 s = vec4(xc.xz + xc.yw, yc.xz + yc.yw);\n    vec4 offset = c + vec4(xc.yw, yc.yw) / s;\n    offset = clamp(offset * texel.xxyy, vec4(0.0), vec4(1.0));\n    vec4 s0 = texture(tex, offset.xz);\n    vec4 s1 = texture(tex, offset.yz);\n    vec4 s2 = texture(tex, offset.xw);\n    vec4 s3 = texture(tex, offset.yw);\n    float sx = s.x / (s.x + s.y);\n    float sy = s.z / (s.z + s.w);\n    return mix(mix(s3, s2, sx), mix(s1, s0, sx), sy).rgb;\n}\n\nfloat sinc(float x) {\n    if (abs(x) < 0.0001) {\n        return 1.0;\n    }\n    float pix = 3.14159265 * x;\n    return sin(pix) / pix;\n}\n\nfloat lanczos3(float x) {\n    float ax = abs(x);\n    if (ax >= 3.0) {\n        return 0.0;\n    }\n    return sinc(x) * sinc(x / 3.0);\n}\n\nvec3 textureLanczos3(sampler2D tex, vec2 uv, vec2 texSize) {\n    vec2 texel = 1.0 / texSize;\n    vec2 coord = uv * texSize;\n    vec2 base = floor(coord);\n    vec2 f = coord - base;\n    vec3 sum = vec3(0.0);\n    float total = 0.0;\n    for (int j = -3; j <= 3; ++j) {\n        float wy = lanczos3(float(j) + 0.5 - f.y);\n        for (int i = -3; i <= 3; ++i) {\n            float wx = lanczos3(float(i) + 0.5 - f.x);\n            float w = wx * wy;\n            vec2 suv = clamp((base + vec2(float(i), float(j)) + 0.5) * texel, vec2(0.0), vec2(1.0));\n            sum += texture(tex, suv).rgb * w;\n            total += w;\n        }\n    }\n    return clamp(sum / total, vec3(0.0), vec3(1.0));\n}\n\nvoid main() {\n    vec2 uv = fragTexCoord;\n    vec2 screen = lensOrigin + uv * lensSize;\n    vec2 center = (lensCenter - lensOrigin) / lensSize;\n    vec2 lens = clamp(center + (uv - center) / lensZoom, vec2(0.0), vec2(1.0));\n    float sourcePerPixel = (imageSize.x / lensSize.x) / lensZoom;\n    vec3 sharp;\n    if (sourcePerPixel < 1.0) {\n        if (lensFilter == 1) {\n            sharp = textureLanczos3(texture0, lens, imageSize);\n        } else {\n            sharp = textureBicubic(texture0, lens, imageSize);\n        }\n    } else {\n        sharp = texture(texture0, lens).rgb;\n    }\n    vec3 blurred = texture(blurTexture, uv).rgb;\n    float mask = smoothstep(lensRadius - lensFeather, lensRadius, distance(screen, lensCenter));\n    finalColor = vec4(mix(sharp, blurred, mask), 1.0);\n}\n"
 
 
 struct LensShader:
@@ -69,6 +75,7 @@ struct LensShader:
     feather_location: int
     zoom_location: int
     image_size_location: int
+    filter_location: int
     blur_location: int
 
 var lens: LensShader
@@ -151,6 +158,7 @@ function ensure_lens_shader() -> bool:
     lens.feather_location = rl.get_shader_location(lens.shader, "lensFeather")
     lens.zoom_location = rl.get_shader_location(lens.shader, "lensZoom")
     lens.image_size_location = rl.get_shader_location(lens.shader, "imageSize")
+    lens.filter_location = rl.get_shader_location(lens.shader, "lensFilter")
     lens.blur_location = rl.get_shader_location(lens.shader, "blurTexture")
     return true
 
@@ -246,6 +254,13 @@ function draw_lens(
         lens.image_size_location,
         image_size,
         int<-rl.ShaderUniformDataType.SHADER_UNIFORM_VEC2,
+    )
+    let filter_value = LENS_UPSCALER
+    rl.set_shader_value(
+        lens.shader,
+        lens.filter_location,
+        filter_value,
+        int<-rl.ShaderUniformDataType.SHADER_UNIFORM_INT,
     )
     rl.set_shader_value_texture(
         lens.shader, lens.blur_location, full_image.blurred_texture

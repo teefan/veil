@@ -85,12 +85,12 @@ samples that texture and the 1/8 blurred copy. It creates no additional
 full-resolution data. It is used only above 1x; at 1x the pane draws the sharp
 full image directly. The shader compares the source density to the lens
 magnification: while the source still has at least one pixel per screen pixel it
-samples the full texture directly, and past that it switches to a 4-tap bicubic
-(Catmull-Rom) sample. That is interpolation, not invented detail. An embossed
-metallic rim at the 50% feather boundary marks the lens: a dark outer edge, a
-light face, and an offset highlight and shadow. It is cosmetic and carries no
-pixels. A shader compile failure falls back to the sharp full image, so the lens
-is never on the privacy path.
+samples the full texture directly, and past that it switches to a 7×7 Lanczos3
+sample by default (a 4-tap bicubic alternative remains in the shader). That is
+interpolation, not invented detail. An embossed metallic rim at the 50% feather
+boundary marks the lens: a dark outer edge, a light face, and an offset highlight
+and shadow. It is cosmetic and carries no pixels. A shader compile failure falls
+back to the sharp full image, so the lens is never on the privacy path.
 
 While veiled, there is no full-resolution copy anywhere in the process. The cost
 is a decode per new filmstrip item; the benefit is the guarantee.
@@ -123,8 +123,10 @@ data, and `--no-window-state` disables even that.
 a valid position is available. The first fixed step applies the position and
 shows the window, so there is no visible jump. A saved rectangle that no longer
 intersects a monitor is centred on the primary monitor and clamped to it.
-`finish` writes the geometry on normal interactive exits; scripted and headless
-runs use the default 1280x800 window and never read or write the file.
+`finish` writes the geometry on interactive exits, including panic; scripted and
+headless runs use the default 1280x800 window and never read or write the file.
+Wayland clients cannot set their window position, so there Veil restores the size
+only; `--x11` forces XWayland when position memory is wanted.
 
 ## Reveal state machine
 

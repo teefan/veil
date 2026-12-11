@@ -10,6 +10,7 @@
 ##   --reveal-seconds N   reveal lease per press, 0 disables (default 180)
 ##   --fullscreen         start fullscreen
 ##   --no-window-state    do not remember window size or position
+##   --x11                force X11/XWayland (position memory on Wayland)
 ##   -h, --help           show help
 ##
 ## The viewer writes no thumbnails, history, or recent list.  Its only file is
@@ -55,6 +56,8 @@ function print_usage() -> void:
     io.print_line("                       0 disables (default 180)")
     io.print_line("  --fullscreen         start fullscreen")
     io.print_line("  --no-window-state    do not remember window size or position")
+    io.print_line("  --x11                force X11/XWayland")
+    io.print_line("                       (position memory on Wayland)")
     io.print_line("  -h, --help           show this help")
     io.print_line("  -V, --version        show the version")
     io.print_line("")
@@ -126,12 +129,21 @@ function load_window_state(state_path: str) -> Option[window_state.WindowState]:
             return window_state.parse(content.as_str())
 
 
+function in_wayland_session() -> bool:
+    match env.get("WAYLAND_DISPLAY"):
+        Option.some as value:
+            return value.value.len > 0
+        Option.none:
+            return false
+
+
 function main(args: span[str]) -> int:
     var folder: str = ""
     var mosaic_dim: int = mosaic.DEFAULT_DIM
     var reveal_seconds: int = DEFAULT_REVEAL_SECONDS
     var fullscreen: bool = false
     var remember_window: bool = true
+    var force_x11: bool = false
 
     var index: ptr_uint = 1
     var end_of_options = false
@@ -149,6 +161,8 @@ function main(args: span[str]) -> int:
             fullscreen = true
         else if not end_of_options and arg.equal("--no-window-state"):
             remember_window = false
+        else if not end_of_options and arg.equal("--x11"):
+            force_x11 = true
         else if not end_of_options and arg.equal("--mosaic"):
             index += 1
             if index >= args.len:
@@ -179,6 +193,10 @@ function main(args: span[str]) -> int:
         print_usage()
         return 2
 
+    if force_x11:
+        let _ = env.remove("WAYLAND_DISPLAY")
+    let wayland = in_wayland_session()
+
     let scripted = script.start_from_env()
     var app_config = sapp.AppConfig.create(WINDOW_W, WINDOW_H, "Veil")
     app_config.env_var = "MT_VEIL_SMOKE_FRAMES"
@@ -201,9 +219,10 @@ function main(args: span[str]) -> int:
         Option.some as payload:
             app_config.width = payload.value.width
             app_config.height = payload.value.height
-            window_x = payload.value.x
-            window_y = payload.value.y
-            place_window = true
+            if not wayland:
+                window_x = payload.value.x
+                window_y = payload.value.y
+                place_window = true
         Option.none:
             pass
 

@@ -97,7 +97,8 @@ the reveal (so the first zoom is immediate) and `RevealImage.veil()` unloads it
 with the full texture. A shader or blur failure falls back to the sharp full
 image; the privacy guarantee is unchanged. The wheel never navigates while the
 reveal is held. Where the lens magnifies past the source's native pixel density
-it uses bicubic interpolation, not a generative upscaler: it invents no detail.
+it uses Lanczos3 interpolation by default (bicubic is a compile-time alternative),
+not a generative upscaler: it invents no detail.
 
 ## What is deliberately absent
 
@@ -107,7 +108,9 @@ it uses bicubic interpolation, not a generative upscaler: it invents no detail.
 - **Window geometry is the one persisted value.** Veil writes
   `$XDG_STATE_HOME/veil/window` (or `$HOME/.local/state/veil/window`) with four
   integers: width, height, x, y. It contains no folder, filenames, or pixels, and
-  `--no-window-state` disables it. There is no other config file.
+  `--no-window-state` disables it. There is no other config file. On Wayland only
+  the size is meaningful; the compositor owns the position, and `--x11` can force
+  XWayland when position memory matters.
 - No filename or folder path in the window title, filmstrip, or status line.
   The UI shows an index and, while revealed, the extension. Filenames can be as
   sensitive as pixels.

@@ -164,9 +164,10 @@ function show_saved_window(app: ref[App]) -> void:
     rl.clear_window_state(rl.ConfigFlags.FLAG_WINDOW_HIDDEN)
 
 
-## Save the window rectangle on a normal interactive exit.  Scripted and
-## headless runs are skipped: their hidden window geometry is meaningless and a
-## gate must not write to the user's state file.  Fullscreen, maximized, and
+## Save the window rectangle on an interactive exit, including panic.  The
+## geometry is not image data, so writing it during a panic is safe.  Scripted
+## and headless runs are skipped: their hidden window geometry is meaningless and
+## a gate must not write to the user's state file.  Fullscreen, maximized, and
 ## minimized windows keep the previous normal geometry.
 function save_window_state(app: ref[App]) -> void:
     if (
@@ -378,7 +379,6 @@ public function finish(app: ref[App], headless_frames: int) -> int:
         and headless_frames == 0
         and not script.active()
         and not app.show_on_first_step
-        and not app.viewer.panic
     ):
         save_window_state(ref_of(app))
     let load_count = app.full_image.load_count

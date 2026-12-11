@@ -33,8 +33,9 @@ unloads the full texture and the lens blur.*
 is a feathered circle around the pointer with an embossed metallic rim; the wheel
 never navigates while the reveal is held. The sharp samples come from the full
 texture. When the lens magnifies past the source's native pixel density it uses a
-bicubic (Catmull-Rom) resampler; otherwise it samples the full texture directly.
-Scrolling back to 1x returns the full sharp image.*
+Lanczos3 resampler by default (bicubic is a compile-time switch); otherwise it
+samples the full texture directly. Scrolling back to 1x returns the full sharp
+image.*
 
 ![Veil help](docs/help.png)
 
@@ -68,8 +69,8 @@ The consequences shape the whole app:
   the pointer, with an embossed metallic rim at the feather boundary; the sharp
   pixels come from the one full texture, and the background is a 1/8-resolution
   blur unloaded with it. When the source still has more pixels than the screen,
-  the lens samples it directly; past native density it switches to a bicubic
-  (Catmull-Rom) resample rather than an AI guess.
+  the lens samples it directly; past native density it switches to a Lanczos3
+  resample by default (bicubic is a compile-time alternative), never an AI guess.
 - **Tone-mapped, not just downscaled.** Every mosaic pixel is quantized onto a
   fixed five-tone teal/cream ramp. Colour, skin tone, text edges, and smooth
   gradients do not survive; composition still reads.
@@ -144,6 +145,7 @@ veil [options] <folder>
   --reveal-seconds N   reveal lease per press, 0 disables (default 180)
   --fullscreen         start fullscreen
   --no-window-state    do not remember window size or position
+  --x11                force X11/XWayland (position memory on Wayland)
   -h, --help           show help
   -V, --version        show the version
 ```
@@ -152,6 +154,10 @@ The folder is read only. The only file Veil writes is the window-geometry state
 (`$XDG_STATE_HOME/veil/window`, disable with `--no-window-state`); there are no
 thumbnails, logs, folder paths, or recent list, and the window title never changes
 from `Veil`.
+
+On Wayland the compositor owns window placement: Veil remembers the size, but it
+cannot restore the position. Add `--x11` to run through XWayland when position
+memory matters.
 
 ## What is in this repo
 
