@@ -520,23 +520,33 @@ function draw_pane(
     rl.draw_rectangle_rec(inner_rect, BACKGROUND)
     let revealed = viewer.reveal.revealed and full_image.loaded
     if revealed:
-        let fitted_rect = mosaic.fit_rect(
-            full_image.source_width,
-            full_image.source_height,
-            inner_rect.x,
-            inner_rect.y,
-            inner_rect.width,
-            inner_rect.height,
-        )
-        let fitted = rl.Rectangle(
-            x = fitted_rect.x,
-            y = fitted_rect.y,
-            width = fitted_rect.width,
-            height = fitted_rect.height,
-        )
-        if not draw_lens(
-            ref_of(full_image), fitted, pointer, viewer.reveal_zoom
-        ):
+        if viewer.lens_active():
+            let fitted_rect = mosaic.fit_rect(
+                full_image.source_width,
+                full_image.source_height,
+                inner_rect.x,
+                inner_rect.y,
+                inner_rect.width,
+                inner_rect.height,
+            )
+            let fitted = rl.Rectangle(
+                x = fitted_rect.x,
+                y = fitted_rect.y,
+                width = fitted_rect.width,
+                height = fitted_rect.height,
+            )
+            if not draw_lens(
+                ref_of(full_image), fitted, pointer, viewer.reveal_zoom
+            ):
+                draw_fit(
+                    full_image.texture,
+                    full_image.source_width,
+                    full_image.source_height,
+                    inner_rect,
+                    0.0,
+                    rl.WHITE,
+                )
+        else:
             draw_fit(
                 full_image.texture,
                 full_image.source_width,
@@ -626,7 +636,8 @@ function draw_bottom(viewer: ref[Viewer], screen: layout.Layout) -> void:
             status.append_format(f"#{viewer.reveal.remaining_ticks() / 60.0:.1f}s")
         else:
             status.append_format("  |  NO LEASE CAP")
-        status.append_format(f"  |  zoom #{viewer.reveal_zoom:.1f}x")
+        if viewer.lens_active():
+            status.append_format(f"  |  LENS #{viewer.reveal_zoom:.1f}x")
     else:
         status.append_format("  |  VEILED  |  mosaic ")
         status.append_format(f"#{viewer.mosaic_dim}")
@@ -699,7 +710,9 @@ function draw_help(screen: layout.Layout) -> void:
         left_x, line_y, "SPACE / R-CLICK", "reveal the focused image; release to veil"
     )
     line_y += 34
-    draw_help_line(left_x, line_y, "SCROLL (REVEALED)", "zoom the focus lens 1x - 3x")
+    draw_help_line(
+        left_x, line_y, "SCROLL (REVEALED)", "zoom the lens; 1x is the full image"
+    )
     line_y += 34
     draw_help_line(left_x, line_y, "LEFT / RIGHT", "previous / next image")
     line_y += 34

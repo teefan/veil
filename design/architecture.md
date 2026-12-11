@@ -82,7 +82,8 @@ never carries the original palette or shading, not just a blurred copy of it.
 The reveal lens is the one shader in the app. It is allowed by the same rule: the
 full texture is already resident during a deliberate hold, and the shader only
 samples that texture and the 1/8 blurred copy. It creates no additional
-full-resolution data. A shader compile failure falls back to the sharp full
+full-resolution data. It is used only above 1x; at 1x the pane draws the sharp
+full image directly. A shader compile failure falls back to the sharp full
 image, so the lens is never on the privacy path.
 
 While veiled, there is no full-resolution copy anywhere in the process. The cost
@@ -126,8 +127,8 @@ path that creates a full texture.
 
 - **Top bar:** wordmark, hold/panic hint, PREV/NEXT, mosaic strength, PANIC.
 - **Left rail:** up to five mosaic thumbnails, index labels, scrollbar.
-- **Centre:** focused mosaic or the transient full image through the focus lens,
-  with a VEILED/REVEALED badge and a decode-failure badge.
+- **Centre:** focused mosaic or the transient full image, through the focus lens
+  only above 1x, with a VEILED/REVEALED badge and a decode-failure badge.
 - **Bottom:** status bar, the reveal-lease progress bar, and the lens zoom. The
   status line never contains a filename.
 - **Help overlay:** F1, ASCII-only, click or F1 to close.

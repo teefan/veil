@@ -84,13 +84,14 @@ Rules:
 
 ## The focus lens
 
-While revealed, the full image is drawn through one fragment shader. The pointer
-is the centre of a feathered circular lens; inside the lens the image is sharp
-and the wheel magnifies it from 1x to 3x. Outside the lens the image is a
-1/8-resolution Gaussian blur. The blur texture is derived from the same decoded
-image during the reveal, and `RevealImage.veil()` unloads it with the full
-texture. A shader or blur failure falls back to the sharp full image; the
-privacy guarantee is unchanged. The wheel never navigates while the reveal is
+At 1x, holding the reveal shows the whole photo sharp. Raising the wheel above
+1x activates one fragment shader: the pointer becomes the centre of a feathered
+circular lens, the lens magnifies from 1.25x to 3x, and the rest of the image
+becomes a 1/8-resolution Gaussian blur. Scrolling back to 1x returns the full
+sharp image. The blur texture is derived from the same decoded image during the
+reveal (so the first zoom is immediate) and `RevealImage.veil()` unloads it with
+the full texture. A shader or blur failure falls back to the sharp full image;
+the privacy guarantee is unchanged. The wheel never navigates while the reveal is
 held.
 
 ## What is deliberately absent
@@ -131,7 +132,7 @@ a 16-pixel duotone mosaic, do not open that folder in Veil.
 | State | Mosaic textures | Full-resolution textures | Lens blur |
 |---|---|---|---|
 | Browsing | up to 48 tiny textures (LRU) | 0 | 0 |
-| Reveal held | same | 1 (the focused image) | 1 (1/8 resolution) |
+| Reveal held | same | 1 (the focused image) | 1 (1/8, sampled only above 1x) |
 | Reveal released | same | 0, unloaded before the frame is drawn | 0, unloaded with the full image |
 | Focus lost | same | 0, unloaded in the same fixed step | 0 |
 | Lease expired | same | 0, unloaded and locked | 0 |

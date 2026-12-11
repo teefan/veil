@@ -22,15 +22,16 @@ filename or the folder path.*
 ![Veil, revealed while the reveal is held](docs/revealed.png)
 
 *Hold Space or the right mouse button: the focused image only is decoded to a full
-texture. The filmstrip stays mosaicked. The sharp focus lens follows the pointer;
-the rest of the image stays blurred. Releasing the hold, losing focus, or spending
-the reveal lease unloads the full texture and the lens blur.*
+texture. The filmstrip stays mosaicked. At 1x the whole photo is sharp; scrolling
+raises a feathered focus lens around the pointer, and only then does the rest of
+the image blur. Releasing the hold, losing focus, or spending the reveal lease
+unloads the full texture and the lens blur.*
 
 ![Veil, focus lens zoomed](docs/zoom.png)
 
-*While revealed, the mouse wheel magnifies the focus lens from 1x to 3x. The lens
+*Once zoomed past 1x, the mouse wheel magnifies the focus lens up to 3x. The lens
 is a feathered circle around the pointer; the wheel never navigates while the
-reveal is held.*
+reveal is held. Scrolling back to 1x returns the full sharp image.*
 
 ![Veil help](docs/help.png)
 
@@ -59,10 +60,10 @@ The consequences shape the whole app:
 - **The reveal lease is capped** (default 3 minutes). An interruption cannot
   leave the image up indefinitely. `--reveal-seconds 0` disables the cap for a
   trusted session.
-- **The focus lens is a viewport, not a second image.** While revealed, the
-  wheel zooms a feathered circular lens from 1x to 3x. The sharp pixels come from
-  the one full texture; the background is a 1/8-resolution blur that is unloaded
-  with it.
+- **The focus lens is a viewport, not a second image.** At 1x the whole revealed
+  photo is sharp. Above 1x the wheel magnifies a feathered circular lens around
+  the pointer; the sharp pixels come from the one full texture, and the
+  background is a 1/8-resolution blur unloaded with it.
 - **Tone-mapped, not just downscaled.** Every mosaic pixel is quantized onto a
   fixed five-tone teal/cream ramp. Colour, skin tone, text edges, and smooth
   gradients do not survive; composition still reads.
@@ -116,7 +117,7 @@ subdirectories are skipped in v0.1. A file that fails to decode shows
 | **Up / Down** | Jump 5 images. |
 | **Home / End** | First / last image. |
 | **Page Up / Page Down** | Jump 10 images. |
-| **Mouse wheel** | Previous / next. While revealed: zoom the focus lens 1x - 3x. |
+| **Mouse wheel** | Previous / next. While revealed: zoom the lens (1x = full image). |
 | **Click a filmstrip item** | Focus it. |
 | **M** | Cycle mosaic strength: 8 / 16 / 24 / 32 / 48. |
 | **F1** | Toggle help. Click anywhere to close. |

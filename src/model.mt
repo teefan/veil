@@ -94,6 +94,12 @@ extending Viewer:
     public editable function reset_reveal_zoom() -> void:
         this.reveal_zoom = MIN_REVEAL_ZOOM
 
+    ## True only when the wheel has magnified past the full-image 1x state.  At
+    ## 1x the pane draws the sharp full image; the feathered lens and its blurred
+    ## surround appear above it.
+    public function lens_active() -> bool:
+        return this.reveal_zoom > MIN_REVEAL_ZOOM
+
     public editable function toggle_help() -> void:
         this.help_open = not this.help_open
 
