@@ -1,9 +1,10 @@
 ## The hold-to-reveal state machine.
 ##
 ## This is the privacy contract in code: a full-resolution image is visible only
-## while the reveal input is held, and only until the reveal lease expires.  The
-## module is free of Raylib and file I/O so the rules can be tested without a
-## window.
+## while the reveal input is held, and only until the reveal lease expires.  A
+## focus loss, decode failure, decoy, or navigator round-trip also requires a
+## fresh press.  The module is free of Raylib and file I/O so the rules can be
+## tested without a window.
 ##
 ## The caller maps a `show` to "load the full image" and a `hide` to "unload the
 ## full image".  The state machine never holds pixels; it only decides when the

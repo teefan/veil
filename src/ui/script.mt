@@ -19,6 +19,10 @@
 ##   <frame> key f1 1
 ##   <frame> key f12 1
 ##   <frame> key m 1
+##   <frame> key enter 1
+##   <frame> key backspace 1
+##   <frame> key tab 1
+##   <frame> key d 1              decoy
 ##   <frame> move <x> <y>         pointer position in window coordinates
 ##   <frame> left <0|1>           left mouse button
 ##   <frame> right <0|1>          right mouse button (the alternate reveal hold)

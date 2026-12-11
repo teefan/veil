@@ -265,9 +265,11 @@ Validation:
 
 - Finding 4: `ui/draw.mt` sets `styles_ready` and calls `configure_styles()` on
   the first drawn frame.
-- Finding 5: every UI string is ASCII. The help text uses `|` and `-` instead of
-  typographic punctuation.
-- Finding 6: `app.latch` extends the conventional latch with the viewer keys.
+- Finding 5: Raygui labels and the help text stay ASCII (`|`, `-`). The
+  navigator loads a 20-pixel Inter/DejaVu atlas and registers it with
+  `GuiSetFont` for folder names and the status bar.
+- Finding 6: `app.latch` extends the conventional latch with Home/End/Page,
+  F1/F12, and M; Enter/Backspace/Tab/D are already in `std.app.latch_input`.
 
 ## What went well
 

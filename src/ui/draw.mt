@@ -1,5 +1,5 @@
-## The whole Veil frame: top command bar, mosaic filmstrip, focused pane, status
-## bar, help overlay, and scripted screenshots.
+## The whole Veil frame: top command bar, viewer rail/pane or the full-width
+## navigator, status bar, help overlay, and scripted screenshots.
 ##
 ## Raygui supplies the panels, the status bar, and the reveal-lease progress bar.
 ## The small command buttons are custom hit-tested from the latched snapshot so

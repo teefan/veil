@@ -30,7 +30,8 @@ geometry, which is not image or folder data.
 4. **A momentary key press.** Navigation is ignored while revealed, so holding
    Space or the right mouse button cannot accidentally walk through the folder.
 5. **A sudden observer while the viewer is open.** A left-click on the photo pane
-   replaces the viewer with fake terminal text and drops every image texture. A
+   (or `D` in either mode) replaces the screen with fake terminal text and drops
+   every image texture. A
    double right-click or double Space returns. It is a screen cover, not
    encryption.
 
@@ -160,8 +161,8 @@ absolute path stay hidden.
 
 ## The decoy screen
 
-A left-click on the photo pane hides the viewer behind a procedurally drawn fake
-terminal screen. It runs no commands and touches no network: every line is
+A left-click on the photo pane in the viewer, or `D` in either mode, hides the
+viewer behind a procedurally drawn fake terminal screen. It runs no commands and touches no network: every line is
 embedded text in the binary. Entering it unloads the full texture, the lens blur,
 and every mosaic texture; the library still holds paths, but no pixels. Returning
 requires a double right-click or a double Space, locks the reveal until the

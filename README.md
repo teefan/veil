@@ -225,19 +225,19 @@ memory matters.
 | Path | Purpose |
 |---|---|
 | `src/main.mt` | CLI, window flags, state path, `std.app` entry |
-| `src/app.mt` | Input latch, reveal/decoy transitions, lazy decode, panic, finish, window placement |
-| `src/model.mt` | Selection, filmstrip position, settings, decoy/panic flags |
-| `src/core/reveal.mt` | The hold/release/focus/lease state machine |
+| `src/app.mt` | Input latch, reveal/decoy/folder transitions, lazy decode, panic, finish, window placement |
+| `src/model.mt` | Selection, filmstrip position, viewer/navigator mode, settings, decoy/panic flags |
+| `src/core/reveal.mt` | The hold/release/focus/lease/decoy/browse state machine |
 | `src/core/mosaic.mt` | Mosaic target size, duotone tone mapping, aspect-fit geometry |
 | `src/core/window_state.mt` | Window-geometry state parser |
-| `src/core/scroll.mt` | Filmstrip visibility and selection clamping |
+| `src/core/scroll.mt` | Filmstrip/navigator visibility and selection clamping |
 | `src/core/library.mt` | Folder listing: images, subdirectories, root bound, lossy UTF-8 scan, sort |
 | `src/media/mosaics.mt` | Bounded LRU of tiny mosaic textures |
 | `src/media/reveal_image.mt` | The transient full image, lens blur, and their lifetimes |
 | `src/ui/layout.mt` | Top bar, rail, pane, footer, navigator row geometry |
 | `src/ui/draw.mt` | Frame composition, focus lens, top/bottom bars, help, screenshots |
 | `src/ui/browse.mt` | Navigator list, breadcrumb, empty state, inline errors |
-| `src/ui/font.mt` | Unicode font loading and measured text for folder names |
+| `src/ui/font.mt` | Unicode font loading, measured names, and the Raygui font |
 | `src/ui/theme.mt` | Shared palette |
 | `src/ui/decoy.mt` | The fake terminal screen and its animation |
 | `src/ui/script.mt` | Hidden-window scripted input and screenshot driver |

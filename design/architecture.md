@@ -59,8 +59,8 @@ model.Viewer                    viewer or browse mode, image index,
                                             unload_texture
 ```
 
-A folder change scans metadata first. On success the app unloads the full image,
-drops every mosaic, and adopts the new `Library`; on failure it keeps the old
+A folder change first unloads the full image, then scans metadata; on success it
+drops every mosaic and adopts the new `Library`, and on failure it keeps the old
 folder and shows an inline navigator error. No texture index survives a folder
 change.
 
@@ -165,7 +165,8 @@ only; `--x11` forces XWayland when position memory is wanted.
 
 ## Decoy mode
 
-A left-click on the photo pane sets `Viewer.decoy`, calls `full_image.veil()` and
+A left-click on the photo pane in the viewer, or `D` in either mode, sets
+`Viewer.decoy`, calls `full_image.veil()` and
 `mosaic_cache.drop_all()`, and gives the window a fake terminal title. While the
 decoy is active, `step` only handles panic and the double gestures; `draw`
 delegates the whole frame to `ui/decoy.mt`, which draws embedded ASCII text and no
@@ -182,8 +183,8 @@ is a cover, not a security boundary.
 
 - `RevealChange.show` means "load the full image now";
 - `RevealChange.hide` means "unload it now";
-- `locked` requires a fresh press after focus loss, lease expiry, or a decode
-  failure;
+- `locked` requires a fresh press after focus loss, lease expiry, a decode
+  failure, or a decoy/navigator round-trip;
 - `lock_reason` lets the UI say why.
 
 The app maps `show`/`hide` to `media.RevealImage.load`/`veil`. There is no other
@@ -210,18 +211,18 @@ OS pointer.
 ## Testing
 
 - `tests/reveal_test.mt` — hold, release, focus loss, lease expiry, abort,
-  decoy lock, zero-limit, lock reasons.
+  decoy lock, browse lock, zero-limit, lock reasons.
 - `tests/mosaic_test.mt` — target sizes, tone mapping, aspect fit, rect hit test,
   cycle.
 - `tests/scroll_test.mt` — filmstrip visibility and selection clamping.
 - `tests/library_test.mt` — extension filter, hidden files, directories, sorting,
-  empty and missing folders.
+  root containment, empty-folder success, missing/outside folders.
 - `tests/window_state_test.mt` — window-state parsing, negative positions,
   malformed and out-of-range rejection.
 - `tests/model_test.mt` — selection, navigation lock, decoy mode, mosaic cycle,
   lens zoom clamping, navigator row mapping, mode round-trips, empty-folder start.
 - `tests/script_test.mt` — command parsing, held keys, wheel, pointer, right
-  button, quit.
+  button, navigator keys, quit.
 - `scripts/ui-tour.sh` — hidden-window screenshots, focus-lens zoom, decoy screen
   and both return gestures, lease, exit-while-revealed, panic, broken image,
   navigator start/open/up, empty folder, `--root` clamp, outside-root symlink,

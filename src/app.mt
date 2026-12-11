@@ -1,6 +1,7 @@
-## The app shell: input latch, reveal transitions, lazy mosaic loading, panic,
-## and the frame callback.  The model owns selection and the reveal state; the
-## media modules own texture lifetimes; `ui/draw.mt` owns pixels.
+## The app shell: input latch, viewer/navigator input, reveal transitions, folder
+## changes, lazy mosaic loading, panic, and the frame callback.  The model owns
+## selection and mode; the media modules own texture lifetimes; the `ui/` modules
+## own pixels.
 
 import core.library as library
 import core.mosaic as mosaic
@@ -324,6 +325,10 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
         and not app.viewer.help_open
     ):
         app.viewer.enter_browse()
+        let screen = layout.Layout.compute(
+            rl.get_screen_width(), rl.get_screen_height()
+        )
+        app.viewer.browse_ensure_visible(screen.browse_rows)
         return
 
     if (
@@ -494,6 +499,10 @@ function change_folder(
                 let _ = app.viewer.browse_select_directory_path(child_path)
             else:
                 app.viewer.browse_select_first_entry()
+            let screen = layout.Layout.compute(
+                rl.get_screen_width(), rl.get_screen_height()
+            )
+            app.viewer.browse_ensure_visible(screen.browse_rows)
 
 
 function browse_error_for(error: library.LibraryError) -> model.BrowseError:

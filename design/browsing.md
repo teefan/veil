@@ -92,8 +92,7 @@ Library
 - `open` succeeds with zero images and zero directories.
 - Hidden entries (leading `.`) are skipped, as today. A hidden folder can still
   be the explicit start path; its hidden children are skipped.
-- Non-image files are skipped. They are counted only for an optional skipped
-  footer, never displayed.
+- Non-image files are skipped and not displayed or counted.
 - Directories and images are sorted separately, case-insensitively by basename
   (ASCII fold, byte tiebreak), using `Vec.sort_by`. Directories are listed first.
   The sort stays deterministic.
@@ -155,22 +154,23 @@ of browse mode:
 | ROOT / Pictures / 2024                                       |
 |  [D] albums                                         DIR      |
 |  [D] trips                                          DIR      |
-|  #1 PNG                                             IMG      |
-|  #2 JPG                                             IMG      |
+|  1 PNG                                              IMG      |
+|  2 JPG                                              IMG      |
 |                                                              |
 +--------------------------------------------------------------+
 | 12 folders | 340 images | ROOT                               |
 +--------------------------------------------------------------+
 ```
 
-- **Breadcrumb:** folder names only, at most the last three segments with a
-  leading `...`. The boundary is labelled `ROOT` (sandboxed) or `SYSTEM` (free).
-  Clicking a segment navigates to it. No absolute path is drawn, and the window
-  title never changes from `Veil` except on the decoy screen.
+- **Breadcrumb:** folder names only, the boundary label plus the last two
+  directory names with a leading `...`. The boundary is labelled `ROOT`
+  (sandboxed) or `SYSTEM` (free). The root and parent labels are clickable; the
+  current label and the `...` marker are display-only. No absolute path is drawn,
+  and the window title never changes from `Veil` except on the decoy screen.
 - **Rows:** `..` (except at the root), directories, then images. Image rows are
   `index EXT`; no filenames. A small folder/row glyph is drawn from primitives;
-  the right edge carries `DIR` or `IMG`. Long folder names are ellipsized with
-  the loaded font's measurements.
+  the right edge carries `DIR` or `IMG`. Long folder names are clipped at a
+  UTF-8 boundary with an ellipsis.
 - **Selection:** a click selects; a second click on the selected row within the
   double-click window opens it. Enter and Right always open. Backspace and Left
   go up. Up/Down and the wheel move one row; PageUp/PageDown move ten; Home/End
@@ -234,8 +234,9 @@ renders names in a real TTF and also registers it with Raygui.
   `TEXT_SIZE` is 10, and Veil's `configure_styles` raises it to 20, so the same
   20-pixel TTF draws the status bar at 1:1. The top bar, filmstrip labels, and
   help keep the pixel font.
-- Missing or unsupported glyphs fall back to ASCII: non-ASCII bytes become `?`.
-  The row stays selectable even when the font is unavailable.
+- If no font can be loaded, non-ASCII bytes become `?` in the default-font
+  fallback. With the loaded Latin/Vietnamese font, scripts outside the codepoint
+  set render as missing glyphs. The row stays selectable either way.
 - Display-sanitize control bytes (newline, tab, and the rest of `0x00..0x1F`)
   to a space or `?` before drawing. Linux allows them in folder names, and a raw
   newline would break row layout. The path itself keeps the original name.
@@ -353,8 +354,8 @@ When this lands, `design/privacy-model.md` gains a "Browsing" section:
 - No recursive scan, search, file operations, or multiple selection.
 - No "places" sidebar or mounted-drive enumeration.
 - No last-folder persistence.
-- No non-Latin scripts beyond the loaded codepoint set; unknown glyphs fall back
-  to `?`.
+- No non-Latin scripts beyond the loaded codepoint set; the ASCII fallback is
+  used only when no font loads.
 
 ## Implementation order
 

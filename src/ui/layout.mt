@@ -1,5 +1,5 @@
-## Screen layout: a top command bar, a mosaic filmstrip on the left, the focused
-## image in the centre, and a status/lease bar at the bottom.
+## Screen layout: a top command bar, a mosaic filmstrip and focused image, or a
+## full-width navigator, and a status/lease bar at the bottom.
 
 import core.scroll as scroll_ops
 import std.raylib as rl

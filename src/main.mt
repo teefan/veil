@@ -2,21 +2,25 @@
 ##
 ## Every supported image is shown as a mosaic.  Hold Space or the right mouse
 ## button to reveal the focused image; release, lose focus, or spend the reveal
-## lease and it is unloaded again.  Esc or F12 hides the window and quits
-## immediately.
+## lease and it is unloaded again.  A folder with no images, or Tab, opens the
+## folder navigator.  Esc or F12 hides the window and quits immediately.
 ##
-## Usage: veil [options] <folder>
+## Usage: veil [options] [folder|image]
+##   --root PATH          bound navigation to PATH (default: filesystem)
+##   --browse             start in the navigator even when images exist
 ##   --mosaic N           mosaic long-edge size (default 16)
 ##   --reveal-seconds N   reveal lease per press, 0 disables (default 180)
 ##   --fullscreen         start fullscreen
 ##   --no-window-state    do not remember window size or position
 ##   --x11                force X11/XWayland (position memory on Wayland)
 ##   -h, --help           show help
+##   -V, --version        show the version
 ##
 ## The viewer writes no thumbnails, history, or recent list.  Its only file is
 ## the tiny window-geometry state (`width height x y`); `--no-window-state`
-## disables even that.  The folder is read only, from the command line, and is
-## never shown in the window title.
+## disables even that.  The folder is read only.  Image filenames and the
+## absolute path are never shown; directory names appear only in the navigator,
+## never in the window title.
 
 import app as viewer_app
 import core.library as library

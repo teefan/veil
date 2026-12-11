@@ -1,11 +1,12 @@
 ## Unicode text for the navigator.
 ##
-## The rest of the UI keeps Raylib's pixel font: every label there is ASCII by
-## policy.  Folder names are not, so the navigator loads one real TTF after
-## `InitWindow` and draws names with `draw_text_ex`.  Raylib silently returns the
-## default font when a file is unsupported (a `.ttc` collection, for example),
-## and `is_font_valid` still reports true; a candidate is accepted only when the
-## loaded base size matches the request.
+## The navigator loads one real TTF after `InitWindow` at the exact 20-pixel row
+## size, draws names with `draw_text_ex`, and registers the same font with Raygui
+## for the status bar.  The top bar, filmstrip labels, and help keep Raylib's
+## pixel font.  Raylib silently returns the default font when a file is
+## unsupported (a `.ttc` collection, for example), and `is_font_valid` still
+## reports true; a candidate is accepted only when the loaded base size matches
+## the request.
 
 import std.env as env
 import std.raygui as gui
