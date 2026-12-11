@@ -398,14 +398,15 @@ function draw_bottom(viewer: ref[Viewer], screen: layout.Layout) -> void:
     let revealed = viewer.reveal.revealed
     status.assign_format(f"#{viewer.selected + 1}/#{viewer.count()}")
     if revealed:
-        status.append_format(f"  |  #{viewer.current_extension()}  |  FULL RESOLUTION")
+        status.append_format(f"  |  #{viewer.current_extension()}  |  FULL")
         if viewer.reveal.limit_ticks > 0:
             status.append_format("  |  lease ")
             status.append_format(f"#{viewer.reveal.remaining_ticks() / 60.0:.1f}s")
+        else:
+            status.append_format("  |  NO LEASE CAP")
     else:
         status.append_format("  |  VEILED  |  mosaic ")
         status.append_format(f"#{viewer.mosaic_dim}")
-        status.append_format("  |  hold SPACE")
     let status_rect = rl.Rectangle(
         x = 16.0,
         y = screen.bottom.y + 16.0,
@@ -414,24 +415,15 @@ function draw_bottom(viewer: ref[Viewer], screen: layout.Layout) -> void:
     )
     gui.status_bar(status_rect, status.as_str())
 
-    if revealed:
-        if viewer.reveal.limit_ticks > 0:
-            var lease = viewer.reveal.remaining_fraction()
-            let lease_rect = rl.Rectangle(
-                x = status_rect.x + status_rect.width + 16.0,
-                y = status_rect.y,
-                width = screen.bottom.width * 0.18,
-                height = 32.0,
-            )
-            gui.progress_bar(lease_rect, "", "", lease, 0.0, 1.0)
-        else:
-            rl.draw_text(
-                "NO LEASE LIMIT",
-                int<-status_rect.x + int<-status_rect.width + 24,
-                int<-status_rect.y + 6,
-                20,
-                ACCENT,
-            )
+    if revealed and viewer.reveal.limit_ticks > 0 and screen.bottom.width >= 900:
+        var lease = viewer.reveal.remaining_fraction()
+        let lease_rect = rl.Rectangle(
+            x = status_rect.x + status_rect.width + 16.0,
+            y = status_rect.y,
+            width = screen.bottom.width * 0.18,
+            height = 32.0,
+        )
+        gui.progress_bar(lease_rect, "", "", lease, 0.0, 1.0)
     let panic_x = int<-screen.bottom.width - 148
     rl.draw_text("ESC / F12", panic_x, int<-screen.bottom.y + 10, 10, MUTED)
     rl.draw_text("PANIC QUIT", panic_x, int<-screen.bottom.y + 26, 20, WARN)
