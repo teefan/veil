@@ -3,6 +3,7 @@
 ## media modules own texture lifetimes; `ui/draw.mt` owns pixels.
 
 import core.library as library
+import core.mosaic as mosaic
 import core.reveal as core_reveal
 import media.mosaics as mosaics
 import media.reveal_image as reveal_image
@@ -14,6 +15,7 @@ import std.path as path
 import std.raylib as rl
 import std.stdio as io
 import std.string as string
+import ui.decoy as decoy
 import ui.draw as ui
 import ui.layout as layout
 import ui.script as script
@@ -21,6 +23,9 @@ import ui.script as script
 ## Fixed steps before a held Left/Right repeats, and between repeat moves.
 const NAV_REPEAT_DELAY: int = 18
 const NAV_REPEAT_RATE: int = 6
+
+## Two presses within this many fixed steps (0.4 s at 60 Hz) are a double gesture.
+const DECOY_DOUBLE_TICKS: int = 24
 
 ## The smallest rectangle that counts as "the saved window is still visible".
 const MIN_VISIBLE_WIDTH: int = 160
@@ -52,6 +57,10 @@ public struct App:
     ## True until the hidden startup has applied the saved position and shown
     ## the window.
     show_on_first_step: bool
+    ## Ticks since the decoy screen was entered, for double gestures.
+    decoy_ticks: int
+    last_decoy_space: int
+    last_decoy_right: int
     ## The last displayed-frame latch consumed by `step`.  `std.app` may run
     ## several fixed steps for one latched snapshot; one-shot keys and the wheel
     ## must only apply to the first.
@@ -99,6 +108,9 @@ public function open(folder: str, config: Config) -> Result[App, library.Library
         window_x = config.window_x,
         window_y = config.window_y,
         show_on_first_step = config.place_window,
+        decoy_ticks = 0,
+        last_decoy_space = -1000,
+        last_decoy_right = -1000,
         last_latch_generation = -1,
         nav_cooldown = 0,
         cache_mosaic_dim = viewer.mosaic_dim,
@@ -196,6 +208,48 @@ function save_window_state(app: ref[App]) -> void:
             pass
 
 
+## Replace the viewer with the fake terminal screen.  Every image texture is
+## dropped: the decoy is a screen cover, not a second view of the folder.
+function enter_decoy(app: ref[App]) -> void:
+    app.viewer.begin_decoy()
+    app.full_image.veil()
+    app.mosaic_cache.drop_all()
+    app.decoy_ticks = 0
+    app.last_decoy_space = -1000
+    app.last_decoy_right = -1000
+    decoy.reset()
+    rl.set_window_title("root@localhost: ~")
+
+
+## Return to the viewer and require a fresh reveal press; the double gesture's
+## final press is still down and must not immediately reveal an image.
+function leave_decoy(app: ref[App]) -> void:
+    app.viewer.end_decoy()
+    app.viewer.reveal.lock(core_reveal.RevealLock.decoy)
+    app.decoy_ticks = 0
+    app.last_decoy_space = -1000
+    app.last_decoy_right = -1000
+    decoy.reset()
+    rl.set_window_title("Veil")
+
+
+## Two presses of the same gesture within `DECOY_DOUBLE_TICKS` return to the
+## viewer.  The right button and Space are otherwise inert in decoy mode.
+function handle_decoy_input(app: ref[App], input: ref[inp.InputSnapshot]) -> void:
+    if input.just_pressed(rl.KeyboardKey.KEY_SPACE):
+        if app.decoy_ticks - app.last_decoy_space <= DECOY_DOUBLE_TICKS:
+            leave_decoy(ref_of(app))
+            ensure_mosaics(ref_of(app), ref_of(app.viewer))
+            return
+        app.last_decoy_space = app.decoy_ticks
+    if input.mouse_just_pressed(1):
+        if app.decoy_ticks - app.last_decoy_right <= DECOY_DOUBLE_TICKS:
+            leave_decoy(ref_of(app))
+            ensure_mosaics(ref_of(app), ref_of(app.viewer))
+            return
+        app.last_decoy_right = app.decoy_ticks
+
+
 ## One fixed step.  The privacy-critical transitions happen here:
 ## reveal held -> load full; release/focus loss/lease expiry -> unload full.
 ## The reveal input is Space or the right mouse button, and either releases the
@@ -219,9 +273,38 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
         panic(ref_of(app.viewer), ref_of(app.full_image), ref_of(app.mosaic_cache))
         return
 
+    if app.viewer.decoy:
+        app.decoy_ticks += 1
+        if new_frame:
+            handle_decoy_input(ref_of(app), input)
+        return
+
     if new_frame and input.just_pressed(rl.KeyboardKey.KEY_F1):
         if not app.viewer.reveal.revealed:
             app.viewer.toggle_help()
+
+    if (
+        new_frame
+        and input.mouse_just_pressed(0)
+        and app.viewer.can_navigate()
+        and not app.viewer.help_open
+    ):
+        let screen = layout.Layout.compute(
+            rl.get_screen_width(), rl.get_screen_height()
+        )
+        let pointer = input.pointer_position()
+        if mosaic.rect_contains(
+            mosaic.Rect(
+                x = screen.pane.x,
+                y = screen.pane.y,
+                width = screen.pane.width,
+                height = screen.pane.height,
+            ),
+            pointer.x,
+            pointer.y,
+        ):
+            enter_decoy(ref_of(app))
+            return
 
     let space = input.key_down(rl.KeyboardKey.KEY_SPACE) and not app.viewer.help_open
     let right_click = input.mouse_button_down(

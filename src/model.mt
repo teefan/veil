@@ -25,6 +25,8 @@ public struct Viewer:
     ## Long-edge pixel count of the mosaic texture.
     mosaic_dim: int
     help_open: bool
+    ## The fake terminal screen is covering the viewer.
+    decoy: bool
     panic: bool
 
 
@@ -42,6 +44,7 @@ extending Viewer:
             reveal_zoom = MIN_REVEAL_ZOOM,
             mosaic_dim = mosaic.clamp_dim(mosaic_dim),
             help_open = false,
+            decoy = false,
             panic = false,
         )
 
@@ -61,7 +64,7 @@ extending Viewer:
     ## revealed, the only accepted key is the panic key: letting the selection
     ## move under a held Space would reveal the next image without a fresh press.
     public function can_navigate() -> bool:
-        return not this.reveal.revealed and not this.panic
+        return not this.reveal.revealed and not this.panic and not this.decoy
 
     public editable function select(index: int) -> void:
         if this.count() == 0:
@@ -102,6 +105,15 @@ extending Viewer:
 
     public editable function toggle_help() -> void:
         this.help_open = not this.help_open
+
+    ## Enter the fake-terminal screen.  The caller drops textures; the model
+    ## only records the mode and hides any reveal.
+    public editable function begin_decoy() -> void:
+        this.decoy = true
+        this.reveal.force_hide()
+
+    public editable function end_decoy() -> void:
+        this.decoy = false
 
     public editable function begin_panic() -> void:
         this.panic = true

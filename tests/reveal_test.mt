@@ -54,6 +54,20 @@ function test_lease_expiry_hides_and_requires_release() -> void:
 
 
 @[test]
+function test_decoy_lock_requires_release() -> void:
+    var state = reveal.Reveal.create(10)
+    expect_eq(state.update(true, true), reveal.RevealChange.show)
+    state.lock(reveal.RevealLock.decoy)
+    expect_eq(state.revealed, false)
+    expect_eq(state.locked, true)
+    expect_eq(state.lock_reason, reveal.RevealLock.decoy)
+    expect_eq(state.update(true, true), reveal.RevealChange.none)
+    expect_eq(state.update(false, true), reveal.RevealChange.none)
+    expect_eq(state.locked, false)
+    expect_eq(state.update(true, true), reveal.RevealChange.show)
+
+
+@[test]
 function test_abort_locks_until_release() -> void:
     var state = reveal.Reveal.create(10)
     let _ = state.update(true, true)

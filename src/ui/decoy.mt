@@ -1,0 +1,278 @@
+## The decoy screen: a fake multi-terminal "intrusion" display.
+##
+## It is pure drawing.  There are no shell commands, no network, and no real
+## system data.  The app drops every image texture before this module is drawn,
+## so the decoy holds no photo pixels.  The return gestures are handled in
+## `app.step`; this module only owns the screen and its animation tick.
+
+import std.app as sapp
+import std.raylib as rl
+import std.str as text
+
+const DECOY_BG: rl.Color = rl.Color(r = 3, g = 7, b = 4, a = 255)
+const DECOY_PANEL: rl.Color = rl.Color(r = 6, g = 14, b = 8, a = 255)
+const DECOY_DARK: rl.Color = rl.Color(r = 1, g = 5, b = 2, a = 255)
+const DECOY_GREEN: rl.Color = rl.Color(r = 92, g = 255, b = 130, a = 255)
+const DECOY_SOFT: rl.Color = rl.Color(r = 170, g = 255, b = 190, a = 255)
+const DECOY_DIM: rl.Color = rl.Color(r = 32, g = 96, b = 48, a = 255)
+const DECOY_AMBER: rl.Color = rl.Color(r = 255, g = 200, b = 80, a = 255)
+const DECOY_RED: rl.Color = rl.Color(r = 255, g = 80, b = 80, a = 255)
+
+const NETWORK_LINES: array[str, 18] = array[str, 18](
+    "[nmap] 22/tcp   open  ssh     OpenSSH 8.9",
+    "[nmap] 80/tcp   open  http    nginx 1.24",
+    "[nmap] 443/tcp  open  ssl/http",
+    "[hydra] root:********  ACCEPT",
+    "[+] uid=0(root) gid=0(root)",
+    "[*] mounting /dev/sda1 ...",
+    "[+] shadow copy extracted  1.2 GB",
+    "[net] 45.33.32.156 -> 10.0.0.1  1.4 MB/s",
+    "[!] ids sensor 0x4f disabled",
+    "[+] reverse shell pts/3",
+    "[crypt] aes-256-gcm key rotated",
+    "[*] scanning 10.0.0.0/24 ...",
+    "[!] kernel audit buffer cleared",
+    "[+] persistence unit installed",
+    "[net] beacon 10.0.0.1:443  12 ms",
+    "[*] exfil queue 87%",
+    "[+] remote access granted",
+    "[!] WARNING: trace detected",
+)
+
+const ACCESS_LINES: array[str, 10] = array[str, 10](
+    "ACCESS GRANTED  root   10.0.0.1",
+    "ACCESS DENIED   admin  10.0.0.7",
+    "ACCESS GRANTED  deploy 10.0.0.12",
+    "WARN  sudo root  session 3",
+    "ACCESS DENIED   guest  10.0.0.99",
+    "ACCESS GRANTED  root   10.0.0.1",
+    "WARN  ssh key replaced  ~/.ssh/id_rsa",
+    "ACCESS GRANTED  backup 10.0.0.21",
+    "ACCESS DENIED   vpn    10.0.0.2",
+    "ACCESS GRANTED  root   pts/3",
+)
+
+const HEX_LINES: array[str, 4] = array[str, 4](
+    "0x7f3a  4f 2e 11 00 9a 3c  ..O..<",
+    "0x7f40  00 7e 2a ff 10 8b  .~*...",
+    "0x7f48  de ad be ef 00 11  ......",
+    "0x7f50  41 43 4b 21 20 20  ACK!  ",
+)
+
+const PROCESS_LINES: array[str, 6] = array[str, 6](
+    "PID   USER   CPU%   COMMAND",
+    "  1   root   0.3    systemd",
+    "842   root  12.8    payload",
+    "901   root   8.1    tunnel",
+    "917   root   4.2    exfil",
+    "1024  root   2.0    watchdog",
+)
+
+var tick: int = 0
+
+
+## Restart the animation when the decoy is entered or left.
+public function reset() -> void:
+    tick = 0
+
+
+public function draw(frame: sapp.Frame) -> void:
+    tick += 1
+    let width = frame.width
+    let height = frame.height
+    rl.clear_background(DECOY_BG)
+
+    draw_top_bar(width)
+    let margin = 18
+    let top = 56
+    let bottom = height - 48
+    let left_width = width * 58 / 100
+    let gap = 12
+    let left = rl.Rectangle(
+        x = float<-margin,
+        y = float<-top,
+        width = float<-left_width,
+        height = float<-bottom - top,
+    )
+    let right_x = margin + left_width + gap
+    let right_width = width - right_x - margin
+    let top_height = (bottom - top) * 55 / 100
+    let system = rl.Rectangle(
+        x = float<-right_x,
+        y = float<-top,
+        width = float<-right_width,
+        height = float<-top_height,
+    )
+    let access = rl.Rectangle(
+        x = float<-right_x,
+        y = float<-top + top_height + gap,
+        width = float<-right_width,
+        height = float<-bottom - top - top_height - gap,
+    )
+
+    draw_panel(left, "NETWORK / INTRUSION")
+    draw_panel(system, "SYSTEM")
+    draw_panel(access, "ACCESS LOG")
+    draw_lines(left, NETWORK_LINES.as_span(), tick / 10, DECOY_SOFT)
+    draw_system(system)
+    draw_access(access)
+    draw_bottom(width, height)
+    draw_scanlines(width, height)
+
+
+function draw_top_bar(width: int) -> void:
+    rl.draw_rectangle(0, 0, width, 34, DECOY_PANEL)
+    rl.draw_rectangle(0, 33, width, 1, DECOY_DIM)
+    let command = "root@localhost:~$ ./breach --target 10.0.0.1"
+    rl.draw_text(command, 18, 10, 20, DECOY_GREEN)
+    let cursor_x = 18 + rl.measure_text(command, 20) + 2
+    if tick / 24 % 2 == 0:
+        rl.draw_rectangle(cursor_x, 12, 8, 16, DECOY_GREEN)
+    let status = "SESSION 0x7F3A | AES-256 | INTRUSION IN PROGRESS"
+    let status_width = rl.measure_text(status, 10)
+    rl.draw_text(status, width - status_width - 18, 12, 10, DECOY_RED)
+
+
+function draw_panel(rect: rl.Rectangle, title: str) -> void:
+    rl.draw_rectangle_rec(rect, DECOY_PANEL)
+    rl.draw_rectangle_lines_ex(rect, 1.0, DECOY_DIM)
+    rl.draw_text(title, int<-rect.x + 10, int<-rect.y + 8, 10, DECOY_AMBER)
+    rl.draw_rectangle(
+        int<-rect.x + 10,
+        int<-rect.y + 23,
+        int<-rect.width - 20,
+        1,
+        DECOY_DIM,
+    )
+
+
+function draw_lines(
+    rect: rl.Rectangle,
+    lines: span[str],
+    offset: int,
+    color: rl.Color,
+) -> void:
+    if lines.len == 0:
+        return
+    rl.begin_scissor_mode(
+        int<-rect.x + 1, int<-rect.y + 1, int<-rect.width - 2, int<-rect.height - 2
+    )
+    var y = int<-rect.y + 34
+    let line_height = 16
+    let max_lines = (int<-rect.height - 38) / line_height
+    var row: int = 0
+    while row < max_lines:
+        let index = (offset + row) % int<-lines.len
+        rl.draw_text(lines[index], int<-rect.x + 12, y, 10, color)
+        y += line_height
+        row += 1
+    rl.end_scissor_mode()
+
+
+function draw_system(rect: rl.Rectangle) -> void:
+    let x = int<-rect.x + 12
+    var y = int<-rect.y + 38
+    draw_bar(x, y, "CPU", 46 + (tick * 3) % 37)
+    y += 28
+    draw_bar(x, y, "MEM", 58 + (tick * 2) % 31)
+    y += 28
+    draw_bar(x, y, "DISK", 18 + (tick) % 21)
+    y += 28
+    draw_bar(x, y, "NET", 64 + (tick * 4) % 26)
+    y += 34
+    rl.draw_text("HEX TRACE", x, y, 10, DECOY_DIM)
+    y += 16
+    var row: int = 0
+    while row < HEX_LINES.as_span().len and y + 12 < int<-rect.y + int<-rect.height - 8:
+        rl.draw_text(HEX_LINES[row], x, y, 10, DECOY_DIM)
+        y += 15
+        row += 1
+    y += 10
+    rl.draw_text("PROCESSES", x, y, 10, DECOY_DIM)
+    y += 16
+    row = 0
+    while (
+        row < PROCESS_LINES.as_span().len
+        and y + 12 < int<-rect.y + int<-rect.height - 8
+    ):
+        rl.draw_text(PROCESS_LINES[row], x, y, 10, DECOY_SOFT)
+        y += 15
+        row += 1
+
+
+function draw_bar(x: int, y: int, label: str, percent: int) -> void:
+    rl.draw_text(label, x, y, 10, DECOY_SOFT)
+    let bar_x = x + 48
+    let bar_width = 180
+    let bar_height = 10
+    rl.draw_rectangle(bar_x, y, bar_width, bar_height, DECOY_DARK)
+    let filled = bar_width * percent / 100
+    rl.draw_rectangle(bar_x, y, filled, bar_height, DECOY_GREEN)
+    rl.draw_rectangle_lines(bar_x, y, bar_width, bar_height, DECOY_DIM)
+    var text: str_buffer[8]
+    text.assign_format(f"#{percent}%")
+    rl.draw_text(text.as_str(), bar_x + bar_width + 8, y, 10, DECOY_SOFT)
+
+
+function draw_access(rect: rl.Rectangle) -> void:
+    if ACCESS_LINES.as_span().len == 0:
+        return
+    rl.begin_scissor_mode(
+        int<-rect.x + 1, int<-rect.y + 1, int<-rect.width - 2, int<-rect.height - 2
+    )
+    var y = int<-rect.y + 34
+    let line_height = 16
+    let max_lines = (int<-rect.height - 38) / line_height
+    let offset = tick / 14
+    var row: int = 0
+    while row < max_lines:
+        let index = (offset + row) % int<-ACCESS_LINES.as_span().len
+        let line = ACCESS_LINES[index]
+        rl.draw_text(
+            line,
+            int<-rect.x + 12,
+            y,
+            10,
+            access_color(line),
+        )
+        y += line_height
+        row += 1
+    rl.end_scissor_mode()
+
+
+function access_color(line: str) -> rl.Color:
+    if line.contains_substring("DENIED"):
+        return DECOY_RED
+    if line.contains_substring("GRANTED"):
+        return DECOY_GREEN
+    if line.contains_substring("WARN"):
+        return DECOY_AMBER
+    return DECOY_SOFT
+
+
+function draw_bottom(width: int, height: int) -> void:
+    let y = height - 40
+    rl.draw_rectangle(0, y, width, 40, DECOY_PANEL)
+    rl.draw_rectangle(0, y, width, 1, DECOY_DIM)
+    rl.draw_text(
+        "3 sessions | 12.4 MB/s | 0 errors | uptime 00:03:17",
+        18,
+        y + 10,
+        10,
+        DECOY_SOFT,
+    )
+    let percent = (tick * 2) % 100
+    let bar_width = width - 36
+    rl.draw_rectangle(18, y + 28, bar_width, 4, DECOY_DARK)
+    rl.draw_rectangle(18, y + 28, bar_width * percent / 100, 4, DECOY_GREEN)
+    rl.draw_text("REC", width - 44, y + 8, 10, DECOY_RED)
+    if tick / 20 % 2 == 0:
+        rl.draw_circle(width - 12, y + 13, 3.0, DECOY_RED)
+
+
+function draw_scanlines(width: int, height: int) -> void:
+    let color = rl.Color(r = 0, g = 0, b = 0, a = 36)
+    var y: int = 0
+    while y < height:
+        rl.draw_rectangle(0, y, width, 1, color)
+        y += 4

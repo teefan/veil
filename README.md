@@ -42,6 +42,14 @@ image.*
 *F1 shows the whole contract: hold behaviour, the focus lens, panic, mosaic
 strength, and the honest limit of a mosaic.*
 
+![Veil decoy screen](docs/decoy.png)
+
+*A pane left-click replaces the viewer with a fictional hacked-terminal screen
+and drops every image texture. Double right-click or double Space returns to the
+viewer. It is a screen cover, not encryption: a screenshot or camera taken before
+the click still shows what was on screen, and Esc/F12 still performs the real
+panic exit.*
+
 ## Why this design
 
 A normal image viewer keeps thumbnails, recent folders, and quick-look previews.
@@ -74,6 +82,10 @@ The consequences shape the whole app:
 - **Tone-mapped, not just downscaled.** Every mosaic pixel is quantized onto a
   fixed five-tone teal/cream ramp. Colour, skin tone, text edges, and smooth
   gradients do not survive; composition still reads.
+- **The decoy screen is theater, not another view.** A pane click switches to
+  fake terminal text and drops every image texture; a double right-click or
+  double Space returns. It cannot undo a screenshot taken before the click, and
+  it does not hide the folder from the process argv.
 - **No disk cache, history, or recent list.** The only file Veil writes is the
   four-integer window geometry (`$XDG_STATE_HOME/veil/window`); it holds no
   folder, filenames, or pixels, and `--no-window-state` disables it. The folder
@@ -128,6 +140,8 @@ subdirectories are skipped in v0.1. A file that fails to decode shows
 | **Page Up / Page Down** | Jump 10 images. |
 | **Mouse wheel** | Previous / next. While revealed: zoom the lens (1x = full image). |
 | **Click a filmstrip item** | Focus it. |
+| **Click the photo pane** | Show the decoy terminal screen. |
+| **Double right-click / double Space** | Return from the decoy screen. |
 | **M** | Cycle mosaic strength: 8 / 16 / 24 / 32 / 48. |
 | **F1** | Toggle help. Click anywhere to close. |
 | **Esc / F12** | **PANIC**: hide the window, wipe textures, quit. |
@@ -152,8 +166,8 @@ veil [options] <folder>
 
 The folder is read only. The only file Veil writes is the window-geometry state
 (`$XDG_STATE_HOME/veil/window`, disable with `--no-window-state`); there are no
-thumbnails, logs, folder paths, or recent list, and the window title never changes
-from `Veil`.
+thumbnails, logs, folder paths, or recent list, and the window title stays `Veil`
+except while the decoy screen is active.
 
 On Wayland the compositor owns window placement: Veil remembers the size, but it
 cannot restore the position. Add `--x11` to run through XWayland when position
@@ -164,8 +178,8 @@ memory matters.
 | Path | Purpose |
 |---|---|
 | `src/main.mt` | CLI, window flags, state path, `std.app` entry |
-| `src/app.mt` | Input latch, reveal transitions, lazy decode, panic, finish, window placement |
-| `src/model.mt` | Selection, filmstrip position, settings, panic flag |
+| `src/app.mt` | Input latch, reveal/decoy transitions, lazy decode, panic, finish, window placement |
+| `src/model.mt` | Selection, filmstrip position, settings, decoy/panic flags |
 | `src/core/reveal.mt` | The hold/release/focus/lease state machine |
 | `src/core/mosaic.mt` | Mosaic target size, duotone tone mapping, aspect-fit geometry |
 | `src/core/window_state.mt` | Window-geometry state parser |
@@ -175,8 +189,9 @@ memory matters.
 | `src/media/reveal_image.mt` | The transient full image, lens blur, and their lifetimes |
 | `src/ui/layout.mt` | Top bar, rail, pane, footer geometry |
 | `src/ui/draw.mt` | All drawing, focus lens, Raygui theme, help overlay, screenshots |
+| `src/ui/decoy.mt` | The fake terminal screen and its animation |
 | `src/ui/script.mt` | Hidden-window scripted input and screenshot driver |
-| `tests/` | 7 files / 44 pure and in-language tests |
+| `tests/` | 7 files / 45 pure and in-language tests |
 | `design/privacy-model.md` | Threat model, guarantees, non-goals, texture audit |
 | `design/architecture.md` | Layers, data flow, why no shader cache, testing |
 | `design/mt-dogfooding.md` | The upstream defects Veil found and their fixes |
@@ -210,11 +225,12 @@ pointer is never read. It covers:
 1. veiled, revealed, re-veiled, next, and help screenshots;
 2. a right-mouse-button reveal hold;
 3. a focus-lens zoom and reset with the wheel;
-4. a lease expiry while Space is still held;
-5. leaving the window while Space is held (the final unload in `finish`);
-6. panic with a texture wipe;
-7. a broken image that stays veiled;
-8. a 1,800-frame reveal/navigation soak.
+4. the decoy screen and both return gestures (double right-click and double Space);
+5. a lease expiry while Space is still held;
+6. leaving the window while Space is held (the final unload in `finish`);
+7. panic with a texture wipe;
+8. a broken image that stays veiled;
+9. a 1,800-frame reveal/navigation soak.
 
 Scripted and headless runs use the default 1280x800 window and never read or
 write the window-state file, so the tour is deterministic.

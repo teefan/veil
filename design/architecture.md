@@ -24,8 +24,8 @@ project: the upstream defects it found were fixed in `mt-lang` and released as
 | Core | `src/core/reveal.mt`, `mosaic.mt`, `scroll.mt`, `library.mt`, `window_state.mt` | Pure reveal rules, mosaic geometry and tone mapping, scroll math, folder scan, window-state parser |
 | Model | `src/model.mt` | Selection, filmstrip position, session settings, panic flag |
 | Media | `src/media/mosaics.mt`, `reveal_image.mt` | The only texture owners and the only `load_image` callers; the reveal also derives the 1/8 lens blur |
-| UI | `src/ui/layout.mt`, `draw.mt`, `script.mt` | Layout, all drawing, hidden-window input and screenshots |
-| App | `src/app.mt` | Input latch, reveal transitions, lazy decode, panic, finish, window placement and persistence |
+| UI | `src/ui/layout.mt`, `draw.mt`, `decoy.mt`, `script.mt` | Layout, all drawing (including the decoy screen), hidden-window input and screenshots |
+| App | `src/app.mt` | Input latch, reveal/decoy transitions, lazy decode, panic, finish, window placement and persistence |
 | Entry | `src/main.mt` | CLI, folder open, window flags, state path, `std.app` run |
 
 The dependency direction is one-way: `main -> app -> ui/media -> model -> core`.
@@ -128,6 +128,17 @@ headless runs use the default 1280x800 window and never read or write the file.
 Wayland clients cannot set their window position, so there Veil restores the size
 only; `--x11` forces XWayland when position memory is wanted.
 
+## Decoy mode
+
+A left-click on the photo pane sets `Viewer.decoy`, calls `full_image.veil()` and
+`mosaic_cache.drop_all()`, and gives the window a fake terminal title. While the
+decoy is active, `step` only handles panic and the double gestures; `draw`
+delegates the whole frame to `ui/decoy.mt`, which draws embedded ASCII text and no
+image data. Returning sets `Viewer.decoy = false`, locks the reveal with
+`RevealLock.decoy` until the final gesture press is released, restores the `Veil`
+title, and re-decodes the visible mosaics. The decoy is a cover, not a security
+boundary.
+
 ## Reveal state machine
 
 `core/reveal.mt` is the privacy contract in testable form:
@@ -159,7 +170,7 @@ OS pointer.
 ## Testing
 
 - `tests/reveal_test.mt` — hold, release, focus loss, lease expiry, abort,
-  zero-limit, lock reasons.
+  decoy lock, zero-limit, lock reasons.
 - `tests/mosaic_test.mt` — target sizes, tone mapping, aspect fit, rect hit test,
   cycle.
 - `tests/scroll_test.mt` — filmstrip visibility and selection clamping.
@@ -167,13 +178,13 @@ OS pointer.
   empty and missing folders.
 - `tests/window_state_test.mt` — window-state parsing, negative positions,
   malformed and out-of-range rejection.
-- `tests/model_test.mt` — selection, navigation lock, mosaic cycle, lens zoom
-  clamping.
+- `tests/model_test.mt` — selection, navigation lock, decoy mode, mosaic cycle,
+  lens zoom clamping.
 - `tests/script_test.mt` — command parsing, held keys, wheel, pointer, right
   button, quit.
-- `scripts/ui-tour.sh` — hidden-window screenshots, focus-lens zoom, lease,
-  exit-while-revealed, panic, broken image, and a 1,800-frame texture-lifetime
-  soak.
+- `scripts/ui-tour.sh` — hidden-window screenshots, focus-lens zoom, decoy screen
+  and both return gestures, lease, exit-while-revealed, panic, broken image, and
+  a 1,800-frame texture-lifetime soak.
 
 The pure tests never open a window. The tour is the only test that touches the
 GPU, and it uses `FLAG_WINDOW_HIDDEN`.

@@ -80,27 +80,42 @@ run_case zoom 18 "$ZOOM" "$FIXTURES"
 expect_line zoom "full_loads=1 full_unloads=1 failures=0"
 expect_line zoom "blur_before_release=0"
 
-# 4. The reveal lease expires while Space is still held.
+# 4. A pane left-click enters the decoy screen; double right-click returns.
+DECOY="2 move 640 400;2 left 1;3 left 0;8 shot $TARGET/decoy.png"
+DECOY="$DECOY;12 right 1;13 right 0;16 right 1;17 right 0"
+DECOY="$DECOY;20 shot $TARGET/decoy-return.png"
+run_case decoy 24 "$DECOY" "$FIXTURES"
+expect_line decoy "full_loads=0 full_unloads=0 failures=0"
+expect_line decoy "mosaics_before_release=5"
+
+# 5. Double Space also returns from the decoy.
+DECOY_SPACE="2 move 640 400;2 left 1;3 left 0;6 key space 1;7 key space 0"
+DECOY_SPACE="$DECOY_SPACE;10 key space 1;11 key space 0"
+DECOY_SPACE="$DECOY_SPACE;14 shot $TARGET/decoy-space-return.png"
+run_case decoy_space 18 "$DECOY_SPACE" "$FIXTURES"
+expect_line decoy_space "full_loads=0 full_unloads=0 failures=0"
+
+# 6. The reveal lease expires while Space is still held.
 LEASE="2 move 640 400;2 key space 1;70 shot $TARGET/lease.png;74 key space 0"
 run_case lease 78 "$LEASE" --reveal-seconds 1 "$FIXTURES"
 expect_line lease "full_loads=1 full_unloads=1 failures=0"
 expect_line lease "blur_before_release=0"
 
-# 5. Closing while revealed still unloads the full texture and blur in finish.
+# 7. Closing while revealed still unloads the full texture and blur in finish.
 EXIT_REVEAL="2 key space 1"
 run_case exit_reveal 6 "$EXIT_REVEAL" "$FIXTURES"
 expect_line exit_reveal "full_loads=1 full_unloads=1"
 expect_line exit_reveal "full_before_release=1"
 expect_line exit_reveal "blur_before_release=1"
 
-# 6. Panic hides the window and wipes every texture.
+# 8. Panic hides the window and wipes every texture.
 PANIC="2 move 640 400;2 key space 1;8 shot $TARGET/panic-before.png;10 key escape 1"
 run_case panic 16 "$PANIC" "$FIXTURES"
 expect_line panic "mosaics_before_release=0"
 expect_line panic "full_before_release=0"
 expect_line panic "blur_before_release=0"
 
-# 7. A broken image stays veiled and reports a decode failure.
+# 9. A broken image stays veiled and reports a decode failure.
 BROKEN="$TARGET/broken"
 mkdir -p "$BROKEN"
 printf 'not a png' >"$BROKEN/a_broken.png"
@@ -112,8 +127,8 @@ BROKEN_SCRIPT="$BROKEN_SCRIPT;14 key space 0"
 run_case broken 18 "$BROKEN_SCRIPT" "$BROKEN"
 expect_line broken "full_loads=1 full_unloads=1 failures=1"
 
-# 8. A 1,800-frame soak: repeated reveal/release and navigation.  This is the
-#    scratch-buffer and texture-leak gate.
+# 10. A 1,800-frame soak: repeated reveal/release and navigation.  This is the
+#     scratch-buffer and texture-leak gate.
 SOAK="$(python3 - <<'PY'
 parts = []
 for base in range(0, 1740, 120):
@@ -146,7 +161,7 @@ print(f"soak ok: {loads} reveal(s), all unloaded")
 PY
 
 if [ "${VEIL_DOCS:-0}" = "1" ]; then
-    for shot in veiled revealed zoom help lease no-preview; do
+    for shot in veiled revealed zoom decoy help lease no-preview; do
         install -m 644 "$TARGET/$shot.png" "$ROOT/docs/$shot.png"
     done
     echo "docs screenshots refreshed in $ROOT/docs"

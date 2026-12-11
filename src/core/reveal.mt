@@ -21,6 +21,7 @@ public enum RevealLock: ubyte
     lease = 1
     focus = 2
     decode = 3
+    decoy = 4
 
 ## The longest accepted reveal lease.  A day is already far beyond a viewing
 ## session; the bound keeps `seconds * 60` from overflowing on a hostile value.
@@ -115,6 +116,14 @@ extending Reveal:
     public editable function force_hide() -> void:
         this.revealed = false
         this.ticks = 0
+
+    ## Veil and require a fresh press, for a mode switch such as the decoy
+    ## screen.  The caller chooses the reason so the UI can explain the lock.
+    public editable function lock(reason: RevealLock) -> void:
+        this.revealed = false
+        this.ticks = 0
+        this.locked = true
+        this.lock_reason = reason
 
     ## Ticks left in the current lease.  A zero limit reports 0.
     public function remaining_ticks() -> int:

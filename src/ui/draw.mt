@@ -14,6 +14,7 @@ import std.app as sapp
 import std.raylib as rl
 import std.raygui as gui
 import std.rlgl as rlgl
+import ui.decoy as decoy
 import ui.layout as layout
 import ui.script as script
 
@@ -338,6 +339,11 @@ public function draw_frame(
         rl.clear_background(rl.BLACK)
         rl.end_drawing()
         return
+    if viewer.decoy:
+        decoy.draw(frame)
+        take_requested_screenshot(frame)
+        rl.end_drawing()
+        return
     let screen = layout.Layout.compute(frame.width, frame.height)
     rl.clear_background(BACKGROUND)
     let pointer = unsafe: read(frame.input).pointer_position()
@@ -414,6 +420,7 @@ function draw_top(
             core_reveal.RevealLock.lease: "LEASE EXPIRED | RELEASE TO RESET"
             core_reveal.RevealLock.focus: "FOCUS LOST | RELEASE TO RESET"
             core_reveal.RevealLock.decode: "DECODE FAILED | RELEASE TO RETRY"
+            core_reveal.RevealLock.decoy: "DECOY CLOSED | RELEASE TO RESET"
             core_reveal.RevealLock.none: "RELEASE TO RESET"
         hint_color = WARNING
     let hint_width = rl.measure_text(hint, 20)
@@ -757,7 +764,7 @@ function draw_help(screen: layout.Layout) -> void:
         rl.Color(r = 0, g = 0, b = 0, a = 220),
     )
     var panel_width = 720.0
-    var panel_height = 510.0
+    var panel_height = 545.0
     if panel_width > screen.width - 40.0:
         panel_width = screen.width - 40.0
     if panel_height > screen.height - 40.0:
@@ -786,6 +793,10 @@ function draw_help(screen: layout.Layout) -> void:
     )
     line_y += 34
     draw_help_line(
+        left_x, line_y, "CLICK PANE", "decoy screen; 2x R-click/Space returns"
+    )
+    line_y += 34
+    draw_help_line(
         left_x, line_y, "SCROLL (REVEALED)", "zoom the lens; 1x is the full image"
     )
     line_y += 34
@@ -802,7 +813,7 @@ function draw_help(screen: layout.Layout) -> void:
     draw_help_line(left_x, line_y, "ESC / F12", "PANIC: hide the window and quit now")
     line_y += 50
     rl.draw_text(
-        "No thumbnails, history, config, or recent list is written.",
+        "Only window geometry is written. No history or recent list.",
         left_x,
         line_y,
         20,

@@ -75,6 +75,10 @@ function test_navigation_is_locked_while_revealed() -> void:
     expect_eq(viewer.can_navigate(), false)
     let _ = viewer.reveal.update(false, true)
     expect_eq(viewer.can_navigate(), true)
+    viewer.begin_decoy()
+    expect_eq(viewer.can_navigate(), false)
+    viewer.end_decoy()
+    expect_eq(viewer.can_navigate(), true)
 
 
 @[test]

@@ -28,11 +28,17 @@ geometry, which is not image or folder data.
    after every reveal.
 4. **A momentary key press.** Navigation is ignored while revealed, so holding
    Space or the right mouse button cannot accidentally walk through the folder.
+5. **A sudden observer while the viewer is open.** A left-click on the photo pane
+   replaces the viewer with fake terminal text and drops every image texture. A
+   double right-click or double Space returns. It is a screen cover, not
+   encryption.
 
 ## What Veil does not protect against
 
 - **A screenshot or camera pointed at a revealed image.** No user-space app can
   prevent the OS compositor or a phone camera from capturing a visible frame.
+- **A screenshot taken before the decoy.** The decoy covers the live window after
+  the click; it does not erase earlier frames, OS captures, or the folder in argv.
 - **An attacker with root, debugger, or GPU memory access.** A revealed texture
   is plain GPU memory. Veil is not a trusted-display system.
 - **Disk forensics.** Veil reads the original files and writes only the
@@ -119,6 +125,17 @@ not a generative upscaler: it invents no detail.
 - No recursive scan in v0.1. A top-level folder is the smallest surface that is
   still useful; recursion can be added later behind an explicit flag.
 
+## The decoy screen
+
+A left-click on the photo pane hides the viewer behind a procedurally drawn fake
+terminal screen. It runs no commands and touches no network: every line is
+embedded text in the binary. Entering it unloads the full texture, the lens blur,
+and every mosaic texture; the library still holds paths, but no pixels. Returning
+requires a double right-click or a double Space, locks the reveal until the
+gesture's final press is released, and restores the `Veil` title. Esc/F12 remains
+the real panic exit. The fake terminal title is the only time the window title is
+not `Veil`; it never shows the folder or a filename.
+
 ## Mosaic strength
 
 The default mosaic is **16 pixels on the long edge**, drawn with nearest-neighbour
@@ -148,6 +165,7 @@ a 16-pixel duotone mosaic, do not open that folder in Veil.
 | Reveal released | same | 0, unloaded before the frame is drawn | 0, unloaded with the full image |
 | Focus lost | same | 0, unloaded in the same fixed step | 0 |
 | Lease expired | same | 0, unloaded and locked | 0 |
+| Decoy screen | 0 (dropped) | 0 | 0 |
 | Panic | 0 (dropped) | 0 | 0 |
 | Exit | 0 | 0 | 0 |
 
