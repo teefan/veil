@@ -9,7 +9,8 @@ states the guarantee, the threat model, and the places where the guarantee stops
 > no image pixels at all in the navigator). A full-resolution image is decoded
 > into a texture only while the reveal input (Space or the right mouse button) is
 > held, and that texture is unloaded on release, focus loss, lease expiry, folder
-> change, or panic. The reveal's 1/8-resolution lens blur is unloaded with it.
+> change, or panic. The magnifier lens samples that one texture and creates no
+> derived copy.
 
 The guarantee is architectural, not a setting. There is no "show all" mode and
 no thumbnail cache on disk. The only on-disk value is the four-integer window
@@ -95,18 +96,17 @@ Rules:
 ## The focus lens
 
 At 1x, holding the reveal shows the whole photo sharp. Raising the wheel above
-1x activates one fragment shader: the pointer becomes the centre of a feathered
-circular lens, the lens magnifies from 1.25x to 3x, and the rest of the image
-becomes a 1/8-resolution Gaussian blur. Scrolling back to 1x returns the full
-sharp image. An embossed metallic rim (dark outer edge, light face, top-left
-highlight and bottom-right shadow) marks the 50% feather boundary; it is cosmetic
-and adds no data. The blur texture is derived from the same decoded image during
-the reveal (so the first zoom is immediate) and `RevealImage.veil()` unloads it
-with the full texture. A shader or blur failure falls back to the sharp full
-image; the privacy guarantee is unchanged. The wheel never navigates while the
-reveal is held. Where the lens magnifies past the source's native pixel density
-it uses Lanczos3 interpolation by default (bicubic is a compile-time alternative),
-not a generative upscaler: it invents no detail.
+1x activates one fragment shader: the pointer becomes the centre of a circular
+magnifier, the lens magnifies from 1.25x to 3x with a subtle barrel warp, and the
+photo outside the lens stays sharp. Scrolling back to 1x returns the full sharp
+image. An embossed metallic rim (dark outer edge, light face, top-left highlight
+and bottom-right shadow) marks the lens boundary; it is cosmetic and adds no
+data. The lens samples the one full texture and creates no derived blur copy, so
+there is no extra image data to unload. A shader failure falls back to the sharp
+full image; the privacy guarantee is unchanged. The wheel never navigates while
+the reveal is held. Where the lens magnifies past the source's native pixel
+density it uses Lanczos3 interpolation by default (bicubic is a compile-time
+alternative), not a generative upscaler: it invents no detail.
 
 ## What is deliberately absent
 
@@ -172,12 +172,12 @@ adds images to the filmstrip and to the counts, not folder rows.
 
 A left-click on the photo pane in the viewer, or `D` in either mode, hides the
 viewer behind a procedurally drawn fake terminal screen. It runs no commands and touches no network: every line is
-embedded text in the binary. Entering it unloads the full texture, the lens blur,
-and every mosaic texture; the library still holds paths, but no pixels. Returning
-requires a double right-click or a double Space, locks the reveal until the
-gesture's final press is released, and restores the `Veil` title. Esc/F12 remains
-the real panic exit. The fake terminal title is the only time the window title is
-not `Veil`; it never shows the folder or a filename.
+embedded text in the binary. Entering it unloads the full texture and every mosaic
+texture; the library still holds paths, but no pixels. Returning requires a double
+right-click or a double Space, locks the reveal until the gesture's final press is
+released, and restores the `Veil` title. Esc/F12 remains the real panic exit. The
+fake terminal title is the only time the window title is not `Veil`; it never
+shows the folder or a filename.
 
 ## Mosaic strength
 
@@ -201,20 +201,20 @@ a 16-pixel duotone mosaic, do not open that folder in Veil.
 
 ## Texture lifetime audit
 
-| State | Mosaic textures | Full-resolution textures | Lens blur |
-|---|---|---|---|
-| Browsing (viewer) | up to 48 tiny textures (LRU) | 0 | 0 |
-| Navigator, same folder | up to 48 tiny textures (kept for Tab) | 0 | 0 |
-| Navigator, new folder | 0 until the viewer is shown | 0 | 0 |
-| Reveal held | same | 1 (the focused image) | 1 (1/8, sampled only above 1x) |
-| Reveal released | same | 0, unloaded before the frame is drawn | 0, unloaded with the full image |
-| Focus lost | same | 0, unloaded in the same fixed step | 0 |
-| Lease expired | same | 0, unloaded and locked | 0 |
-| Decoy screen | 0 (dropped) | 0 | 0 |
-| Panic | 0 (dropped) | 0 | 0 |
-| Exit | 0 | 0 | 0 |
+| State | Mosaic textures | Full-resolution textures |
+|---|---|---|
+| Browsing (viewer) | up to 48 tiny textures (LRU) | 0 |
+| Navigator, same folder | up to 48 tiny textures (kept for Tab) | 0 |
+| Navigator, new folder | 0 until the viewer is shown | 0 |
+| Reveal held | same | 1 (the focused image) |
+| Reveal released | same | 0, unloaded before the frame is drawn |
+| Focus lost | same | 0, unloaded in the same fixed step |
+| Lease expired | same | 0, unloaded and locked |
+| Decoy screen | 0 (dropped) | 0 |
+| Panic | 0 (dropped) | 0 |
+| Exit | 0 | 0 |
 
 The hidden-window smoke prints `full_loads`, `full_unloads`,
-`mosaics_before_release`, `full_before_release`, and `blur_before_release`; the
-UI tour fails if the full loads and unloads do not balance or a full or blurred
-texture survives a panic.
+`mosaics_before_release`, `full_before_release`, and `lens`; the UI tour fails if
+the full loads and unloads do not balance, a full texture survives a panic, or
+the zoom case could not compile the lens shader.

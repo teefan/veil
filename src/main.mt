@@ -39,7 +39,7 @@ import ui.script as script
 
 public const WINDOW_W: int = 1280
 public const WINDOW_H: int = 800
-public const VERSION: str = "0.3.0"
+public const VERSION: str = "0.3.1"
 
 const DEFAULT_REVEAL_SECONDS: int = 180
 const MOSAIC_CACHE_CAPACITY: int = 48

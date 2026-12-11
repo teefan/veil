@@ -35,19 +35,19 @@ carried over when the folder changes.*
 
 *Hold Space or the right mouse button: the focused image only is decoded to a full
 texture. The filmstrip stays mosaicked. At 1x the whole photo is sharp; scrolling
-raises a feathered focus lens around the pointer, and only then does the rest of
-the image blur. Releasing the hold, losing focus, or spending the reveal lease
-unloads the full texture and the lens blur.*
+raises a magnifier lens around the pointer, and the photo outside the lens stays
+sharp. Releasing the hold, losing focus, or spending the reveal lease unloads the
+full texture.*
 
 ![Veil, focus lens zoomed](docs/zoom.png)
 
 *Once zoomed past 1x, the mouse wheel magnifies the focus lens up to 3x. The lens
-is a feathered circle around the pointer with an embossed metallic rim; the wheel
-never navigates while the reveal is held. The sharp samples come from the full
-texture. When the lens magnifies past the source's native pixel density it uses a
-Lanczos3 resampler by default (bicubic is a compile-time switch); otherwise it
-samples the full texture directly. Scrolling back to 1x returns the full sharp
-image.*
+is a circle around the pointer with a subtle barrel warp and an embossed metallic
+rim; the photo outside it stays sharp, and the wheel never navigates while the
+reveal is held. The sharp samples come from the full texture. When the lens
+magnifies past the source's native pixel density it uses a Lanczos3 resampler by
+default (bicubic is a compile-time switch); otherwise it samples the full texture
+directly. Scrolling back to 1x returns the whole sharp photo.*
 
 ![Veil help](docs/help.png)
 
@@ -85,13 +85,14 @@ The consequences shape the whole app:
 - **The reveal lease is capped** (default 3 minutes). An interruption cannot
   leave the image up indefinitely. `--reveal-seconds 0` disables the cap for a
   trusted session.
-- **The focus lens is a viewport, not a second image.** At 1x the whole revealed
-  photo is sharp. Above 1x the wheel magnifies a feathered circular lens around
-  the pointer, with an embossed metallic rim at the feather boundary; the sharp
-  pixels come from the one full texture, and the background is a 1/8-resolution
-  blur unloaded with it. When the source still has more pixels than the screen,
-  the lens samples it directly; past native density it switches to a Lanczos3
-  resample by default (bicubic is a compile-time alternative), never an AI guess.
+- **The focus lens is a magnifier over the sharp photo.** At 1x the whole
+  revealed photo is sharp. Above 1x the wheel magnifies a circular lens around
+  the pointer, with a subtle barrel warp inside and an embossed metallic rim; the
+  photo outside the lens stays sharp, so the lens reads as glass rather than a
+  second image. The sharp pixels come from the one full texture. When the source
+  still has more pixels than the screen, the lens samples it directly; past
+  native density it switches to a Lanczos3 resample by default (bicubic is a
+  compile-time alternative), never an AI guess.
 - **Tone-mapped, not just downscaled.** Every mosaic pixel is quantized onto a
   fixed five-tone teal/cream ramp. Colour, skin tone, text edges, and smooth
   gradients do not survive; composition still reads.
@@ -247,7 +248,7 @@ memory matters.
 | `src/core/scroll.mt` | Filmstrip/navigator visibility and selection clamping |
 | `src/core/library.mt` | Folder listing: images, subdirectories, root bound, lossy UTF-8 scan, opt-in recursive scan, sort |
 | `src/media/mosaics.mt` | Bounded LRU of tiny mosaic textures |
-| `src/media/reveal_image.mt` | The transient full image, lens blur, and their lifetimes |
+| `src/media/reveal_image.mt` | The transient full image and its lifetime |
 | `src/ui/layout.mt` | Top bar, rail, pane, footer, navigator row geometry |
 | `src/ui/draw.mt` | Frame composition, focus lens, top/bottom bars, help, screenshots |
 | `src/ui/browse.mt` | Navigator list, breadcrumb, empty state, inline errors |
@@ -310,11 +311,12 @@ write the window-state file, so the tour is deterministic.
 A headless run prints one line and exits 0:
 
 ```text
-veil smoke: frames=1800 full_loads=... full_unloads=... failures=... mosaics_before_release=... full_before_release=... blur_before_release=... images=...
+veil smoke: frames=1800 full_loads=... full_unloads=... failures=... mosaics_before_release=... full_before_release=... images=... lens=...
 ```
 
 The tour fails if `full_loads != full_unloads` or a full texture survives a
-panic. The recursive cases also pin the final `images=` count.
+panic. The recursive cases also pin the final `images=` count, and the zoom case
+pins `lens=1`, so a shader compile failure cannot pass silently.
 
 ## Dogfooding Milk Tea
 

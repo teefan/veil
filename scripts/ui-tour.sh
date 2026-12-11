@@ -85,7 +85,6 @@ TOUR="$TOUR;24 key f1 1;25 key f1 0"
 run_case tour 28 "$TOUR" "$FIXTURES"
 expect_line tour "full_loads=1 full_unloads=1 failures=0"
 expect_line tour "full_before_release=0"
-expect_line tour "blur_before_release=0"
 
 # 2. The right mouse button is an alternate reveal hold.
 RIGHT_HOLD="2 right 1;10 shot $TARGET/right-revealed.png;12 right 0"
@@ -97,7 +96,7 @@ ZOOM="2 key space 1;4 move 640 400;6 wheel 0 2;8 shot $TARGET/zoom.png"
 ZOOM="$ZOOM;10 wheel 0 -2;12 shot $TARGET/zoom-reset.png;14 key space 0"
 run_case zoom 18 "$ZOOM" "$FIXTURES"
 expect_line zoom "full_loads=1 full_unloads=1 failures=0"
-expect_line zoom "blur_before_release=0"
+expect_line zoom "lens=1"
 
 # 4. A pane left-click enters the decoy screen; double right-click returns.
 DECOY="2 move 640 400;2 left 1;3 left 0;8 shot $TARGET/decoy.png"
@@ -118,21 +117,18 @@ expect_line decoy_space "full_loads=0 full_unloads=0 failures=0"
 LEASE="2 move 640 400;2 key space 1;70 shot $TARGET/lease.png;74 key space 0"
 run_case lease 78 "$LEASE" --reveal-seconds 1 "$FIXTURES"
 expect_line lease "full_loads=1 full_unloads=1 failures=0"
-expect_line lease "blur_before_release=0"
 
-# 7. Closing while revealed still unloads the full texture and blur in finish.
+# 7. Closing while revealed still unloads the full texture in finish.
 EXIT_REVEAL="2 key space 1"
 run_case exit_reveal 6 "$EXIT_REVEAL" "$FIXTURES"
 expect_line exit_reveal "full_loads=1 full_unloads=1"
 expect_line exit_reveal "full_before_release=1"
-expect_line exit_reveal "blur_before_release=1"
 
 # 8. Panic hides the window and wipes every texture.
 PANIC="2 move 640 400;2 key space 1;8 shot $TARGET/panic-before.png;10 key escape 1"
 run_case panic 16 "$PANIC" "$FIXTURES"
 expect_line panic "mosaics_before_release=0"
 expect_line panic "full_before_release=0"
-expect_line panic "blur_before_release=0"
 
 # 9. A broken image stays veiled and reports a decode failure.
 BROKEN="$TARGET/broken"
@@ -156,7 +152,6 @@ BROWSE="$BROWSE;28 shot $TARGET/browse-up.png"
 run_case browse 30 "$BROWSE" "$NAV/root"
 expect_line browse "full_loads=1 full_unloads=1 failures=0"
 expect_line browse "full_before_release=0"
-expect_line browse "blur_before_release=0"
 
 # 11. An empty folder opens in the navigator instead of exiting 3; Backspace
 #     reaches its parent.
@@ -250,11 +245,10 @@ line = open(sys.argv[1], encoding="utf-8").read().strip().splitlines()[-1]
 loads = int(re.search(r"full_loads=(\d+)", line).group(1))
 unloads = int(re.search(r"full_unloads=(\d+)", line).group(1))
 before = int(re.search(r"full_before_release=(\d+)", line).group(1))
-blur = int(re.search(r"blur_before_release=(\d+)", line).group(1))
-if loads != unloads or before != 0 or blur != 0:
+if loads != unloads or before != 0:
     raise SystemExit(
         f"soak texture leak: loads={loads} unloads={unloads} "
-        f"full_before={before} blur_before={blur}"
+        f"full_before={before}"
     )
 print(f"soak ok: {loads} reveal(s), all unloaded")
 PY

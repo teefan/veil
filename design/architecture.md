@@ -23,7 +23,7 @@ project: the upstream defects it found were fixed in `mt-lang` and released as
 |---|---|---|
 | Core | `src/core/reveal.mt`, `mosaic.mt`, `scroll.mt`, `library.mt`, `window_state.mt` | Pure reveal rules, mosaic geometry and tone mapping, scroll math, folder listing (images, directories, canonical root, opt-in recursive scan), window-state parser |
 | Model | `src/model.mt` | Selection, filmstrip position, viewer/navigator mode, navigator rows, session settings, panic flag |
-| Media | `src/media/mosaics.mt`, `reveal_image.mt` | The only texture owners and the only `load_image` callers; the reveal also derives the 1/8 lens blur |
+| Media | `src/media/mosaics.mt`, `reveal_image.mt` | The only texture owners and the only `load_image` callers; one transient full texture |
 | UI | `src/ui/layout.mt`, `draw.mt`, `browse.mt`, `font.mt`, `theme.mt`, `decoy.mt`, `script.mt` | Layout, frame composition, navigator list/breadcrumb, Unicode names, shared palette, decoy screen, hidden-window input and screenshots |
 | App | `src/app.mt` | Input latch, reveal/decoy transitions, folder changes, lazy decode, panic, finish, window placement and persistence |
 | Entry | `src/main.mt` | CLI, folder open, window flags, state path, `std.app` run |
@@ -52,9 +52,8 @@ model.Viewer                    viewer or browse mode, image index,
    │
    └── reveal held ──────────────── media.RevealImage.load(path)
                                        load_image -> full texture
-                                       load_image -> 1/8 blurred texture
                                        unload_image immediately
-        reveal up / blur /
+        reveal up /
         lease / panic / folder change ── media.RevealImage.veil()
                                             unload_texture
 ```
@@ -89,16 +88,18 @@ never carries the original palette or shading, not just a blurred copy of it.
 
 The reveal lens is the one shader in the app. It is allowed by the same rule: the
 full texture is already resident during a deliberate hold, and the shader only
-samples that texture and the 1/8 blurred copy. It creates no additional
-full-resolution data. It is used only above 1x; at 1x the pane draws the sharp
-full image directly. The shader compares the source density to the lens
-magnification: while the source still has at least one pixel per screen pixel it
-samples the full texture directly, and past that it switches to a 7×7 Lanczos3
-sample by default (a 4-tap bicubic alternative remains in the shader). That is
-interpolation, not invented detail. An embossed metallic rim at the 50% feather
-boundary marks the lens: a dark outer edge, a light face, and an offset highlight
-and shadow. It is cosmetic and carries no pixels. A shader compile failure falls
-back to the sharp full image, so the lens is never on the privacy path.
+samples that one texture. It creates no additional data. It is used only above
+1x; at 1x the pane draws the sharp full image directly. Inside the lens the
+shader magnifies around the pointer with a subtle barrel warp, so the glass reads
+as a lens rather than a flat zoom; outside the lens it samples the same texture
+at the unzoomed position, so the photo stays sharp. The shader compares the
+source density to the lens magnification: while the source still has at least one
+pixel per screen pixel it samples the full texture directly, and past that it
+switches to a 7×7 Lanczos3 sample by default (a 4-tap bicubic alternative remains
+in the shader). That is interpolation, not invented detail. An embossed metallic
+rim marks the lens: a dark outer edge, a light face, and an offset highlight and
+shadow. It is cosmetic and carries no pixels. A shader compile failure falls back
+to the sharp full image, so the lens is never on the privacy path.
 
 While veiled, there is no full-resolution copy anywhere in the process. The cost
 is a decode per new filmstrip item; the benefit is the guarantee.
@@ -261,8 +262,8 @@ GPU, and it uses `FLAG_WINDOW_HIDDEN`.
 | Unreadable subfolder in a recursive scan | Skipped and counted; the rest of the tree is listed |
 | One image will not decode | `NO PREVIEW` placeholder; reveal stays veiled |
 | Reveal texture upload fails | veil + lock + `DECODE FAILED` badge |
-| Lens shader or blur unavailable | fall back to the sharp full image; zoom still clamped |
-| Window loses focus | unload full image and lens blur, lock until release |
-| Lease expires | unload full image and lens blur, lock until release |
+| Lens shader unavailable | fall back to the sharp full image; zoom still clamped |
+| Window loses focus | unload full image, lock until release |
+| Lease expires | unload full image, lock until release |
 | Panic | hide window, drop all textures and the lens shader, exit 0 |
 | Window closed by the WM | `finish` unloads all textures and the lens shader before close |

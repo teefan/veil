@@ -161,8 +161,8 @@ extending Viewer:
         this.reveal_zoom = MIN_REVEAL_ZOOM
 
     ## True only when the wheel has magnified past the full-image 1x state.  At
-    ## 1x the pane draws the sharp full image; the feathered lens and its blurred
-    ## surround appear above it.
+    ## 1x the pane draws the sharp full image; above it the magnifier lens warps
+    ## the focused region while the rest of the photo stays sharp.
     public function lens_active() -> bool:
         return this.reveal_zoom > MIN_REVEAL_ZOOM
 
