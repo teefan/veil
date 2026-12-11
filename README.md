@@ -129,7 +129,7 @@ recent list, and it never changes the window title from `Veil`.
 | `src/ui/layout.mt` | Top bar, rail, pane, footer geometry |
 | `src/ui/draw.mt` | All drawing, Raygui theme, help overlay, screenshots |
 | `src/ui/script.mt` | Hidden-window scripted input and screenshot driver |
-| `tests/` | 6 files / 35 pure and in-language tests |
+| `tests/` | 6 files / 36 pure and in-language tests |
 | `design/privacy-model.md` | Threat model, guarantees, non-goals, texture audit |
 | `design/architecture.md` | Layers, data flow, why no shader cache, testing |
 | `design/mt-dogfooding.md` | The upstream defects Veil found and their fixes |
