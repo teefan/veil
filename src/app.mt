@@ -111,7 +111,6 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
     if app.viewer.help:
         return
 
-    ensure_mosaics(ref_of(app), ref_of(app.viewer))
     if app.nav_cooldown > 0:
         app.nav_cooldown -= 1
     if new_frame:
@@ -130,7 +129,7 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
     if app.viewer.mosaic_dim != app.cache_dim:
         app.mosaics.drop_all()
         app.cache_dim = app.viewer.mosaic_dim
-        ensure_mosaics(ref_of(app), ref_of(app.viewer))
+    ensure_mosaics(ref_of(app), ref_of(app.viewer))
 
 
 ## The reveal transition is deliberately explicit: `RevealChange.show` means
