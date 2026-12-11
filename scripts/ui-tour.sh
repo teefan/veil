@@ -36,6 +36,18 @@ python3 "$ROOT/scripts/make-demo-images.py" "$NAV/root/album" --count 5 >/dev/nu
 python3 "$ROOT/scripts/make-demo-images.py" "$NAV/root/Ảnh Việt" --count 2 >/dev/null
 python3 "$ROOT/scripts/make-demo-images.py" "$NAV/outside" --count 1 >/dev/null
 
+# A small tree for --recursive: one image at each level, a hidden image, a
+# symlink to a folder outside --root, and a symlink loop.  Only the three real
+# images inside the tree may be listed.
+TREE="$NAV/root/tree"
+mkdir -p "$TREE/sub/deep"
+python3 "$ROOT/scripts/make-demo-images.py" "$TREE" --count 1 >/dev/null
+python3 "$ROOT/scripts/make-demo-images.py" "$TREE/sub" --count 1 >/dev/null
+python3 "$ROOT/scripts/make-demo-images.py" "$TREE/sub/deep" --count 1 >/dev/null
+cp "$TREE/01_calm.png" "$TREE/sub/.hidden.png"
+ln -s "$NAV/outside" "$TREE/link_out"
+ln -s "$TREE/sub" "$TREE/sub/loop"
+
 run_case() {
     local name="$1"
     local frames="$2"
@@ -193,7 +205,28 @@ BROWSE_OUT="2 key enter 1;3 key enter 0;6 shot $TARGET/browse-outside.png"
 run_case browse_outside 10 "$BROWSE_OUT" --browse --root "$OUT_ROOT" "$OUT_ROOT"
 expect_line browse_outside "full_loads=0 full_unloads=0 failures=0"
 
-# 18. A 1,800-frame soak: repeated reveal/release and navigation.  This is the
+# 18. --recursive lists the whole subtree in one filmstrip.  The count excludes
+#     the hidden image, the outside-root symlink, and the symlink loop.
+RECURSIVE="2 shot $TARGET/recursive.png;4 key right 1;5 key right 0"
+RECURSIVE="$RECURSIVE;6 key space 1;8 shot $TARGET/recursive-revealed.png"
+RECURSIVE="$RECURSIVE;10 key space 0"
+run_case recursive 12 "$RECURSIVE" --recursive --root "$TREE" "$TREE"
+expect_line recursive "full_loads=1 full_unloads=1 failures=0"
+expect_line recursive "images=3"
+
+# 19. A recursive folder change keeps the flag.  Entering `sub` leaves two
+#     images (sub and deep); Backspace back to the tree restores three.
+RECURSIVE_SUB="2 shot $TARGET/recursive-browse.png;4 key home 1;5 key home 0"
+RECURSIVE_SUB="$RECURSIVE_SUB;6 key down 1;7 key down 0"
+RECURSIVE_SUB="$RECURSIVE_SUB;8 key enter 1;9 key enter 0"
+run_case recursive_sub 12 "$RECURSIVE_SUB" --recursive --browse --root "$TREE" "$TREE"
+expect_line recursive_sub "images=2"
+
+RECURSIVE_UP="$RECURSIVE_SUB;11 key backspace 1;12 key backspace 0"
+run_case recursive_up 14 "$RECURSIVE_UP" --recursive --browse --root "$TREE" "$TREE"
+expect_line recursive_up "images=3"
+
+# 20. A 1,800-frame soak: repeated reveal/release and navigation.  This is the
 #     scratch-buffer and texture-leak gate.
 SOAK="$(python3 - <<'PY'
 parts = []

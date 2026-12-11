@@ -70,7 +70,7 @@ function cleanup(dir: ref[string.String]) -> void:
 function test_selection_clamps_and_wraps() -> void:
     var dir = make_folder()  # lint: ignore(prefer-let)
     defer: cleanup(ref_of(dir))
-    let opened = library.Library.open(dir.as_str(), dir.as_str()) else:
+    let opened = library.Library.open(dir.as_str(), dir.as_str(), false) else:
         fatal(c"model_test: library open failed")
     var viewer = model.Viewer.create(opened, 24, 10)
     defer: viewer.release()
@@ -92,7 +92,7 @@ function test_selection_clamps_and_wraps() -> void:
 function test_navigation_is_locked_while_revealed() -> void:
     var dir = make_folder()  # lint: ignore(prefer-let)
     defer: cleanup(ref_of(dir))
-    let opened = library.Library.open(dir.as_str(), dir.as_str()) else:
+    let opened = library.Library.open(dir.as_str(), dir.as_str(), false) else:
         fatal(c"model_test: library open failed")
     var viewer = model.Viewer.create(opened, 24, 10)
     defer: viewer.release()
@@ -111,7 +111,7 @@ function test_navigation_is_locked_while_revealed() -> void:
 function test_mosaic_cycle() -> void:
     var dir = make_folder()  # lint: ignore(prefer-let)
     defer: cleanup(ref_of(dir))
-    let opened = library.Library.open(dir.as_str(), dir.as_str()) else:
+    let opened = library.Library.open(dir.as_str(), dir.as_str(), false) else:
         fatal(c"model_test: library open failed")
     var viewer = model.Viewer.create(opened, 16, 10)
     defer: viewer.release()
@@ -132,7 +132,7 @@ function test_mosaic_cycle() -> void:
 function test_reveal_zoom_clamps_and_resets() -> void:
     var dir = make_folder()  # lint: ignore(prefer-let)
     defer: cleanup(ref_of(dir))
-    let opened = library.Library.open(dir.as_str(), dir.as_str()) else:
+    let opened = library.Library.open(dir.as_str(), dir.as_str(), false) else:
         fatal(c"model_test: library open failed")
     var viewer = model.Viewer.create(opened, 16, 10)
     defer: viewer.release()
@@ -158,7 +158,7 @@ function test_reveal_zoom_clamps_and_resets() -> void:
 function test_browse_rows_and_mode_round_trip() -> void:
     var dir = make_folder()  # lint: ignore(prefer-let)
     defer: cleanup(ref_of(dir))
-    let opened = library.Library.open(dir.as_str(), dir.as_str()) else:
+    let opened = library.Library.open(dir.as_str(), dir.as_str(), false) else:
         fatal(c"model_test: library open failed")
     var viewer = model.Viewer.create(opened, 16, 10)
     defer: viewer.release()
@@ -193,7 +193,7 @@ function test_browse_rows_and_mode_round_trip() -> void:
 function test_empty_folder_starts_in_browse() -> void:
     var dir = make_empty_folder()  # lint: ignore(prefer-let)
     defer: cleanup(ref_of(dir))
-    let opened = library.Library.open(dir.as_str(), dir.as_str()) else:
+    let opened = library.Library.open(dir.as_str(), dir.as_str(), false) else:
         fatal(c"model_test: library open failed")
     var viewer = model.Viewer.create(opened, 16, 10)
     defer: viewer.release()

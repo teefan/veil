@@ -1,7 +1,7 @@
 # Veil browsing design
 
-**Status:** implemented in Veil 0.2.0 · **Date:** 2026-12-11 ·
-**Target:** Veil 0.2.0
+**Status:** implemented in Veil 0.2.0; recursive mode added in 0.3.0 ·
+**Date:** 2026-12-11 · **Target:** Veil 0.3.0
 
 Before 0.2.0, `veil <folder>` exited 3 before creating a window when the folder
 had no supported images (`core/library.mt:91`, `main.mt:238`). This design
@@ -15,8 +15,9 @@ file stay as they are.
 ## Implementation status (0.2.0)
 
 - `core.library.Library` now owns `folder`, `root`, sorted `directories` and
-  `images`, and `skipped_non_utf8`; `open(folder, root)` canonicalizes both and
-  refuses a target outside the root. `list_entries_lossy` supplies the names.
+  `images`, `recursive`, `skipped_non_utf8`, and `skipped_unreadable`;
+  `open(folder, root, recursive)` canonicalizes both paths and refuses a target
+  outside the root. `list_entries_lossy` supplies the names.
 - `model.Viewer` has `ViewerMode`, `browse_selected`/`browse_scroll`,
   `BrowseError`, and `BrowseAction`; image counts are explicit
   (`image_count`/`directory_count`). `enter_browse`/`enter_viewer` lock reveal
@@ -28,9 +29,10 @@ file stay as they are.
 - The breadcrumb root and parent labels are clickable; the current label and
   intermediate `...` marker are display-only. The `..` row, Backspace, and Left
   are the primary navigation.
-- Tests: 51 pure/in-language tests across 7 files; the tour adds navigator
+- Tests: 54 pure/in-language tests across 7 files; the tour adds navigator
   start/open/up, empty folder, `--root` clamp, outside-root symlink,
-  double-click, navigator help/decoy, file argument, and navigator panic.
+  double-click, navigator help/decoy, file argument, navigator panic, and the
+  recursive subtree cases.
 - The new navigation exposed a negative-index bug in the decoy animation's
   `int<-next_random() % N` arithmetic; `random_below` now keeps every offset
   non-negative.
@@ -54,6 +56,7 @@ veil [options] [folder|image]
 
   --root PATH          bound navigation to PATH (default: the filesystem)
   --browse             start in the navigator even when images exist
+  --recursive          include images from subfolders
   --mosaic N           mosaic long-edge size (default 16)
   --reveal-seconds N   reveal lease per press, 0 disables (default 180)
   --fullscreen         start fullscreen
@@ -282,7 +285,7 @@ handles directly: raylib's silent default-font fallback for an unsupported TTF
 
 | File | Change |
 |---|---|
-| `src/core/library.mt` | directories + root + empty success; `list_entries_lossy` scan with skipped-name count; case-insensitive sort; parent/containment helpers; tests update |
+| `src/core/library.mt` | directories + root + empty success; `list_entries_lossy` scan with skipped-name count; case-insensitive sort; parent/containment helpers; tests update. 0.3.0 adds the opt-in recursive image walk, root/visited checks, and `skipped_unreadable`. |
 | `src/core/reveal.mt` | `RevealLock.browse`; tests |
 | `src/model.mt` | mode, browse selection/scroll, row mapping, open/up/tab transitions; tests |
 | `src/app.mt` | folder-change sequence, browse keys, mode-aware reveal/mosaics/decoy; reveal lock on browse exit |
@@ -351,11 +354,36 @@ When this lands, `design/privacy-model.md` gains a "Browsing" section:
 - No path text box or type-to-filter (needs text input, script support, and IME
   handling).
 - No mosaic thumbnails in navigator rows.
-- No recursive scan, search, file operations, or multiple selection.
+- No search, file operations, or multiple selection.
 - No "places" sidebar or mounted-drive enumeration.
 - No last-folder persistence.
 - No non-Latin scripts beyond the loaded codepoint set; the ASCII fallback is
   used only when no font loads.
+
+## Recursive mode (0.3.0)
+
+`--recursive` is the follow-up to the 0.2.0 non-goal. It keeps the navigator
+model unchanged and only widens each folder's image list:
+
+- `Library.open(folder, root, recursive)` collects supported images from the
+  subtree and sorts them by relative path. The immediate `directories` list is
+  unchanged, so `..`, Enter, and Backspace still walk one folder at a time.
+- The recursive walk canonicalizes every directory, enforces `--root`, and keeps
+  a visited set seeded with the current folder. A symlink that leaves the root
+  or points back into the visited tree is skipped. Hidden entries are skipped at
+  every level.
+- An unreadable subdirectory is counted in `skipped_unreadable` and does not fail
+  the parent listing. The navigator header and the status bar show the count, and
+  the status bar shows `RECURSIVE` so the larger image count is explained.
+- `app.change_folder` passes the current folder's flag to the new scan, so
+  entering a child or going up keeps the mode. The texture rule is unchanged:
+  no pixels are decoded while scanning or browsing, and a folder change drops
+  the full texture and every mosaic.
+- Tests: the recursive path order and hidden-descendant rules are pure
+  `library_test.mt` cases; the tour pins the subtree count (3 images), the
+  outside-root symlink and loop exclusions, entering a child (2 images), and
+  going back up (3 images). The smoke line now ends with `images=N` so the tour
+  can assert the count without reading the screen.
 
 ## Implementation order
 

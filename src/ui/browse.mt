@@ -172,6 +172,8 @@ function draw_header(viewer: ref[model.Viewer], screen: layout.Layout) -> void:
     counts.assign_format(
         f"#{viewer.folder.directory_count()} DIR  #{viewer.folder.image_count()} IMG"
     )
+    if viewer.folder.recursive:
+        counts.append("  RECURSIVE")
     let counts_width = rl.measure_text(counts.as_str(), 10)
     rl.draw_text(
         counts.as_str(),
@@ -180,9 +182,16 @@ function draw_header(viewer: ref[model.Viewer], screen: layout.Layout) -> void:
         10,
         theme.MUTED,
     )
+    var skipped: str_buffer[96]
     if viewer.folder.skipped_non_utf8 > 0:
-        var skipped: str_buffer[64]
         skipped.assign_format(f"#{int<-viewer.folder.skipped_non_utf8} skipped")
+    if viewer.folder.skipped_unreadable > 0:
+        if skipped.len() > 0:
+            skipped.append("  ")
+        skipped.append_format(
+            f"#{int<-viewer.folder.skipped_unreadable} unreadable"
+        )
+    if skipped.len() > 0:
         let skipped_width = rl.measure_text(skipped.as_str(), 10)
         rl.draw_text(
             skipped.as_str(),

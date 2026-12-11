@@ -49,6 +49,8 @@ public struct Config:
     root: str
     ## Start in the navigator even when the folder has images.
     force_browse: bool
+    ## Include supported images from subdirectories in each folder listing.
+    recursive: bool
     ## The saved window position; only meaningful when `place_window` is true.
     window_x: int
     window_y: int
@@ -111,7 +113,7 @@ public function latch(snapshot: ref[inp.InputSnapshot], dt: double) -> void:
 
 
 public function open(folder: str, config: Config) -> Result[App, library.LibraryError]:
-    let opened = try library.Library.open(folder, config.root)
+    let opened = try library.Library.open(folder, config.root, config.recursive)
     var viewer = model.Viewer.create(opened, config.mosaic_dim, config.reveal_seconds)
     if config.force_browse:
         viewer.enter_browse()
@@ -487,7 +489,8 @@ function change_folder(
     app.full_image.veil()
     app.viewer.reset_reveal_zoom()
     let root = app.viewer.folder.root.as_str()
-    match library.Library.open(target, root):
+    let recursive = app.viewer.folder.recursive
+    match library.Library.open(target, root, recursive):
         Result.failure as failure:
             app.viewer.set_browse_error(browse_error_for(failure.error))
         Result.success as payload:
@@ -674,6 +677,7 @@ public function finish(app: ref[App], headless_frames: int) -> int:
     let mosaic_live_count = app.mosaic_cache.live_count()
     let full_live_count = app.full_image.live_count()
     let blur_live_count = app.full_image.blur_live_count()
+    let image_count = app.viewer.image_count()
     app.full_image.release()
     app.mosaic_cache.release()
     app.viewer.release()
@@ -684,7 +688,7 @@ public function finish(app: ref[App], headless_frames: int) -> int:
     let unload_count = app.full_image.unload_count
     if headless_frames > 0:
         io.print_format(
-            "veil smoke: frames=%d full_loads=%d full_unloads=%d failures=%d mosaics_before_release=%d full_before_release=%d blur_before_release=%d\n",
+            "veil smoke: frames=%d full_loads=%d full_unloads=%d failures=%d mosaics_before_release=%d full_before_release=%d blur_before_release=%d images=%d\n",
             headless_frames,
             load_count,
             unload_count,
@@ -692,6 +696,7 @@ public function finish(app: ref[App], headless_frames: int) -> int:
             mosaic_live_count,
             full_live_count,
             blur_live_count,
+            image_count,
         )
         if load_count != unload_count:
             return 1

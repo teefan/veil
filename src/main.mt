@@ -8,6 +8,7 @@
 ## Usage: veil [options] [folder|image]
 ##   --root PATH          bound navigation to PATH (default: filesystem)
 ##   --browse             start in the navigator even when images exist
+##   --recursive          include images from subfolders
 ##   --mosaic N           mosaic long-edge size (default 16)
 ##   --reveal-seconds N   reveal lease per press, 0 disables (default 180)
 ##   --fullscreen         start fullscreen
@@ -38,7 +39,7 @@ import ui.script as script
 
 public const WINDOW_W: int = 1280
 public const WINDOW_H: int = 800
-public const VERSION: str = "0.2.0"
+public const VERSION: str = "0.3.0"
 
 const DEFAULT_REVEAL_SECONDS: int = 180
 const MOSAIC_CACHE_CAPACITY: int = 48
@@ -54,12 +55,16 @@ function print_usage() -> void:
     io.print_line("release to veil it again. Esc or F12 hides the window and quits")
     io.print_line("immediately. With no path, Veil starts in the current directory;")
     io.print_line("a folder without images opens in the folder navigator.")
+    io.print_line("With --recursive, the filmstrip also includes images from")
+    io.print_line("subfolders; the scan reads names only, never pixels.")
     io.print_line("")
     io.print_line("Options:")
     io.print_line("  --root PATH          bound navigation to PATH")
     io.print_line("                       (default: the filesystem)")
     io.print_line("  --browse             start in the navigator")
     io.print_line("                       even when images exist")
+    io.print_line("  --recursive          include images from subfolders")
+    io.print_line("                       in the filmstrip and counts")
     io.print_line("  --mosaic N           mosaic long-edge size (default 16)")
     io.print_line("  --reveal-seconds N   reveal lease per press,")
     io.print_line("                       0 disables (default 180)")
@@ -156,6 +161,7 @@ function main(args: span[str]) -> int:
     var remember_window: bool = true
     var force_x11: bool = false
     var force_browse: bool = false
+    var recursive: bool = false
 
     var index: ptr_uint = 1
     var end_of_options = false
@@ -177,6 +183,8 @@ function main(args: span[str]) -> int:
             force_x11 = true
         else if not end_of_options and arg.equal("--browse"):
             force_browse = true
+        else if not end_of_options and arg.equal("--recursive"):
+            recursive = true
         else if not end_of_options and arg.equal("--root"):
             index += 1
             if index >= args.len:
@@ -307,6 +315,7 @@ function main(args: span[str]) -> int:
         window_state_path = if use_state: state_path.as_str() else: "",
         root = root.as_str(),
         force_browse = force_browse,
+        recursive = recursive,
         window_x = window_x,
         window_y = window_y,
         place_window = place_window,

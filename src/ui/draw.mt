@@ -733,10 +733,18 @@ function draw_bottom(
     if browse_mode:
         status.assign_format(f"#{viewer.folder.directory_count()} folders")
         status.append_format(f"  |  #{viewer.folder.image_count()} images")
+        if viewer.folder.recursive:
+            status.append("  |  RECURSIVE")
         if viewer.folder.skipped_non_utf8 > 0:
             status.append_format(f"  |  #{int<-viewer.folder.skipped_non_utf8} skipped")
+        if viewer.folder.skipped_unreadable > 0:
+            status.append_format(
+                f"  |  #{int<-viewer.folder.skipped_unreadable} unreadable"
+            )
     else:
         status.assign_format(f"#{viewer.selected + 1}/#{viewer.image_count()}")
+        if viewer.folder.recursive:
+            status.append("  |  RECURSIVE")
         if revealed:
             status.append_format(f"  |  #{viewer.current_extension()}  |  FULL")
             if viewer.reveal.limit_ticks > 0:

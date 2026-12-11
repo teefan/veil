@@ -126,8 +126,12 @@ not a generative upscaler: it invents no detail.
   shoulder-surfer or screen share can read.
 - No network code and no telemetry.
 - No drag-and-drop import; the folder is an explicit command-line argument.
-- No recursive scan in v0.2. The navigator walks one folder at a time; a
-  recursive scan can be added later behind an explicit flag.
+- **No recursive scan by default.** `--recursive` is an explicit opt-in that
+  reads names and metadata from the subtree to build one filmstrip. It decodes
+  no pixels, canonicalizes each directory before descending, stops at `--root`,
+  skips a target it has already visited (a symlink cycle), and skips an
+  unreadable subdirectory after counting it. The navigator still lists only
+  immediate subdirectories, so a folder change narrows the filmstrip again.
 
 ## The navigator
 
@@ -152,12 +156,17 @@ require retyping a path. Its rules:
   before `path.is_within_root`, so a symlink that resolves outside the root is
   refused. It is not a security sandbox; the process still has the user's file
   access and the start path is in argv.
+- **Recursive images are still index-only.** With `--recursive`, the filmstrip
+  and image count cover every supported image under the current folder, but
+  rows stay `index extension`, no filename or relative path is drawn, and a
+  folder change still unloads the full texture and drops every mosaic.
 - **The decoy remains available.** `D` enters the decoy from the navigator or
   viewer; returning restores the mode and drops every image texture.
 
 The new exposure is directory names (and the breadcrumb). A screen share or
 shoulder-surfer can read them. `--root` limits the tree; image filenames and the
-absolute path stay hidden.
+absolute path stay hidden. `--recursive` does not widen the visible names: it
+adds images to the filmstrip and to the counts, not folder rows.
 
 ## The decoy screen
 

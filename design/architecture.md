@@ -21,7 +21,7 @@ project: the upstream defects it found were fixed in `mt-lang` and released as
 
 | Layer | Files | Responsibility |
 |---|---|---|
-| Core | `src/core/reveal.mt`, `mosaic.mt`, `scroll.mt`, `library.mt`, `window_state.mt` | Pure reveal rules, mosaic geometry and tone mapping, scroll math, folder listing (images, directories, canonical root), window-state parser |
+| Core | `src/core/reveal.mt`, `mosaic.mt`, `scroll.mt`, `library.mt`, `window_state.mt` | Pure reveal rules, mosaic geometry and tone mapping, scroll math, folder listing (images, directories, canonical root, opt-in recursive scan), window-state parser |
 | Model | `src/model.mt` | Selection, filmstrip position, viewer/navigator mode, navigator rows, session settings, panic flag |
 | Media | `src/media/mosaics.mt`, `reveal_image.mt` | The only texture owners and the only `load_image` callers; the reveal also derives the 1/8 lens blur |
 | UI | `src/ui/layout.mt`, `draw.mt`, `browse.mt`, `font.mt`, `theme.mt`, `decoy.mt`, `script.mt` | Layout, frame composition, navigator list/breadcrumb, Unicode names, shared palette, decoy screen, hidden-window input and screenshots |
@@ -127,8 +127,8 @@ data, and `--no-window-state` disables even that.
 
 ## The navigator
 
-`Library.open(folder, root)` canonicalizes both paths, refuses a folder outside
-the root, and lists entries with `list_entries_lossy` (non-UTF-8 names are
+`Library.open(folder, root, recursive)` canonicalizes both paths, refuses a folder
+outside the root, and lists entries with `list_entries_lossy` (non-UTF-8 names are
 skipped and counted). Directories and images are separate, name-sorted lists.
 The navigator row mapping is pure model arithmetic: parent row when the folder is
 not the root, then directories, then images. `Tab` switches to the viewer and
@@ -141,6 +141,22 @@ clickable), while image rows stay `index extension`; image filenames are never
 shown. Folder names are metadata and are visible to a shoulder-surfer or screen
 share. `--root` is a navigation bound, not a sandbox: the target is canonicalized
 before `path.is_within_root`, so a symlink that resolves outside is refused.
+
+### Recursive listings
+
+`--recursive` changes only the image list: `Library.open(folder, root, true)`
+appends supported images from the subtree, then sorts the combined list by
+relative path. The directory list stays immediate, so the navigator still walks
+one folder at a time and opening a child narrows the recursive list to that
+subtree. Each directory is canonicalized before it is scanned; a target outside
+`root` is skipped, a canonical target already in the visited set is skipped
+(this is the symlink-cycle guard), hidden entries are skipped at every level,
+and a subdirectory that cannot be listed is counted in `skipped_unreadable`
+instead of failing the whole folder. The scan reads names only; it never decodes
+an image. `app.change_folder` reopens the target with the current folder's
+`recursive` flag, so the mode survives navigation. The status bar shows
+`RECURSIVE` and the navigator header shows unreadable counts next to the
+existing non-UTF-8 count.
 
 Folder names use one TTF loaded after `InitWindow` (InterVariable, the user's
 static Inter, or DejaVu) at the exact 20-pixel row size, with a point texture
@@ -216,7 +232,8 @@ OS pointer.
   cycle.
 - `tests/scroll_test.mt` — filmstrip visibility and selection clamping.
 - `tests/library_test.mt` — extension filter, hidden files, directories, sorting,
-  root containment, empty-folder success, missing/outside folders.
+  root containment, empty-folder success, missing/outside folders, recursive
+  subtrees, path order, hidden descendants, and an unreadable subfolder.
 - `tests/window_state_test.mt` — window-state parsing, negative positions,
   malformed and out-of-range rejection.
 - `tests/model_test.mt` — selection, navigation lock, decoy mode, mosaic cycle,
@@ -226,8 +243,8 @@ OS pointer.
 - `scripts/ui-tour.sh` — hidden-window screenshots, focus-lens zoom, decoy screen
   and both return gestures, lease, exit-while-revealed, panic, broken image,
   navigator start/open/up, empty folder, `--root` clamp, outside-root symlink,
-  double-click, navigator help/decoy, file argument, navigator panic, and a
-  1,800-frame texture-lifetime soak.
+  double-click, navigator help/decoy, file argument, navigator panic, recursive
+  subtree/navigation, and a 1,800-frame texture-lifetime soak.
 
 The pure tests never open a window. The tour is the only test that touches the
 GPU, and it uses `FLAG_WINDOW_HIDDEN`.
@@ -241,6 +258,7 @@ GPU, and it uses `FLAG_WINDOW_HIDDEN`.
 | Empty folder | Navigator shows `EMPTY FOLDER`; Backspace goes up |
 | Target outside `--root` | Inline `OUTSIDE ROOT`; old folder stays |
 | Target unreadable in the navigator | Inline `CANNOT READ FOLDER`; old folder stays |
+| Unreadable subfolder in a recursive scan | Skipped and counted; the rest of the tree is listed |
 | One image will not decode | `NO PREVIEW` placeholder; reveal stays veiled |
 | Reveal texture upload fails | veil + lock + `DECODE FAILED` badge |
 | Lens shader or blur unavailable | fall back to the sharp full image; zoom still clamped |

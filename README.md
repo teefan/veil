@@ -7,8 +7,10 @@ Veil opens a folder from the command line (or the current directory) and shows i
 images as low-resolution duotone mosaics. Hold **Space** or the **right mouse
 button** to reveal the focused image; release and it is unloaded again. A folder
 with no images, or **Tab**, opens the full-window folder navigator; empty folders
-are a real screen, not an error. **Esc** (or **F12**) is a panic quit: it hides the
-window, drops every texture, and exits.
+are a real screen, not an error. **`--recursive`** folds supported images from
+subfolders into the same filmstrip, while the navigator still walks one folder at
+a time. **Esc** (or **F12**) is a panic quit: it hides the window, drops every
+texture, and exits.
 
 Written in **Milk Tea 0.29.7**, using `std.raylib`, `std.raygui`, and `std.app`.
 The compiler emits C; there is no hand-written C in the app. The upstream fixes
@@ -97,6 +99,11 @@ The consequences shape the whole app:
   pixels; a folder change drops every image texture before the new list is
   drawn. `--root PATH` bounds navigation to a canonical subtree, and a symlink
   that resolves outside it is refused.
+- **Recursive mode is opt-in and still metadata-only.** `--recursive` reads the
+  names of supported images under the current folder to build one filmstrip. It
+  decodes no pixels, stops at `--root`, skips hidden entries, unreadable
+  subfolders, and symlink cycles, and still drops every texture on a folder
+  change. The navigator keeps listing immediate subdirectories.
 - **The decoy screen is theater, not another view.** A pane click in the viewer
   (or `D` in either mode) switches to fake terminal text and drops every image
   texture; a double right-click or double Space returns. It cannot undo a screenshot taken before the click, and
@@ -143,9 +150,11 @@ mtc build . -o /tmp/veil-dev
 The folder may be empty: a folder with supported images starts in the viewer, a
 folder without images opens in the navigator. Supported images are PNG, JPG/JPEG,
 BMP, TGA, GIF, QOI, HDR, PSD, DDS, KTX, ASTC, PKM, and PVR; other files and hidden
-entries are skipped. Subdirectories are listed and navigable. An image argument
-opens its parent folder with that image focused. A file that fails to decode
-shows `NO PREVIEW` and stays veiled.
+entries are skipped. Subdirectories are listed and navigable. With `--recursive`,
+the filmstrip and image count also include supported images from subfolders; the
+navigator still lists the immediate subdirectories. An image argument opens its
+parent folder with that image focused. A file that fails to decode shows
+`NO PREVIEW` and stays veiled.
 
 ## Controls
 
@@ -195,6 +204,7 @@ veil [options] [folder|image]
 
   --root PATH          bound navigation to PATH (default: the filesystem)
   --browse             start in the navigator even when images exist
+  --recursive          include images from subfolders
   --mosaic N           mosaic long-edge size (default 16)
   --reveal-seconds N   reveal lease per press, 0 disables (default 180)
   --fullscreen         start fullscreen
@@ -208,7 +218,11 @@ With no path, Veil starts in the current directory. A folder with images starts
 in the viewer; a folder without images starts in the navigator. An image path
 opens its parent folder with that image focused. `--root` is a navigation bound,
 not a security sandbox: every target is canonicalized and checked, so a symlink
-that resolves outside the root is refused inline.
+that resolves outside the root is refused inline. With `--recursive`, the scan
+canonicalizes each directory before descending, skips one that leaves the root
+or was already visited, and counts an unreadable subfolder instead of failing
+the whole tree. The scan is synchronous, so on a very large tree start deeper or
+bound it with `--root`.
 
 The folder is read only. The only file Veil writes is the window-geometry state
 (`$XDG_STATE_HOME/veil/window`, disable with `--no-window-state`); there are no
@@ -231,7 +245,7 @@ memory matters.
 | `src/core/mosaic.mt` | Mosaic target size, duotone tone mapping, aspect-fit geometry |
 | `src/core/window_state.mt` | Window-geometry state parser |
 | `src/core/scroll.mt` | Filmstrip/navigator visibility and selection clamping |
-| `src/core/library.mt` | Folder listing: images, subdirectories, root bound, lossy UTF-8 scan, sort |
+| `src/core/library.mt` | Folder listing: images, subdirectories, root bound, lossy UTF-8 scan, opt-in recursive scan, sort |
 | `src/media/mosaics.mt` | Bounded LRU of tiny mosaic textures |
 | `src/media/reveal_image.mt` | The transient full image, lens blur, and their lifetimes |
 | `src/ui/layout.mt` | Top bar, rail, pane, footer, navigator row geometry |
@@ -241,7 +255,7 @@ memory matters.
 | `src/ui/theme.mt` | Shared palette |
 | `src/ui/decoy.mt` | The fake terminal screen and its animation |
 | `src/ui/script.mt` | Hidden-window scripted input and screenshot driver |
-| `tests/` | 7 files / 51 pure and in-language tests |
+| `tests/` | 7 files / 54 pure and in-language tests |
 | `design/privacy-model.md` | Threat model, guarantees, non-goals, texture audit |
 | `design/architecture.md` | Layers, data flow, why no shader cache, testing |
 | `design/browsing.md` | The folder-navigator design and verified upstream notes |
@@ -249,7 +263,7 @@ memory matters.
 | `scripts/check-toolchain.sh` | Pin, modules, check, lint, format, tests, build smoke |
 | `scripts/install-local.sh` | Release build + versioned `~/.local/bin/veil` link |
 | `scripts/make-demo-images.py` | Reproducible abstract demo folder |
-| `scripts/ui-tour.sh` | Hidden-window screenshots, navigator, lease, panic, broken, soak |
+| `scripts/ui-tour.sh` | Hidden-window screenshots, navigator, recursive, lease, panic, broken, soak |
 | `toolchain.env` | Pinned Milk Tea 0.29.7 |
 
 ## Development
@@ -286,7 +300,9 @@ pointer is never read. It covers:
 10. an empty folder, `--root` clamping, a symlink outside the root, a
     double-click open, the navigator help and decoy, a file argument, and
     panic from the navigator;
-11. a 1,800-frame reveal/navigation soak.
+11. a recursive filmstrip that skips a hidden image, an outside-root symlink,
+    and a symlink loop, plus a recursive folder change that keeps the flag;
+12. a 1,800-frame reveal/navigation soak.
 
 Scripted and headless runs use the default 1280x800 window and never read or
 write the window-state file, so the tour is deterministic.
@@ -294,11 +310,11 @@ write the window-state file, so the tour is deterministic.
 A headless run prints one line and exits 0:
 
 ```text
-veil smoke: frames=1800 full_loads=... full_unloads=... failures=... mosaics_before_release=... full_before_release=... blur_before_release=...
+veil smoke: frames=1800 full_loads=... full_unloads=... failures=... mosaics_before_release=... full_before_release=... blur_before_release=... images=...
 ```
 
 The tour fails if `full_loads != full_unloads` or a full texture survives a
-panic.
+panic. The recursive cases also pin the final `images=` count.
 
 ## Dogfooding Milk Tea
 
@@ -350,7 +366,7 @@ for repros and regressions.
 - [x] Hidden-window UI tour, screenshots, leak soak
 - [x] Six upstream fixes, released as 0.29.5 through 0.29.7
 - [x] Folder navigator: free navigation, `--root`, Tab folder list, Unicode names
+- [x] Optional recursive folder mode behind `--recursive`
 - [ ] Manual usability pass on a real photo library
-- [ ] Optional recursive folder mode behind an explicit flag
 - [ ] Optional per-image "safe" marker that never reveals (e.g. skip on hold)
 - [ ] A real Raygui font if non-ASCII labels beyond the navigator are needed
