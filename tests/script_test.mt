@@ -1,0 +1,72 @@
+## The hidden-window script driver: parsing, held state, wheel, and screenshots.
+
+import std.app as sapp
+import std.input as inp
+import std.raylib as rl
+import ui.script as script
+
+
+@[test]
+function test_script_drives_held_keys() -> void:
+    expect(script.use("2 key space 1;4 key space 0"))
+    var snapshot = inp.InputSnapshot.create()
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.key_down(int<-rl.KeyboardKey.KEY_SPACE), false)
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.key_down(int<-rl.KeyboardKey.KEY_SPACE), false)
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.key_down(int<-rl.KeyboardKey.KEY_SPACE), true)
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.key_down(int<-rl.KeyboardKey.KEY_SPACE), true)
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.key_down(int<-rl.KeyboardKey.KEY_SPACE), false)
+
+
+@[test]
+function test_script_reports_a_screenshot() -> void:
+    expect(script.use("0 shot /tmp/opencode/veil-shot.png"))
+    match script.shot_at(0):
+        Option.some as path:
+            expect_eq(path.value, "/tmp/opencode/veil-shot.png")
+        Option.none:
+            fatal(c"script_test: screenshot was not parsed")
+
+
+@[test]
+function test_script_quit_requests_exit() -> void:
+    expect(script.use("1 quit"))
+    var snapshot = inp.InputSnapshot.create()
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    # `sapp` has no test-time reset; the contract is that the quit command
+    # raises the exit request, which the run loop consumes.
+    expect_eq(sapp.exit_was_requested(), true)
+
+
+@[test]
+function test_script_wheel_is_one_frame() -> void:
+    expect(script.use("1 wheel 0 -2"))
+    var snapshot = inp.InputSnapshot.create()
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.wheel_delta().y, 0.0)
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.wheel_delta().y, -2.0)
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.wheel_delta().y, 0.0)
+
+
+@[test]
+function test_script_ignores_unknown_commands() -> void:
+    expect_eq(script.use("0 nope;1 key nope 1"), false)
+    expect_eq(script.active(), false)
+
+
+@[test]
+function test_script_pointer_and_mouse() -> void:
+    expect(script.use("0 move 120 240;0 left 1"))
+    var snapshot = inp.InputSnapshot.create()
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    let pointer = snapshot.pointer_position()
+    expect_eq(pointer.x, 120.0)
+    expect_eq(pointer.y, 240.0)
+    expect_eq(snapshot.mouse_button_down(0), true)

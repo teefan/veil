@@ -1,0 +1,154 @@
+# Veil architecture
+
+Veil is a small, synchronous Milk Tea application. The design goal is to make the
+privacy guarantee obvious in the type and module boundaries, not to build a
+general image framework.
+
+## Stack
+
+- **Milk Tea 0.29.5** (`mtc`), emitting C.
+- `std.app` for the window, fixed timestep, input latch, and smoke harness.
+- `std.raylib` for window, textures, drawing, and screenshots.
+- `std.raygui` for the panel, status bar, and reveal-lease progress bar.
+- `std.fs` / `std.path` for the top-level folder scan.
+- No Python at runtime. The design and demo-image scripts are dev tools only.
+
+The compiler pin lives in `toolchain.env`. Veil is a first-party dogfooding
+project: the three upstream defects it found were fixed in `mt-lang` and released
+as 0.29.5, not worked around in the app.
+
+## Layers
+
+| Layer | Files | Responsibility |
+|---|---|---|
+| Core | `src/core/reveal.mt`, `mosaic.mt`, `scroll.mt`, `library.mt` | Pure reveal rules, mosaic geometry, scroll math, folder scan |
+| Model | `src/model.mt` | Selection, filmstrip position, session settings, panic flag |
+| Media | `src/media/mosaics.mt`, `reveal_image.mt` | The only texture owners and the only `load_image` callers |
+| UI | `src/ui/layout.mt`, `draw.mt`, `script.mt` | Layout, all drawing, hidden-window input and screenshots |
+| App | `src/app.mt` | Input latch, reveal transitions, lazy decode, panic, finish |
+| Entry | `src/main.mt` | CLI, folder open, window flags, `std.app` run |
+
+The dependency direction is one-way: `main -> app -> ui/media -> model -> core`.
+`ui/draw.mt` imports the model and media types but not `app`, so the app can call
+the frame renderer without a module cycle.
+
+## Data flow
+
+```
+argv folder
+   │
+   ▼
+core.library.Library            sorted full paths, no thumbnails
+   │
+   ▼
+model.Viewer                    selected index + Reveal state
+   │
+   ├── every fixed step ── media.MosaicCache.ensure(visible)
+   │                         load_image -> image_resize -> tiny texture
+   │                         unload_image immediately
+   │
+   └── Space down ──────── media.RevealImage.load(path)
+                             load_image -> full texture
+                             unload_image immediately
+        Space up / blur /
+        lease / panic ──── media.RevealImage.veil()
+                             unload_texture
+```
+
+`ui/draw.mt` never opens a file. The app fills the caches in `step`, then `draw`
+only reads texture handles. That separation is what makes the hidden-window tour
+deterministic: the same scripted steps produce the same cache state before each
+screenshot.
+
+## Why CPU-downscaled mosaics, not a shader
+
+A fragment shader can pixelate a full-resolution texture cheaply, but it still
+requires the full texture in VRAM for as long as the image is displayed. That
+violates the core guarantee. Veil instead:
+
+1. decodes the image,
+2. resizes it to 24 pixels on the long edge in CPU memory,
+3. uploads the tiny texture,
+4. frees the CPU image,
+5. and keeps only the tiny texture.
+
+While veiled, there is no full-resolution copy anywhere in the process. The cost
+is a decode per new filmstrip item; the benefit is the guarantee.
+
+## Why synchronous decode
+
+An asynchronous decoder would have to hold the full image in memory before the
+user presses Space, or decode during the first frames of a reveal while showing
+a stale texture. Both weaken the model. Veil stays synchronous:
+
+- a new filmstrip item decodes once, then its tiny texture is cached;
+- a reveal decodes on the key-down step, so the first revealed frame is correct;
+- a slow decode stalls one frame rather than showing the wrong pixels.
+
+The trade-off is a visible hitch on very large images. v0.1 accepts it; a future
+version could use a worker that returns only the **mosaic** and never exposes the
+full image to the UI process.
+
+## Why no disk cache
+
+Every thumbnail cache is a copy of the thing the viewer is trying to hide.
+Veil's cache is in RAM only. The folder scan stores paths, not pixels. There is no
+config file, no recent list, and no log. The CLI folder is the only input, and it
+is never echoed in the window.
+
+## Reveal state machine
+
+`core/reveal.mt` is the privacy contract in testable form:
+
+- `RevealChange.show` means "load the full image now";
+- `RevealChange.hide` means "unload it now";
+- `locked` requires a fresh press after focus loss, lease expiry, or a decode
+  failure;
+- `lock_reason` lets the UI say why.
+
+The app maps `show`/`hide` to `media.RevealImage.load`/`veil`. There is no other
+path that creates a full texture.
+
+## UI layout
+
+- **Top bar:** wordmark, hold/panic hint, PREV/NEXT, mosaic strength, PANIC.
+- **Left rail:** up to five mosaic thumbnails, index labels, scrollbar.
+- **Centre:** focused mosaic or the transient full image, with a VEILED/REVEALED
+  badge and a decode-failure badge.
+- **Bottom:** status bar and the reveal-lease progress bar. The status line never
+  contains a filename.
+- **Help overlay:** F1, ASCII-only, click or F1 to close.
+
+The buttons are custom hit-tested from the latched input snapshot rather than
+Raygui's own button widgets. Raygui still owns the panel, status bar, and lease
+bar. This keeps the hidden-window tour able to click buttons without moving the
+OS pointer.
+
+## Testing
+
+- `tests/reveal_test.mt` — hold, release, focus loss, lease expiry, abort,
+  zero-limit, lock reasons.
+- `tests/mosaic_test.mt` — target sizes, aspect fit, rect hit test, cycle.
+- `tests/scroll_test.mt` — filmstrip visibility and selection clamping.
+- `tests/library_test.mt` — extension filter, hidden files, directories, sorting,
+  empty and missing folders.
+- `tests/model_test.mt` — selection, navigation lock, mosaic cycle.
+- `tests/script_test.mt` — command parsing, held keys, wheel, pointer, quit.
+- `scripts/ui-tour.sh` — hidden-window screenshots, lease, panic, broken image,
+  and a 1,800-frame texture-lifetime soak.
+
+The pure tests never open a window. The tour is the only test that touches the
+GPU, and it uses `FLAG_WINDOW_HIDDEN`.
+
+## Failure modes and responses
+
+| Failure | Response |
+|---|---|
+| Folder unreadable | CLI message, exit 3, no window |
+| No supported images | CLI message, exit 3, no window |
+| One image will not decode | `NO PREVIEW` placeholder; reveal stays veiled |
+| Reveal texture upload fails | veil + lock + `DECODE FAILED` badge |
+| Window loses focus | unload full image, lock until release |
+| Lease expires | unload full image, lock until release |
+| Panic | hide window, drop all textures, exit 0 |
+| Window closed by the WM | `finish` unloads all textures before close |

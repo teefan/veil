@@ -1,0 +1,90 @@
+## The reveal contract: hold to reveal, release/focus-loss/lease to veil.
+
+import core.reveal as reveal
+
+
+@[test]
+function test_starts_veiled() -> void:
+    let state = reveal.Reveal.create(10)
+    expect_eq(state.revealed, false)
+    expect_eq(state.limit_ticks, 600)
+    expect_eq(state.locked, false)
+
+
+@[test]
+function test_space_shows_and_release_hides() -> void:
+    var state = reveal.Reveal.create(10)
+    expect_eq(state.update(true, true), reveal.RevealChange.show)
+    expect_eq(state.revealed, true)
+    expect_eq(state.update(true, true), reveal.RevealChange.none)
+    expect_eq(state.update(false, true), reveal.RevealChange.hide)
+    expect_eq(state.revealed, false)
+
+
+@[test]
+function test_focus_loss_hides_and_locks() -> void:
+    var state = reveal.Reveal.create(10)
+    let _ = state.update(true, true)
+    expect_eq(state.update(true, false), reveal.RevealChange.hide)
+    expect_eq(state.revealed, false)
+    expect_eq(state.locked, true)
+    expect_eq(state.lock_reason, reveal.RevealLock.focus)
+    expect_eq(state.update(true, true), reveal.RevealChange.none)
+    expect_eq(state.update(false, true), reveal.RevealChange.none)
+    expect_eq(state.locked, false)
+    expect_eq(state.lock_reason, reveal.RevealLock.none)
+    expect_eq(state.update(true, true), reveal.RevealChange.show)
+
+
+@[test]
+function test_lease_expiry_hides_and_requires_release() -> void:
+    var state = reveal.Reveal.create(2)
+    expect_eq(state.limit_ticks, 120)
+    # Make a short lease for the test by replacing the struct field.
+    state.limit_ticks = 2
+    expect_eq(state.update(true, true), reveal.RevealChange.show)
+    expect_eq(state.update(true, true), reveal.RevealChange.none)
+    expect_eq(state.update(true, true), reveal.RevealChange.hide)
+    expect_eq(state.revealed, false)
+    expect_eq(state.locked, true)
+    expect_eq(state.lock_reason, reveal.RevealLock.lease)
+    expect_eq(state.update(true, true), reveal.RevealChange.none)
+    expect_eq(state.update(false, true), reveal.RevealChange.none)
+    expect_eq(state.update(true, true), reveal.RevealChange.show)
+
+
+@[test]
+function test_abort_locks_until_release() -> void:
+    var state = reveal.Reveal.create(10)
+    let _ = state.update(true, true)
+    expect_eq(state.abort(), reveal.RevealChange.hide)
+    expect_eq(state.revealed, false)
+    expect_eq(state.locked, true)
+    expect_eq(state.lock_reason, reveal.RevealLock.decode)
+    expect_eq(state.update(true, true), reveal.RevealChange.none)
+    expect_eq(state.update(false, true), reveal.RevealChange.none)
+    expect_eq(state.update(true, true), reveal.RevealChange.show)
+
+
+@[test]
+function test_zero_limit_disables_the_lease() -> void:
+    var state = reveal.Reveal.create(0)
+    expect_eq(state.limit_ticks, 0)
+    let _ = state.update(true, true)
+    for _ in 0..10000:
+        let _ = state.update(true, true)
+    expect_eq(state.revealed, true)
+    expect_eq(state.remaining_fraction(), 1.0)
+
+
+@[test]
+function test_remaining_fraction_counts_down() -> void:
+    var state = reveal.Reveal.create(2)
+    state.limit_ticks = 4
+    let _ = state.update(true, true)
+    let _ = state.update(true, true)
+    let _ = state.update(true, true)
+    expect_eq(state.ticks, 2)
+    expect_eq(state.remaining_ticks(), 2)
+    expect_eq(state.remaining_fraction(), 0.5)
+    expect_eq(state.elapsed_fraction(), 0.5)

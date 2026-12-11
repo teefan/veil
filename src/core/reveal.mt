@@ -1,0 +1,131 @@
+## The hold-to-reveal state machine.
+##
+## This is the privacy contract in code: a full-resolution image is visible only
+## while the reveal key is held, and only until the reveal lease expires.  The
+## module is free of Raylib and file I/O so the rules can be tested without a
+## window.
+##
+## The caller maps a `show` to "load the full image" and a `hide` to "unload the
+## full image".  The state machine never holds pixels; it only decides when the
+## caller may.
+
+## What the caller must do after an update.
+public enum RevealChange: ubyte
+    none = 0
+    show = 1
+    hide = 2
+
+## Why a fresh press is required.
+public enum RevealLock: ubyte
+    none = 0
+    lease = 1
+    focus = 2
+    decode = 3
+
+## The reveal state.
+##
+## `ticks` counts fixed steps while revealed.  `limit_ticks` is the reveal lease
+## (0 disables it).  `locked` requires a fresh key press after the lease expires
+## or the window loses focus while revealed, so a key that is still held cannot
+## silently re-reveal the image.
+public struct Reveal:
+    revealed: bool
+    ticks: int
+    limit_ticks: int
+    locked: bool
+    lock_reason: RevealLock
+
+
+extending Reveal:
+    public static function create(limit_seconds: int) -> Reveal:
+        var limit: int = limit_seconds * 60
+        if limit_seconds <= 0:
+            limit = 0
+        return Reveal(
+            revealed = false,
+            ticks = 0,
+            limit_ticks = limit,
+            locked = false,
+            lock_reason = RevealLock.none,
+        )
+
+    ## Advance one fixed step.  `focused` is the window's focus state; a lost
+    ## focus always wins over a held key.
+    public editable function update(space_down: bool, focused: bool) -> RevealChange:
+        if not focused:
+            if this.revealed:
+                this.revealed = false
+                this.ticks = 0
+                this.locked = true
+                this.lock_reason = RevealLock.focus
+                return RevealChange.hide
+            if not space_down:
+                this.locked = false
+                this.lock_reason = RevealLock.none
+            return RevealChange.none
+
+        if this.locked:
+            if not space_down:
+                this.locked = false
+                this.lock_reason = RevealLock.none
+            return RevealChange.none
+
+        if space_down:
+            if not this.revealed:
+                this.revealed = true
+                this.ticks = 0
+                return RevealChange.show
+            this.ticks += 1
+            if this.limit_ticks > 0 and this.ticks >= this.limit_ticks:
+                this.revealed = false
+                this.ticks = 0
+                this.locked = true
+                this.lock_reason = RevealLock.lease
+                return RevealChange.hide
+            return RevealChange.none
+
+        if this.revealed:
+            this.revealed = false
+            this.ticks = 0
+            return RevealChange.hide
+        return RevealChange.none
+
+    ## The full image could not be decoded or uploaded.  Stay veiled and require
+    ## a fresh press; retrying every fixed step while the key is held would stall
+    ## the loop on the same broken file.
+    public editable function abort() -> RevealChange:
+        let was_revealed = this.revealed
+        this.revealed = false
+        this.ticks = 0
+        this.locked = true
+        this.lock_reason = RevealLock.decode
+        if was_revealed:
+            return RevealChange.hide
+        return RevealChange.none
+
+    ## Force the veil, for panic and shutdown.  The lock is left to the caller:
+    ## panic exits, and shutdown has no next frame.
+    public editable function force_hide() -> void:
+        this.revealed = false
+        this.ticks = 0
+
+    ## Ticks left in the current lease.  A zero limit reports 0.
+    public function remaining_ticks() -> int:
+        if this.limit_ticks <= 0:
+            return 0
+        let left = this.limit_ticks - this.ticks
+        if left < 0:
+            return 0
+        return left
+
+    ## Lease fraction left, in [0, 1].  A zero limit reports 1.
+    public function remaining_fraction() -> float:
+        if this.limit_ticks <= 0:
+            return 1.0
+        return float<-this.remaining_ticks() / float<-this.limit_ticks
+
+    ## Lease fraction elapsed, in [0, 1].  A zero limit reports 0.
+    public function elapsed_fraction() -> float:
+        if this.limit_ticks <= 0:
+            return 0.0
+        return float<-this.ticks / float<-this.limit_ticks

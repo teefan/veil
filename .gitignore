@@ -1,0 +1,20 @@
+# Milk Tea build output
+/build/
+/tmp/
+*.mtpack
+
+# Generated demo assets and screenshots from scripts/ui-tour.sh
+/docs/*.tmp.png
+
+# Editor / OS
+.DS_Store
+*~
+*.swp
+
+# Agent workspace metadata
+.commandcode/
+
+# Python tool caches
+__pycache__/
+*.py[cod]
+.ruff_cache/

@@ -1,0 +1,119 @@
+# Veil privacy model
+
+Veil is a *shoulder-surfing* control, not an encryption tool. This document
+states the guarantee, the threat model, and the places where the guarantee stops.
+
+## The one-sentence guarantee
+
+> While browsing, Veil's long-lived state contains only tiny mosaic textures.
+> A full-resolution image is decoded into a texture only while Space is held, and
+> that texture is unloaded on release, focus loss, lease expiry, or panic.
+
+The guarantee is architectural, not a setting. There is no "show all" mode and
+no thumbnail cache on disk.
+
+## What Veil protects against
+
+1. **Someone glancing at the screen.** Every image is a low-resolution mosaic in
+   the filmstrip and the main pane. Faces, text, and small details are not
+   readable.
+2. **A screen share or recording started while browsing.** The share sees the
+   mosaic. A reveal is visible only if it happens during the share, and a
+   conscious user can avoid holding Space. A focus loss or panic re-veils.
+3. **A laptop left open on a desk.** The app starts veiled and returns to veiled
+   after every reveal.
+4. **A momentary key press.** Navigation is ignored while revealed, so holding
+   Space cannot accidentally walk through the folder.
+
+## What Veil does not protect against
+
+- **A screenshot or camera pointed at a revealed image.** No user-space app can
+  prevent the OS compositor or a phone camera from capturing a visible frame.
+- **An attacker with root, debugger, or GPU memory access.** A revealed texture
+  is plain GPU memory. Veil is not a trusted-display system.
+- **Disk forensics.** Veil reads the original files and writes nothing; it does
+  not encrypt, delete, or sanitize the folder. Use disk encryption.
+- **A malicious image decoder.** Raylib's image loaders are C code. A malformed
+  image could crash or exploit the process; the same risk exists in any viewer.
+- **A keylogger.** Space and Esc are normal key events.
+- **The command line itself.** The folder path is visible in the process argv
+  and in shell history. Veil does not rewrite either. Pass the folder with a
+  shell alias or a wrapper if that matters.
+- **Swap, core dumps, and GPU memory.** A crash dump or suspended-to-disk page
+  can retain decoded pixels. Disable core dumps and use disk encryption for a
+  hostile environment.
+
+The UI says this in the help overlay: *"Mosaic is a glance deterrent, not
+encryption."*
+
+## The reveal lifecycle
+
+```
+veiled ── Space down ──▶ load full texture ──▶ revealed
+   ▲                                               │
+   │                                               ├─ Space up ───────────┐
+   │                                               ├─ focus lost ─────────┤
+   │                                               └─ lease expired ──────┤
+   └────────────── unload + lock until release ◀──────────────────────────┘
+```
+
+Rules:
+
+- **Hold, never toggle.** A toggle leaves the image revealed after the user
+  walks away. A hold is reflexive to release.
+- **Only the focused image reveals.** The filmstrip stays mosaicked. Revealing
+  the whole folder would defeat the browsing model.
+- **Navigation is disabled while revealed.** Otherwise a held Space plus an
+  arrow key reveals a second image without a fresh, deliberate press.
+- **Focus loss re-veils and locks.** The next press must be deliberate, not the
+  tail of a key that was held while alt-tabbing.
+- **The lease caps a single reveal** (default 10 seconds). If the user is
+  interrupted while holding Space, the image re-veils on its own and requires a
+  release and a new press. `--reveal-seconds 0` disables the cap for a trusted
+  viewing session; the default remains capped.
+- **A decode failure never shows stale pixels.** The old texture is unloaded
+  before the new decode starts. If the decode fails, the pane stays veiled and
+  says `NO PREVIEW`.
+- **Panic is unconditional.** Esc or F12 hides the window, drops every texture,
+  and exits. There is no confirmation dialog; a confirmation is a delay.
+
+## What is deliberately absent
+
+- No thumbnail cache. A thumbnail is a full-pixel cache on disk, often synced
+  and indexed by other software. Veil derives a tiny mosaic in RAM every session.
+- No recent list, history, bookmarks, or config. The folder comes from argv.
+- No filename or folder path in the window title, filmstrip, or status line.
+  The UI shows an index and, while revealed, the extension. Filenames can be as
+  sensitive as pixels.
+- No network code and no telemetry.
+- No drag-and-drop import; the folder is an explicit command-line argument.
+- No recursive scan in v0.1. A top-level folder is the smallest surface that is
+  still useful; recursion can be added later behind an explicit flag.
+
+## Mosaic strength
+
+The default mosaic is 24 pixels on the long edge, drawn with nearest-neighbour
+filtering. That preserves composition (a portrait, a landscape, a dark room) but
+destroys readable text and most facial detail. `M` cycles 16 / 24 / 32 / 48.
+Lower is more private; higher is easier to recognize. The setting is session-only
+and is not written anywhere.
+
+A mosaic is **not redaction**. It reduces information; it does not remove all of
+it. If an image is too sensitive to show as a 24-pixel mosaic, do not open that
+folder in Veil.
+
+## Texture lifetime audit
+
+| State | Mosaic textures | Full-resolution textures |
+|---|---|---|
+| Browsing | up to 48 tiny textures (LRU) | 0 |
+| Space held | same | 1 (the focused image) |
+| Space released | same | 0, unloaded before the frame is drawn |
+| Focus lost | same | 0, unloaded in the same fixed step |
+| Lease expired | same | 0, unloaded and locked |
+| Panic | 0 (dropped) | 0 |
+| Exit | 0 | 0 |
+
+The hidden-window smoke prints `full_loads`, `full_unloads`,
+`mosaics_before_release`, and `full_before_release`; the UI tour fails if the
+numbers do not balance.
