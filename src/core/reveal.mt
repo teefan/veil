@@ -22,6 +22,10 @@ public enum RevealLock: ubyte
     focus = 2
     decode = 3
 
+## The longest accepted reveal lease.  A day is already far beyond a viewing
+## session; the bound keeps `seconds * 60` from overflowing on a hostile value.
+public const MAX_REVEAL_SECONDS: int = 86400
+
 ## The reveal state.
 ##
 ## `ticks` counts fixed steps while revealed.  `limit_ticks` is the reveal lease
@@ -38,9 +42,12 @@ public struct Reveal:
 
 extending Reveal:
     public static function create(limit_seconds: int) -> Reveal:
-        var limit: int = limit_seconds * 60
-        if limit_seconds <= 0:
-            limit = 0
+        var seconds = limit_seconds
+        if seconds < 0:
+            seconds = 0
+        if seconds > MAX_REVEAL_SECONDS:
+            seconds = MAX_REVEAL_SECONDS
+        let limit: int = seconds * 60
         return Reveal(
             revealed = false,
             ticks = 0,

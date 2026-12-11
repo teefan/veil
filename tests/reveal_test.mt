@@ -78,6 +78,14 @@ function test_zero_limit_disables_the_lease() -> void:
 
 
 @[test]
+function test_reveal_seconds_are_clamped() -> void:
+    let huge = reveal.Reveal.create(999999999)
+    expect_eq(huge.limit_ticks, reveal.MAX_REVEAL_SECONDS * 60)
+    let negative = reveal.Reveal.create(-5)
+    expect_eq(negative.limit_ticks, 0)
+
+
+@[test]
 function test_remaining_fraction_counts_down() -> void:
     var state = reveal.Reveal.create(2)
     state.limit_ticks = 4
