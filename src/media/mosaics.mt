@@ -1,9 +1,10 @@
 ## The veiled-state texture cache.
 ##
 ## Every entry is a tiny downscaled bitmap: the full-resolution image is decoded,
-## resized in CPU memory, uploaded as a mosaic texture, and then freed.  Only the
-## tiny texture survives.  The cache is bounded and least-recently-used so a
-## large folder cannot grow GPU memory without limit.
+## resized in CPU memory, tone-mapped to the fixed duotone ramp, uploaded as a
+## mosaic texture, and then freed.  Only the tiny texture survives.  The cache is
+## bounded and least-recently-used so a large folder cannot grow GPU memory
+## without limit.
 ##
 ## The cache never keeps a full-resolution texture.  Full pixels live in
 ## `media/reveal_image.mt` and only while the reveal key is held.
@@ -103,6 +104,15 @@ extending MosaicCache:
                 read(slot_ptr).failed = true
             return false
         rl.image_resize(image, mosaic_width, mosaic_height)
+        # Compressed sources (DDS/KTX/ASTC/PKM/PVR) resize back into their
+        # compressed format, where pixel reads are unsupported.  Decompress the
+        # real image here, not inside the tone helper, so the pointer stays owned
+        # by this frame's `defer: unload_image`.
+        if image.format >= int<-rl.PixelFormat.PIXELFORMAT_COMPRESSED_DXT1_RGB:
+            rl.image_format(
+                image, int<-rl.PixelFormat.PIXELFORMAT_UNCOMPRESSED_R8G8B8A8
+            )
+        apply_privacy_tone(image)
         let texture = rl.load_texture_from_image(image)
         rl.set_texture_filter(texture, rl.TextureFilter.TEXTURE_FILTER_POINT)
         unsafe:
@@ -201,3 +211,26 @@ extending MosaicCache:
 
     public function live_count() -> int:
         return this.live_textures
+
+
+## Replace every pixel of the downscaled image with the fixed duotone ramp.  The
+## image is only a few hundred pixels at this point, so the two foreign calls per
+## pixel are cheap; the decode and resize still dominate.  `image_draw_pixel`
+## only writes into the existing buffer, so the by-value image shares the tone
+## result with the caller.  Alpha is removed so a transparent cut-out cannot
+## leak a silhouette.
+function apply_privacy_tone(image: rl.Image) -> void:
+    var y: int = 0
+    while y < image.height:
+        var x: int = 0
+        while x < image.width:
+            let source = rl.get_image_color(image, x, y)
+            let tone = mosaic.privacy_tone(source.r, source.g, source.b)
+            rl.image_draw_pixel(
+                image,
+                x,
+                y,
+                rl.Color(r = tone.red, g = tone.green, b = tone.blue, a = 255),
+            )
+            x += 1
+        y += 1

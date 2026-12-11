@@ -1,27 +1,29 @@
 # Veil
 
 **A privacy-first folder image viewer. Every photo is a mosaic until you hold
-Space.**
+Space or the right mouse button.**
 
 Veil opens one folder from the command line and shows its images as low-resolution
-mosaics. Hold **Space** to reveal the focused image; release and it is unloaded
-again. **Esc** (or **F12**) is a panic quit: it hides the window, drops every
-texture, and exits.
+duotone mosaics. Hold **Space** or the **right mouse button** to reveal the focused
+image; release and it is unloaded again. **Esc** (or **F12**) is a panic quit: it
+hides the window, drops every texture, and exits.
 
-Written in **Milk Tea 0.29.5**, using `std.raylib`, `std.raygui`, and `std.app`.
+Written in **Milk Tea 0.29.6**, using `std.raylib`, `std.raygui`, and `std.app`.
 The compiler emits C; there is no hand-written C in the app. The upstream fixes
-are tagged `v0.29.5` at `814a3bb2`.
+are tagged `v0.29.5` and `v0.29.6`.
 
 ![Veil, veiled](docs/veiled.png)
 
-*The default state. The filmstrip and the focused pane are 24-pixel mosaics. The
-window title, status line, and badges never show a filename or the folder path.*
+*The default state. The filmstrip and the focused pane are 16-pixel duotone
+mosaics: luminance is quantized onto five flat tones, so colour and smooth
+gradients do not survive. The window title, status line, and badges never show a
+filename or the folder path.*
 
-![Veil, revealed while Space is held](docs/revealed.png)
+![Veil, revealed while the reveal is held](docs/revealed.png)
 
-*Hold Space: the focused image only is decoded to a full texture. The filmstrip
-stays mosaicked. Releasing Space, losing focus, or spending the reveal lease
-unloads it.*
+*Hold Space or the right mouse button: the focused image only is decoded to a full
+texture. The filmstrip stays mosaicked. Releasing the hold, losing focus, or
+spending the reveal lease unloads it.*
 
 ![Veil help](docs/help.png)
 
@@ -43,13 +45,16 @@ The consequences shape the whole app:
   collapses the instant you let go.
 - **Only the focused image reveals.** Revealing a whole grid at once defeats the
   browsing model and increases the blast radius of a stray key press.
-- **Navigation is ignored while revealed.** A held Space plus an arrow key cannot
-  walk the folder revealing images without a fresh press.
+- **Navigation is ignored while revealed.** A held Space or right button plus an
+  arrow key cannot walk the folder revealing images without a fresh press.
 - **Focus loss re-veils and locks.** Alt-tabbing drops the full texture in the
   same fixed step and requires a new press.
 - **The reveal lease is capped** (default 10 seconds). An interruption cannot
   leave the image up indefinitely. `--reveal-seconds 0` disables the cap for a
   trusted session.
+- **Tone-mapped, not just downscaled.** Every mosaic pixel is quantized onto a
+  fixed five-tone teal/cream ramp. Colour, skin tone, text edges, and smooth
+  gradients do not survive; composition still reads.
 - **No disk cache, history, config, or recent list.** The folder and filenames
   are never displayed. The app writes nothing.
 - **Panic is unconditional.** Esc/F12 hides the window, drops every texture, and
@@ -95,27 +100,27 @@ subdirectories are skipped in v0.1. A file that fails to decode shows
 
 | Input | Action |
 |---|---|
-| **Hold Space** | Reveal the focused image. Release to veil. |
+| **Hold Space / right mouse** | Reveal the focused image. Release to veil. |
 | **Left / Right** | Previous / next image. Hold to repeat. |
 | **Up / Down** | Jump 5 images. |
 | **Home / End** | First / last image. |
 | **Page Up / Page Down** | Jump 10 images. |
 | **Mouse wheel** | Previous / next. |
 | **Click a filmstrip item** | Focus it. |
-| **M** | Cycle mosaic strength: 16 / 24 / 32 / 48. |
+| **M** | Cycle mosaic strength: 8 / 16 / 24 / 32 / 48. |
 | **F1** | Toggle help. Click anywhere to close. |
 | **Esc / F12** | **PANIC**: hide the window, wipe textures, quit. |
 | Top bar **PREV / NEXT / M / PANIC** | Same actions with the mouse. |
 
-`M` and mouse navigation are ignored while Space is held. The panic key works in
-every state.
+`M` and mouse navigation are ignored while the reveal is held. The panic key works
+in every state.
 
 ## CLI
 
 ```text
 veil [options] <folder>
 
-  --mosaic N           mosaic long-edge size (default 24)
+  --mosaic N           mosaic long-edge size (default 16)
   --reveal-seconds N   reveal lease per press, 0 disables (default 10)
   --fullscreen         start fullscreen
   -h, --help           show help
@@ -133,7 +138,7 @@ recent list, and it never changes the window title from `Veil`.
 | `src/app.mt` | Input latch, reveal transitions, lazy decode, panic, finish |
 | `src/model.mt` | Selection, filmstrip position, settings, panic flag |
 | `src/core/reveal.mt` | The hold/release/focus/lease state machine |
-| `src/core/mosaic.mt` | Mosaic target size and aspect-fit geometry |
+| `src/core/mosaic.mt` | Mosaic target size, duotone tone mapping, aspect-fit geometry |
 | `src/core/scroll.mt` | Filmstrip visibility and selection clamping |
 | `src/core/library.mt` | Top-level folder scan, extension filter, sort |
 | `src/media/mosaics.mt` | Bounded LRU of tiny mosaic textures |
@@ -141,7 +146,7 @@ recent list, and it never changes the window title from `Veil`.
 | `src/ui/layout.mt` | Top bar, rail, pane, footer geometry |
 | `src/ui/draw.mt` | All drawing, Raygui theme, help overlay, screenshots |
 | `src/ui/script.mt` | Hidden-window scripted input and screenshot driver |
-| `tests/` | 6 files / 36 pure and in-language tests |
+| `tests/` | 6 files / 40 pure and in-language tests |
 | `design/privacy-model.md` | Threat model, guarantees, non-goals, texture audit |
 | `design/architecture.md` | Layers, data flow, why no shader cache, testing |
 | `design/mt-dogfooding.md` | The upstream defects Veil found and their fixes |
@@ -149,7 +154,7 @@ recent list, and it never changes the window title from `Veil`.
 | `scripts/install-local.sh` | Release build + versioned `~/.local/bin/veil` link |
 | `scripts/make-demo-images.py` | Reproducible abstract demo folder |
 | `scripts/ui-tour.sh` | Hidden-window screenshots, lease, panic, broken, soak |
-| `toolchain.env` | Pinned Milk Tea 0.29.5 |
+| `toolchain.env` | Pinned Milk Tea 0.29.6 |
 
 ## Development
 
@@ -173,11 +178,12 @@ The tour sets `MT_VEIL_UI_SCRIPT` and `MT_VEIL_SMOKE_FRAMES`; the app sets
 pointer is never read. It covers:
 
 1. veiled, revealed, re-veiled, next, and help screenshots;
-2. a lease expiry while Space is still held;
-3. leaving the window while Space is held (the final unload in `finish`);
-4. panic with a texture wipe;
-5. a broken image that stays veiled;
-6. a 1,800-frame reveal/navigation soak.
+2. a right-mouse-button reveal hold;
+3. a lease expiry while Space is still held;
+4. leaving the window while Space is held (the final unload in `finish`);
+5. panic with a texture wipe;
+6. a broken image that stays veiled;
+7. a 1,800-frame reveal/navigation soak.
 
 A headless run prints one line and exits 0:
 
@@ -194,7 +200,7 @@ Veil is a first-party Milk Tea project. The language and `std/` are ours to
 change when the app exposes a real gap. The fixes land in `mt-lang` with tests,
 then `toolchain.env` moves.
 
-Three compiler defects found here are fixed in **0.29.5**:
+Four upstream defects found here are fixed in **0.29.5** and **0.29.6**:
 
 1. **`std.fs` on a release install** failed with `vendored libuv source not found`
    because the libuv source was never fetched on demand. The prepare step now
@@ -206,6 +212,11 @@ Three compiler defects found here are fixed in **0.29.5**:
    helpers when no module in the closure imported `std.fmt`. The loader now
    seeds `std.fmt` when a source calls a sink method; the test runner is fixed
    too.
+4. **The vendored raylib archive disabled JPEG, TGA, PSD, HDR, KTX, ASTC, PKM,
+   and PVR** even though `std.raylib.load_image` exposes them. Every JPEG
+   decoded as a 0x0 image and showed `NO PREVIEW`. The vendored build now
+   defines the matching `SUPPORT_FILEFORMAT_*` flags; an embedded JPEG is part
+   of the compiler test suite.
 
 Two Raygui lifecycle quirks are documented, not patched upstream: style setup
 must happen after `InitWindow`, and the default font is ASCII-only. See
@@ -219,7 +230,7 @@ must happen after `InitWindow`, and the default font is ASCII-only. See
 - [x] Mosaic cache and transient full texture
 - [x] Raylib/Raygui UI, hold-to-reveal, lease, help, panic
 - [x] Hidden-window UI tour, screenshots, leak soak
-- [x] Three upstream compiler fixes, released as 0.29.5
+- [x] Four upstream fixes, released as 0.29.5 and 0.29.6
 - [ ] Manual usability pass on a real photo library
 - [ ] Optional recursive folder mode behind an explicit flag
 - [ ] Optional per-image "safe" marker that never reveals (e.g. skip on hold)

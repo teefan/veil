@@ -35,11 +35,60 @@ function test_mosaic_size_degenerate_source() -> void:
 function test_clamp_and_cycle() -> void:
     expect_eq(mosaic.clamp_dim(2), 8)
     expect_eq(mosaic.clamp_dim(200), 96)
+    expect_eq(mosaic.next_dim(8), 16)
     expect_eq(mosaic.next_dim(16), 24)
     expect_eq(mosaic.next_dim(24), 32)
     expect_eq(mosaic.next_dim(32), 48)
-    expect_eq(mosaic.next_dim(48), 16)
-    expect_eq(mosaic.next_dim(99), 24)
+    expect_eq(mosaic.next_dim(48), 8)
+    expect_eq(mosaic.next_dim(99), 16)
+
+
+@[test]
+function test_luminance_and_tone_levels() -> void:
+    expect_eq(int<-mosaic.luminance(0, 0, 0), 0)
+    expect_eq(int<-mosaic.luminance(255, 255, 255), 255)
+    expect_eq(mosaic.tone_level(0), 0)
+    expect_eq(mosaic.tone_level(255), mosaic.TONE_LEVELS - 1)
+    var previous = 0
+    var value: int = 0
+    while value < 256:
+        let level = mosaic.tone_level(ubyte<-value)
+        expect(level >= previous)
+        expect(level >= 0)
+        expect(level < mosaic.TONE_LEVELS)
+        previous = level
+        value += 1
+
+
+@[test]
+function test_tone_color_ramp() -> void:
+    let dark = mosaic.tone_color(0)
+    expect_eq(int<-dark.red, 10)
+    expect_eq(int<-dark.green, 38)
+    expect_eq(int<-dark.blue, 36)
+    let light = mosaic.tone_color(mosaic.TONE_LEVELS - 1)
+    expect_eq(int<-light.red, 226)
+    expect_eq(int<-light.green, 240)
+    expect_eq(int<-light.blue, 234)
+    let clamped_low = mosaic.tone_color(-3)
+    expect_eq(int<-clamped_low.red, int<-dark.red)
+    let clamped_high = mosaic.tone_color(99)
+    expect_eq(int<-clamped_high.red, int<-light.red)
+
+
+@[test]
+function test_privacy_tone_quantizes_colour_away() -> void:
+    let black = mosaic.privacy_tone(0, 0, 0)
+    expect_eq(int<-black.red, 10)
+    let white = mosaic.privacy_tone(255, 255, 255)
+    expect_eq(int<-white.red, 226)
+    # Neighbouring luminances collapse to a single flat tone, so a smooth
+    # gradient in the source cannot survive as a readable ramp.
+    let lower = mosaic.privacy_tone(120, 120, 120)
+    let higher = mosaic.privacy_tone(121, 121, 121)
+    expect_eq(int<-lower.red, int<-higher.red)
+    expect_eq(int<-lower.green, int<-higher.green)
+    expect_eq(int<-lower.blue, int<-higher.blue)
 
 
 @[test]

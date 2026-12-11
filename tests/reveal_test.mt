@@ -12,7 +12,7 @@ function test_starts_veiled() -> void:
 
 
 @[test]
-function test_space_shows_and_release_hides() -> void:
+function test_hold_shows_and_release_hides() -> void:
     var state = reveal.Reveal.create(10)
     expect_eq(state.update(true, true), reveal.RevealChange.show)
     expect_eq(state.revealed, true)

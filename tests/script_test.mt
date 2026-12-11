@@ -70,3 +70,16 @@ function test_script_pointer_and_mouse() -> void:
     expect_eq(pointer.x, 120.0)
     expect_eq(pointer.y, 240.0)
     expect_eq(snapshot.mouse_button_down(0), true)
+
+
+@[test]
+function test_script_right_button_hold() -> void:
+    expect(script.use("0 right 1;2 right 0"))
+    var snapshot = inp.InputSnapshot.create()
+    let right = int<-rl.MouseButton.MOUSE_BUTTON_RIGHT
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.mouse_button_down(right), true)
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.mouse_button_down(right), true)
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.mouse_button_down(right), false)

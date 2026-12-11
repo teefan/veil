@@ -1,11 +1,12 @@
 ## Veil - a privacy-first folder image viewer.
 ##
-## Every supported image is shown as a mosaic.  Hold Space to reveal the focused
-## image; release, lose focus, or spend the reveal lease and it is unloaded
-## again.  Esc or F12 hides the window and quits immediately.
+## Every supported image is shown as a mosaic.  Hold Space or the right mouse
+## button to reveal the focused image; release, lose focus, or spend the reveal
+## lease and it is unloaded again.  Esc or F12 hides the window and quits
+## immediately.
 ##
 ## Usage: veil [options] <folder>
-##   --mosaic N           mosaic long-edge size (default 24)
+##   --mosaic N           mosaic long-edge size (default 16)
 ##   --reveal-seconds N   reveal lease per press, 0 disables (default 10)
 ##   --fullscreen         start fullscreen
 ##   -h, --help           show help
@@ -15,6 +16,7 @@
 
 import app as viewer_app
 import core.library as library
+import core.mosaic as mosaic
 import std.app as sapp
 import std.libc as libc
 import std.raylib as rl
@@ -25,7 +27,6 @@ public const WINDOW_W: int = 1280
 public const WINDOW_H: int = 800
 public const VERSION: str = "0.1.0"
 
-const DEFAULT_MOSAIC_DIM: int = 24
 const DEFAULT_REVEAL_SECONDS: int = 10
 const MOSAIC_CACHE_CAPACITY: int = 48
 
@@ -35,12 +36,13 @@ function print_usage() -> void:
     io.print_line("")
     io.print_line("Usage: veil [options] <folder>")
     io.print_line("")
-    io.print_line("Every supported image in <folder> is shown as a mosaic. Hold Space")
-    io.print_line("to reveal the focused image; release to veil it again. Esc or F12")
-    io.print_line("hides the window and quits immediately.")
+    io.print_line("Every supported image in <folder> is shown as a mosaic. Hold")
+    io.print_line("Space or the right mouse button to reveal the focused image;")
+    io.print_line("release to veil it again. Esc or F12 hides the window and quits")
+    io.print_line("immediately.")
     io.print_line("")
     io.print_line("Options:")
-    io.print_line("  --mosaic N           mosaic long-edge size (default 24)")
+    io.print_line("  --mosaic N           mosaic long-edge size (default 16)")
     io.print_line("  --reveal-seconds N   reveal lease per press,")
     io.print_line("                       0 disables (default 10)")
     io.print_line("  --fullscreen         start fullscreen")
@@ -72,7 +74,7 @@ function usage_error(message: str) -> int:
 
 function main(args: span[str]) -> int:
     var folder: str = ""
-    var mosaic_dim: int = DEFAULT_MOSAIC_DIM
+    var mosaic_dim: int = mosaic.DEFAULT_DIM
     var reveal_seconds: int = DEFAULT_REVEAL_SECONDS
     var fullscreen: bool = false
 

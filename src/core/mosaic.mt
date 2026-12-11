@@ -13,10 +13,26 @@ public struct Rect:
     width: float
     height: float
 
+## An 8-bit colour, kept separate from Raylib for the pure tone tests.
+public struct Rgb:
+    red: ubyte
+    green: ubyte
+    blue: ubyte
+
 ## The supported range for a mosaic's long edge, and the default strength.
 public const MIN_DIM: int = 8
 public const MAX_DIM: int = 96
-public const DEFAULT_DIM: int = 24
+public const DEFAULT_DIM: int = 16
+
+## Every mosaic pixel is mapped onto this many flat tones.  Quantizing away
+## colour and gradients is what makes a mosaic a glance deterrent; a plain
+## downscale keeps both, and faces survive at surprisingly low resolutions.
+public const TONE_LEVELS: int = 5
+
+## The fixed dark-to-light ramp.  It uses the app's teal/cream palette, so every
+## folder looks like abstract tile work rather than a wall of tiny photographs.
+const TONE_DARK: Rgb = Rgb(red = 10, green = 38, blue = 36)
+const TONE_LIGHT: Rgb = Rgb(red = 226, green = 240, blue = 234)
 
 
 ## Clamp a user-supplied mosaic long-edge size into the supported range.
@@ -28,14 +44,61 @@ public function clamp_dim(value: int) -> int:
     return value
 
 
-## Cycle the mosaic strength through four useful steps.
+## Cycle the mosaic strength through the useful steps.  The strongest step is
+## also the default; the cycle wraps from 48 back to 8.
 public function next_dim(current: int) -> int:
     return match current:
+        8: 16
         16: 24
         24: 32
         32: 48
-        48: 16
+        48: 8
         _: DEFAULT_DIM
+
+
+## Rec. 601 luma in integer arithmetic.  The mosaic only needs five buckets, so
+## the integer form is exact enough and has no float rounding to test.
+public function luminance(red: ubyte, green: ubyte, blue: ubyte) -> ubyte:
+    let weighted = int<-red * 77 + int<-green * 150 + int<-blue * 29
+    return ubyte<-(weighted >> 8)
+
+
+## Quantize luma into [0, TONE_LEVELS).  A higher luma maps to a lighter tone.
+public function tone_level(value: ubyte) -> int:
+    let level = (int<-value * TONE_LEVELS) / 256
+    if level >= TONE_LEVELS:
+        return TONE_LEVELS - 1
+    return level
+
+
+## Map a quantized tone level onto the fixed ramp.  Out-of-range levels clamp,
+## so the media layer never has to validate a pixel.
+public function tone_color(level: int) -> Rgb:
+    var clamped = level
+    if clamped < 0:
+        clamped = 0
+    if clamped >= TONE_LEVELS:
+        clamped = TONE_LEVELS - 1
+    let last = TONE_LEVELS - 1
+    let low = last - clamped
+    return Rgb(
+        red = ubyte<-(
+            (int<-TONE_DARK.red * low + int<-TONE_LIGHT.red * clamped) / last
+        ),
+        green = ubyte<-(
+            (int<-TONE_DARK.green * low + int<-TONE_LIGHT.green * clamped) / last
+        ),
+        blue = ubyte<-(
+            (int<-TONE_DARK.blue * low + int<-TONE_LIGHT.blue * clamped) / last
+        ),
+    )
+
+
+## The complete pixel treatment: colour is discarded, luma is quantized, and
+## the result is a flat tone on the ramp.  Composition survives; hue, skin tone,
+## text edges, and smooth gradients do not.
+public function privacy_tone(red: ubyte, green: ubyte, blue: ubyte) -> Rgb:
+    return tone_color(tone_level(luminance(red, green, blue)))
 
 
 ## The downscaled dimensions for an image, preserving aspect ratio.  The long

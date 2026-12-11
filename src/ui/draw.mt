@@ -32,6 +32,10 @@ const WARNING: rl.Color = rl.Color(r = 224, g = 107, b = 107, a = 255)
 const WARNING_BG: rl.Color = rl.Color(r = 58, g = 24, b = 28, a = 255)
 const WARNING_LINE: rl.Color = rl.Color(r = 126, g = 48, b = 54, a = 255)
 
+## The shortcut column in the help overlay.  Wide enough for
+## "SPACE / R-CLICK" at the 20-pixel help size.
+const HELP_DESCRIPTION_OFFSET: int = 260
+
 
 ## Install the dark Raygui theme once, before the window loop.
 function configure_styles() -> void:
@@ -111,12 +115,14 @@ public function draw_frame(
     rl.clear_background(BACKGROUND)
     let pointer = unsafe: read(frame.input).pointer_position()
     let clicked = unsafe: read(frame.input).mouse_just_pressed(0)
-    let space_held = unsafe: read(frame.input).key_down(
+    let reveal_held = unsafe: read(frame.input).key_down(
         int<-rl.KeyboardKey.KEY_SPACE
+    ) or unsafe: read(frame.input).mouse_button_down(
+        int<-rl.MouseButton.MOUSE_BUTTON_RIGHT
     )
 
     let ui_click = clicked and not viewer.help_open
-    draw_top(ref_of(viewer), screen, pointer, ui_click, space_held)
+    draw_top(ref_of(viewer), screen, pointer, ui_click, reveal_held)
     if viewer.panic:
         # The PANIC button only raises the flag.  Blank this frame before the
         # full texture is unloaded in the next step, so no revealed pixels are
@@ -149,7 +155,7 @@ function draw_top(
     screen: layout.Layout,
     pointer: vec2,
     clicked: bool,
-    space_held: bool,
+    reveal_held: bool,
 ) -> void:
     rl.draw_rectangle(
         0, 0, int<-screen.top_bar.width, int<-screen.top_bar.height, PANEL
@@ -171,17 +177,17 @@ function draw_top(
         MUTED,
     )
 
-    var hint = "HOLD SPACE TO REVEAL | ESC PANIC"
+    var hint = "HOLD SPACE / RIGHT-CLICK TO REVEAL | ESC PANIC"
     var hint_color = MUTED
     if viewer.reveal.revealed:
-        hint = "REVEALED | RELEASE SPACE TO VEIL"
+        hint = "REVEALED | RELEASE TO VEIL"
         hint_color = ACCENT
-    else if viewer.reveal.locked and space_held:
+    else if viewer.reveal.locked and reveal_held:
         hint = match viewer.reveal.lock_reason:
-            core_reveal.RevealLock.lease: "LEASE EXPIRED | RELEASE SPACE TO RESET"
-            core_reveal.RevealLock.focus: "FOCUS LOST | RELEASE SPACE TO RESET"
-            core_reveal.RevealLock.decode: "DECODE FAILED | RELEASE SPACE TO RETRY"
-            core_reveal.RevealLock.none: "RELEASE SPACE TO RESET"
+            core_reveal.RevealLock.lease: "LEASE EXPIRED | RELEASE TO RESET"
+            core_reveal.RevealLock.focus: "FOCUS LOST | RELEASE TO RESET"
+            core_reveal.RevealLock.decode: "DECODE FAILED | RELEASE TO RETRY"
+            core_reveal.RevealLock.none: "RELEASE TO RESET"
         hint_color = WARNING
     let hint_width = rl.measure_text(hint, 20)
     let hint_x = (int<-screen.top_bar.width - hint_width) / 2
@@ -519,7 +525,7 @@ function draw_help(screen: layout.Layout) -> void:
     let left_x = int<-panel.x + 32
     var line_y = int<-panel.y + 100
     draw_help_line(
-        left_x, line_y, "HOLD SPACE", "reveal the focused image; release to veil"
+        left_x, line_y, "SPACE / R-CLICK", "reveal the focused image; release to veil"
     )
     line_y += 34
     draw_help_line(left_x, line_y, "LEFT / RIGHT", "previous / next image")
@@ -528,7 +534,7 @@ function draw_help(screen: layout.Layout) -> void:
     line_y += 34
     draw_help_line(left_x, line_y, "HOME / END", "first / last image")
     line_y += 34
-    draw_help_line(left_x, line_y, "M", "cycle mosaic strength 16 / 24 / 32 / 48")
+    draw_help_line(left_x, line_y, "M", "cycle 8 / 16 / 24 / 32 / 48")
     line_y += 34
     draw_help_line(left_x, line_y, "F1", "hide this help")
     line_y += 34
@@ -561,7 +567,7 @@ function draw_help(screen: layout.Layout) -> void:
 
 function draw_help_line(x: int, y: int, shortcut: str, description: str) -> void:
     rl.draw_text(shortcut, x, y, 20, ACCENT)
-    rl.draw_text(description, x + 190, y, 20, TEXT)
+    rl.draw_text(description, x + HELP_DESCRIPTION_OFFSET, y, 20, TEXT)
 
 
 function draw_fit(

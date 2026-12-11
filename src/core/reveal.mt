@@ -1,7 +1,7 @@
 ## The hold-to-reveal state machine.
 ##
 ## This is the privacy contract in code: a full-resolution image is visible only
-## while the reveal key is held, and only until the reveal lease expires.  The
+## while the reveal input is held, and only until the reveal lease expires.  The
 ## module is free of Raylib and file I/O so the rules can be tested without a
 ## window.
 ##
@@ -29,8 +29,8 @@ public const MAX_REVEAL_SECONDS: int = 86400
 ## The reveal state.
 ##
 ## `ticks` counts fixed steps while revealed.  `limit_ticks` is the reveal lease
-## (0 disables it).  `locked` requires a fresh key press after the lease expires
-## or the window loses focus while revealed, so a key that is still held cannot
+## (0 disables it).  `locked` requires a fresh press after the lease expires or
+## the window loses focus while revealed, so an input that is still held cannot
 ## silently re-reveal the image.
 public struct Reveal:
     revealed: bool
@@ -57,8 +57,8 @@ extending Reveal:
         )
 
     ## Advance one fixed step.  `focused` is the window's focus state; a lost
-    ## focus always wins over a held key.
-    public editable function update(space_down: bool, focused: bool) -> RevealChange:
+    ## focus always wins over a held input.
+    public editable function update(reveal_down: bool, focused: bool) -> RevealChange:
         if not focused:
             if this.revealed:
                 this.revealed = false
@@ -66,18 +66,18 @@ extending Reveal:
                 this.locked = true
                 this.lock_reason = RevealLock.focus
                 return RevealChange.hide
-            if not space_down:
+            if not reveal_down:
                 this.locked = false
                 this.lock_reason = RevealLock.none
             return RevealChange.none
 
         if this.locked:
-            if not space_down:
+            if not reveal_down:
                 this.locked = false
                 this.lock_reason = RevealLock.none
             return RevealChange.none
 
-        if space_down:
+        if reveal_down:
             if not this.revealed:
                 this.revealed = true
                 this.ticks = 0
@@ -98,7 +98,7 @@ extending Reveal:
         return RevealChange.none
 
     ## The full image could not be decoded or uploaded.  Stay veiled and require
-    ## a fresh press; retrying every fixed step while the key is held would stall
+    ## a fresh press; retrying every fixed step while the input is held would stall
     ## the loop on the same broken file.
     public editable function abort() -> RevealChange:
         let was_revealed = this.revealed

@@ -6,7 +6,7 @@ general image framework.
 
 ## Stack
 
-- **Milk Tea 0.29.5** (`mtc`), emitting C.
+- **Milk Tea 0.29.6** (`mtc`), emitting C.
 - `std.app` for the window, fixed timestep, input latch, and smoke harness.
 - `std.raylib` for window, textures, drawing, and screenshots.
 - `std.raygui` for the panel, status bar, and reveal-lease progress bar.
@@ -14,14 +14,14 @@ general image framework.
 - No Python at runtime. The design and demo-image scripts are dev tools only.
 
 The compiler pin lives in `toolchain.env`. Veil is a first-party dogfooding
-project: the three upstream defects it found were fixed in `mt-lang` and released
-as 0.29.5, not worked around in the app.
+project: the upstream defects it found were fixed in `mt-lang` and released as
+0.29.5 and 0.29.6, not worked around in the app.
 
 ## Layers
 
 | Layer | Files | Responsibility |
 |---|---|---|
-| Core | `src/core/reveal.mt`, `mosaic.mt`, `scroll.mt`, `library.mt` | Pure reveal rules, mosaic geometry, scroll math, folder scan |
+| Core | `src/core/reveal.mt`, `mosaic.mt`, `scroll.mt`, `library.mt` | Pure reveal rules, mosaic geometry and tone mapping, scroll math, folder scan |
 | Model | `src/model.mt` | Selection, filmstrip position, session settings, panic flag |
 | Media | `src/media/mosaics.mt`, `reveal_image.mt` | The only texture owners and the only `load_image` callers |
 | UI | `src/ui/layout.mt`, `draw.mt`, `script.mt` | Layout, all drawing, hidden-window input and screenshots |
@@ -44,13 +44,13 @@ core.library.Library            sorted full paths, no thumbnails
 model.Viewer                    selected index + Reveal state
    │
    ├── every fixed step ── media.MosaicCache.ensure(visible)
-   │                         load_image -> image_resize -> tiny texture
-   │                         unload_image immediately
+   │                         load_image -> image_resize -> tone map
+   │                         -> tiny texture -> unload_image
    │
-   └── Space down ──────── media.RevealImage.load(path)
+   └── reveal held ─────── media.RevealImage.load(path)
                              load_image -> full texture
                              unload_image immediately
-        Space up / blur /
+        reveal up / blur /
         lease / panic ──── media.RevealImage.veil()
                              unload_texture
 ```
@@ -67,10 +67,16 @@ requires the full texture in VRAM for as long as the image is displayed. That
 violates the core guarantee. Veil instead:
 
 1. decodes the image,
-2. resizes it to 24 pixels on the long edge in CPU memory,
-3. uploads the tiny texture,
-4. frees the CPU image,
-5. and keeps only the tiny texture.
+2. resizes it to 16 pixels on the long edge in CPU memory,
+3. tone-maps every pixel to the fixed five-tone ramp,
+4. uploads the tiny texture,
+5. frees the CPU image,
+6. and keeps only the tiny texture.
+
+The tone step matters as much as the resize. A plain downscale preserves
+low-frequency structure, which is exactly what face and scene recognition uses.
+Quantizing colour away and flattening the gradients means the tiny texture itself
+never carries the original palette or shading, not just a blurred copy of it.
 
 While veiled, there is no full-resolution copy anywhere in the process. The cost
 is a decode per new filmstrip item; the benefit is the guarantee.
@@ -78,11 +84,11 @@ is a decode per new filmstrip item; the benefit is the guarantee.
 ## Why synchronous decode
 
 An asynchronous decoder would have to hold the full image in memory before the
-user presses Space, or decode during the first frames of a reveal while showing
-a stale texture. Both weaken the model. Veil stays synchronous:
+user holds the reveal input, or decode during the first frames of a reveal while
+showing a stale texture. Both weaken the model. Veil stays synchronous:
 
 - a new filmstrip item decodes once, then its tiny texture is cached;
-- a reveal decodes on the key-down step, so the first revealed frame is correct;
+- a reveal decodes on the reveal-down step, so the first revealed frame is correct;
 - a slow decode stalls one frame rather than showing the wrong pixels.
 
 The trade-off is a visible hitch on very large images. v0.1 accepts it; a future
@@ -128,12 +134,14 @@ OS pointer.
 
 - `tests/reveal_test.mt` — hold, release, focus loss, lease expiry, abort,
   zero-limit, lock reasons.
-- `tests/mosaic_test.mt` — target sizes, aspect fit, rect hit test, cycle.
+- `tests/mosaic_test.mt` — target sizes, tone mapping, aspect fit, rect hit test,
+  cycle.
 - `tests/scroll_test.mt` — filmstrip visibility and selection clamping.
 - `tests/library_test.mt` — extension filter, hidden files, directories, sorting,
   empty and missing folders.
 - `tests/model_test.mt` — selection, navigation lock, mosaic cycle.
-- `tests/script_test.mt` — command parsing, held keys, wheel, pointer, quit.
+- `tests/script_test.mt` — command parsing, held keys, wheel, pointer, right
+  button, quit.
 - `scripts/ui-tour.sh` — hidden-window screenshots, lease, exit-while-revealed,
   panic, broken image, and a 1,800-frame texture-lifetime soak.
 

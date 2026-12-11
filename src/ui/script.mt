@@ -21,6 +21,7 @@
 ##   <frame> key m 1
 ##   <frame> move <x> <y>         pointer position in window coordinates
 ##   <frame> left <0|1>           left mouse button
+##   <frame> right <0|1>          right mouse button (the alternate reveal hold)
 ##   <frame> wheel <x> <y>        wheel delta for this frame
 ##   <frame> shot <path>          screenshot after this frame is drawn
 ##   <frame> quit                 ask `std.app` to exit after this frame
@@ -46,6 +47,7 @@ enum CommandKind: ubyte
     wheel = 3
     shot = 4
     quit = 5
+    mouse_right = 6
 
 
 enum Key: ubyte
@@ -124,6 +126,7 @@ var held_keys: array[bool, TRACKED_KEY_COUNT]
 var pointer_x: int = 0
 var pointer_y: int = 0
 var left_down: bool = false
+var right_down: bool = false
 var wheel_x: int = 0
 var wheel_y: int = 0
 
@@ -134,6 +137,7 @@ function reset() -> void:
     pointer_x = 0
     pointer_y = 0
     left_down = false
+    right_down = false
     wheel_x = 0
     wheel_y = 0
     for i in 0..TRACKED_KEY_COUNT:
@@ -183,6 +187,8 @@ public function latch(snapshot: ref[inp.InputSnapshot], dt: double) -> void:
                 pointer_y = command.y
             CommandKind.mouse_left:
                 left_down = command.down
+            CommandKind.mouse_right:
+                right_down = command.down
             CommandKind.wheel:
                 wheel_x = command.x
                 wheel_y = command.y
@@ -192,6 +198,9 @@ public function latch(snapshot: ref[inp.InputSnapshot], dt: double) -> void:
                 sapp.request_exit()
     snapshot.set_pointer(float<-pointer_x, float<-pointer_y)
     snapshot.set_mouse_button(0, left_down)
+    snapshot.set_mouse_button(
+        int<-rl.MouseButton.MOUSE_BUTTON_RIGHT, right_down
+    )
     for i in 0..TRACKED_KEY_COUNT:
         snapshot.set_key(int<-KEY_BINDINGS[i].code, held_keys[i])
     snapshot.set_wheel(float<-wheel_x, float<-wheel_y)
@@ -287,6 +296,15 @@ function parse_command(script: ref[Script], source: str) -> void:
         add_command(script, Command(
             frame = frame,
             kind = CommandKind.mouse_left,
+            down = parse_down(down_word.token),
+        ))
+        return
+    if command_name.equal("right"):
+        let down_word = scan_word(command_word.rest) else:
+            return
+        add_command(script, Command(
+            frame = frame,
+            kind = CommandKind.mouse_right,
             down = parse_down(down_word.token),
         ))
         return

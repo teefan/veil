@@ -6,24 +6,26 @@ states the guarantee, the threat model, and the places where the guarantee stops
 ## The one-sentence guarantee
 
 > While browsing, Veil's long-lived state contains only tiny mosaic textures.
-> A full-resolution image is decoded into a texture only while Space is held, and
-> that texture is unloaded on release, focus loss, lease expiry, or panic.
+> A full-resolution image is decoded into a texture only while the reveal input
+> (Space or the right mouse button) is held, and that texture is unloaded on
+> release, focus loss, lease expiry, or panic.
 
 The guarantee is architectural, not a setting. There is no "show all" mode and
 no thumbnail cache on disk.
 
 ## What Veil protects against
 
-1. **Someone glancing at the screen.** Every image is a low-resolution mosaic in
-   the filmstrip and the main pane. Faces, text, and small details are not
-   readable.
+1. **Someone glancing at the screen.** Every image is a low-resolution duotone
+   mosaic in the filmstrip and the main pane. Faces, text, and small details are
+   not readable.
 2. **A screen share or recording started while browsing.** The share sees the
    mosaic. A reveal is visible only if it happens during the share, and a
-   conscious user can avoid holding Space. A focus loss or panic re-veils.
+   conscious user can avoid holding the reveal input. A focus loss or panic
+   re-veils.
 3. **A laptop left open on a desk.** The app starts veiled and returns to veiled
    after every reveal.
 4. **A momentary key press.** Navigation is ignored while revealed, so holding
-   Space cannot accidentally walk through the folder.
+   Space or the right mouse button cannot accidentally walk through the folder.
 
 ## What Veil does not protect against
 
@@ -35,7 +37,7 @@ no thumbnail cache on disk.
   not encrypt, delete, or sanitize the folder. Use disk encryption.
 - **A malicious image decoder.** Raylib's image loaders are C code. A malformed
   image could crash or exploit the process; the same risk exists in any viewer.
-- **A keylogger.** Space and Esc are normal key events.
+- **A keylogger.** Space, the right mouse button, and Esc are normal input events.
 - **The command line itself.** The folder path is visible in the process argv
   and in shell history. Veil does not rewrite either. Pass the folder with a
   shell alias or a wrapper if that matters.
@@ -49,28 +51,30 @@ encryption."*
 ## The reveal lifecycle
 
 ```
-veiled ── Space down ──▶ load full texture ──▶ revealed
-   ▲                                               │
-   │                                               ├─ Space up ───────────┐
-   │                                               ├─ focus lost ─────────┤
-   │                                               └─ lease expired ──────┤
-   └────────────── unload + lock until release ◀──────────────────────────┘
+veiled ── reveal down ──▶ load full texture ──▶ revealed
+   ▲                                                 │
+   │                                                 ├─ reveal up ──────────┐
+   │                                                 ├─ focus lost ─────────┤
+   │                                                 └─ lease expired ──────┤
+   └──────────────── unload + lock until release ◀──────────────────────────┘
 ```
 
 Rules:
 
 - **Hold, never toggle.** A toggle leaves the image revealed after the user
-  walks away. A hold is reflexive to release.
+  walks away. A hold is reflexive to release. Space and the right mouse button are
+  equivalent holds; releasing either one releases the boolean the state machine
+  sees.
 - **Only the focused image reveals.** The filmstrip stays mosaicked. Revealing
   the whole folder would defeat the browsing model.
-- **Navigation is disabled while revealed.** Otherwise a held Space plus an
-  arrow key reveals a second image without a fresh, deliberate press.
+- **Navigation is disabled while revealed.** Otherwise a held reveal input plus
+  an arrow key reveals a second image without a fresh, deliberate press.
 - **Focus loss re-veils and locks.** The next press must be deliberate, not the
-  tail of a key that was held while alt-tabbing.
+  tail of a key or button that was held while alt-tabbing.
 - **The lease caps a single reveal** (default 10 seconds). If the user is
-  interrupted while holding Space, the image re-veils on its own and requires a
-  release and a new press. `--reveal-seconds 0` disables the cap for a trusted
-  viewing session; the default remains capped.
+  interrupted while holding the reveal input, the image re-veils on its own and
+  requires a release and a new press. `--reveal-seconds 0` disables the cap for a
+  trusted viewing session; the default remains capped.
 - **A decode failure never shows stale pixels.** The old texture is unloaded
   before the new decode starts. If the decode fails, the pane stays veiled and
   says `NO PREVIEW`.
@@ -92,23 +96,31 @@ Rules:
 
 ## Mosaic strength
 
-The default mosaic is 24 pixels on the long edge, drawn with nearest-neighbour
-filtering. That preserves composition (a portrait, a landscape, a dark room) but
-destroys readable text and most facial detail. `M` cycles 16 / 24 / 32 / 48.
-Lower is more private; higher is easier to recognize. The setting is session-only
-and is not written anywhere.
+The default mosaic is **16 pixels on the long edge**, drawn with nearest-neighbour
+filtering. It is also **tone-mapped**: each tiny pixel is reduced to luminance,
+quantized to five levels, and mapped onto a fixed dark-teal-to-cream ramp. That
+removes colour, skin tone, and smooth gradients, which a plain downscale keeps.
+Composition (a portrait, a landscape, a dark room) still reads, but it looks like
+abstract tile work rather than a tiny photograph. Transparency is discarded, so a
+cut-out cannot leak a silhouette through the alpha channel.
 
-A mosaic is **not redaction**. It reduces information; it does not remove all of
-it. If an image is too sensitive to show as a 24-pixel mosaic, do not open that
-folder in Veil.
+`M` cycles **8 / 16 / 24 / 32 / 48**. Lower is more private; higher is easier to
+recognize. The setting is session-only and is not written anywhere.
+
+Downscaling alone is weaker than it looks: a face often survives at 16 pixels
+because low-frequency structure - where the eyes, mouth, and hair are - is exactly
+what recognition uses. The tone mapping removes the colour and shading cues, but
+it is still only a reduction. A mosaic is **not redaction**. It reduces
+information; it does not remove all of it. If an image is too sensitive to show as
+a 16-pixel duotone mosaic, do not open that folder in Veil.
 
 ## Texture lifetime audit
 
 | State | Mosaic textures | Full-resolution textures |
 |---|---|---|
 | Browsing | up to 48 tiny textures (LRU) | 0 |
-| Space held | same | 1 (the focused image) |
-| Space released | same | 0, unloaded before the frame is drawn |
+| Reveal held | same | 1 (the focused image) |
+| Reveal released | same | 0, unloaded before the frame is drawn |
 | Focus lost | same | 0, unloaded in the same fixed step |
 | Lease expired | same | 0, unloaded and locked |
 | Panic | 0 (dropped) | 0 |

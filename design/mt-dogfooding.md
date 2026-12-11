@@ -1,12 +1,12 @@
 # Milk Tea dogfooding - Veil
 
-**Date:** 2026-12-11 · **Toolchain:** `mtc 0.29.5` (`mt-lang` commit `814a3bb2`)
+**Date:** 2026-12-11 · **Toolchain:** `mtc 0.29.6` (`mt-lang` commit `0eb697d7`)
 **Context:** a privacy-first image viewer using `std.app`, `std.raylib`,
 `std.raygui`, `std.fs`, `std.path`, `std.string`, and `std.input`.
 
-Veil found three real compiler defects and two library lifecycle quirks. The
-defects were fixed in `mt-lang` with regressions, released as 0.29.5, and pinned
-here. Nothing is forked or vendored into the app.
+Veil found four upstream defects and two library lifecycle quirks. The defects
+were fixed in `mt-lang` with regressions, released as 0.29.5 and 0.29.6, and
+pinned here. Nothing is forked or vendored into the app.
 
 ## Findings
 
@@ -19,6 +19,7 @@ here. Nothing is forked or vendored into the app.
 | 5 | Raygui's default font is ASCII. A non-ASCII byte in `GuiStatusBar` (`·`, `—`) indexes past the glyph table and segfaults. | **Crash.** The first status line used typographic punctuation. | **Raygui/raylib font limitation.** Workaround: keep all Raygui and default-font strings ASCII (`|`, `-`). A future accent-aware UI must load and register a real font. |
 | 6 | `std.app.latch_input` latches a fixed movement set; the viewer also needs Home/End/Page, F1, F12, and M. | Low. The module documents the latch as game-specific. | **By design.** The viewer's `latch` calls `std.app.latch_input` and adds its keys. |
 | 7 | `std.path.extension` returns the leading dot (`".png"`), while the function name and the module summary do not say so. The first extension filter compared `"png"` and silently found no images. | Low; a one-line discoverability trap. | **Docs gap, no code change.** The viewer strips the dot before matching. |
+| 8 | The vendored raylib build defined only `PLATFORM_DESKTOP_GLFW` and `GRAPHICS_API_OPENGL_43`, so raylib's `config.h` kept JPEG, TGA, PSD, HDR, KTX, ASTC, PKM, and PVR disabled by default. `std.raylib.load_image` returned a 0x0 image for every JPEG. | **Blocking for real photo folders.** Veil advertised JPEG support and showed NO PREVIEW for every ordinary photo. | **Fixed in 0.29.6.** `prepare_vendored_raylib` defines `SUPPORT_FILEFORMAT_{TGA,JPG,PSD,HDR,KTX,ASTC,PKM,PVR}=1`. Regression: `test/mt/raylib_image_test.mt` loads an embedded JPEG. |
 
 ## Repros
 
@@ -78,7 +79,52 @@ The build failed in the C compiler with
 `implicit declaration of function 'std_fmt_append_int'`.
 `mtc test` failed the same way on any test that used the sink.
 
+### 4. JPEG on the vendored raylib build
+
+```milk-tea
+import std.raylib as rl
+import std.stdio as io
+
+function main() -> int:
+    let image = rl.load_image("photo.jpg")
+    io.print_format("w=%d h=%d\n", image.width, image.height)
+    rl.unload_image(image)
+    return 0
+```
+
+Raylib loaded the file but rejected the image data:
+
+```
+INFO: FILEIO: [photo.jpg] File loaded successfully
+WARNING: IMAGE: Data format not supported
+WARNING: IMAGE: Failed to load image data
+w=0 h=0
+```
+
+The compiled archive had `SUPPORT_FILEFORMAT_JPG` at raylib's default of `0`.
+The same was true for TGA, PSD, HDR, KTX, ASTC, PKM, and PVR.
+
 ## Resolutions
+
+### 0.29.6
+
+- **Finding 8.** `prepare_vendored_raylib` now compiles the vendored archive
+  with `SUPPORT_FILEFORMAT_{TGA,JPG,PSD,HDR,KTX,ASTC,PKM,PVR}=1`, matching the
+  image formats the `std.raylib` binding exposes. The regression
+  `test/mt/raylib_image_test.mt` writes an embedded 16x16 JPEG to a temporary
+  file and asserts that `load_image` returns 16x16; it fails on the old archive
+  and passes on the new one.
+
+Validation:
+
+- `mtc test test/mt -I . --timeout 120`: 171/171 files.
+- `mtc test projects/mtc -I . --timeout 120`: 23/23 files.
+- `tools/bootstrap.sh --fast`: stage2 == stage3 fixed point.
+- `golden_cli` 231/231 (re-recorded for the version strings), conformance
+  83/83, strict-types census 0, refactor guard strict ratchet clean.
+- `tools/release.sh --version 0.29.6 --refresh-seed`: artifact
+  `dist/mtc-0.29.6-linux-x86_64.tar.gz` (4,033,047 B, sha256
+  `c2915537...a720a9`), seed refreshed, release smoke passed.
 
 ### 0.29.5
 

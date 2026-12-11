@@ -81,7 +81,9 @@ public function open(folder: str, config: Config) -> Result[App, library.Library
 
 
 ## One fixed step.  The privacy-critical transitions happen here:
-## Space show -> load full; Space release/focus loss/lease expiry -> unload full.
+## reveal held -> load full; release/focus loss/lease expiry -> unload full.
+## The reveal input is Space or the right mouse button, and either releases the
+## hold; the state machine only sees the combined boolean.
 public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -> void:
     let _ = dt
     if app.viewer.panic:
@@ -104,8 +106,12 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
             app.viewer.toggle_help()
 
     let space = input.key_down(rl.KeyboardKey.KEY_SPACE) and not app.viewer.help_open
+    let right_click = input.mouse_button_down(
+        int<-rl.MouseButton.MOUSE_BUTTON_RIGHT
+    ) and not app.viewer.help_open
+    let reveal_held = space or right_click
     let focused = rl.is_window_focused() or script.active()
-    let change = app.viewer.reveal.update(space, focused)
+    let change = app.viewer.reveal.update(reveal_held, focused)
     apply_reveal_change(ref_of(app), change)
 
     if app.viewer.reveal.revealed:
