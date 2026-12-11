@@ -18,6 +18,7 @@ here. Nothing is forked or vendored into the app.
 | 4 | `GuiSetStyle` before `InitWindow` lazily loads the default style with `GetFontDefault()`, which is empty before the GL context. The first `GuiStatusBar` then dereferences a null glyph table and segfaults. | **Crash.** The viewer configured its dark theme before `std.app.run`. | **Raygui lifecycle quirk, not an mtc defect.** Workaround: configure styles on the first draw, after the window exists. Documented in `ui/draw.mt`. |
 | 5 | Raygui's default font is ASCII. A non-ASCII byte in `GuiStatusBar` (`·`, `—`) indexes past the glyph table and segfaults. | **Crash.** The first status line used typographic punctuation. | **Raygui/raylib font limitation.** Workaround: keep all Raygui and default-font strings ASCII (`|`, `-`). A future accent-aware UI must load and register a real font. |
 | 6 | `std.app.latch_input` latches a fixed movement set; the viewer also needs Home/End/Page, F1, F12, and M. | Low. The module documents the latch as game-specific. | **By design.** The viewer's `latch` calls `std.app.latch_input` and adds its keys. |
+| 7 | `std.path.extension` returns the leading dot (`".png"`), while the function name and the module summary do not say so. The first extension filter compared `"png"` and silently found no images. | Low; a one-line discoverability trap. | **Docs gap, no code change.** The viewer strips the dot before matching. |
 
 ## Repros
 
