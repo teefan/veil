@@ -43,6 +43,7 @@ extending RevealImage:
             this.failure_count += 1
             return false
         rl.set_texture_filter(texture, rl.TextureFilter.TEXTURE_FILTER_BILINEAR)
+        rl.set_texture_wrap(texture, int<-rl.TextureWrap.TEXTURE_WRAP_CLAMP)
         this.texture = texture
         this.loaded = true
         this.source_width = image.width
@@ -72,6 +73,7 @@ extending RevealImage:
         if texture.id == 0u:
             return
         rl.set_texture_filter(texture, rl.TextureFilter.TEXTURE_FILTER_BILINEAR)
+        rl.set_texture_wrap(texture, int<-rl.TextureWrap.TEXTURE_WRAP_CLAMP)
         this.blurred_texture = texture
         this.blurred_loaded = true
 

@@ -55,7 +55,7 @@ const LENS_RIM_SHADOW: rl.Color = rl.Color(r = 0, g = 0, b = 0, a = 105)
 ## inside the circle and the 1/8 blurred texture outside it, with a smoothstep
 ## feather.  The full texture is bound to texture0 by the draw call.
 # lint: ignore(line-too-long)
-const LENS_FRAGMENT_SHADER: cstr = c"#version 330\nin vec2 fragTexCoord;\nout vec4 finalColor;\nuniform sampler2D texture0;\nuniform sampler2D blurTexture;\nuniform vec2 lensOrigin;\nuniform vec2 lensSize;\nuniform vec2 lensCenter;\nuniform float lensRadius;\nuniform float lensFeather;\nuniform float lensZoom;\nvoid main(){\nvec2 uv = fragTexCoord;\nvec2 screen = lensOrigin + uv * lensSize;\nvec2 center = (lensCenter - lensOrigin) / lensSize;\nvec2 lens = clamp(center + (uv - center) / lensZoom, vec2(0.0), vec2(1.0));\nvec3 sharp = texture(texture0, lens).rgb;\nvec3 blurred = texture(blurTexture, uv).rgb;\nfloat mask = smoothstep(lensRadius - lensFeather, lensRadius, distance(screen, lensCenter));\nfinalColor = vec4(mix(sharp, blurred, mask), 1.0);\n}\n"
+const LENS_FRAGMENT_SHADER: cstr = c"#version 330\nin vec2 fragTexCoord;\nout vec4 finalColor;\nuniform sampler2D texture0;\nuniform sampler2D blurTexture;\nuniform vec2 imageSize;\nuniform vec2 lensOrigin;\nuniform vec2 lensSize;\nuniform vec2 lensCenter;\nuniform float lensRadius;\nuniform float lensFeather;\nuniform float lensZoom;\n\nvec4 cubic(float v) {\n    vec4 n = vec4(1.0, 2.0, 3.0, 4.0) - v;\n    vec4 s = n * n * n;\n    float x = s.x;\n    float y = s.y - 4.0 * s.x;\n    float z = s.z - 4.0 * s.y + 6.0 * s.x;\n    float w = 6.0 - x - y - z;\n    return vec4(x, y, z, w) * (1.0 / 6.0);\n}\n\nvec3 textureBicubic(sampler2D tex, vec2 uv, vec2 texSize) {\n    vec2 texel = 1.0 / texSize;\n    uv = uv * texSize - 0.5;\n    vec2 f = fract(uv);\n    uv -= f;\n    vec4 xc = cubic(f.x);\n    vec4 yc = cubic(f.y);\n    vec4 c = uv.xxyy + vec4(-0.5, 1.5, -0.5, 1.5);\n    vec4 s = vec4(xc.xz + xc.yw, yc.xz + yc.yw);\n    vec4 offset = c + vec4(xc.yw, yc.yw) / s;\n    offset = clamp(offset * texel.xxyy, vec4(0.0), vec4(1.0));\n    vec4 s0 = texture(tex, offset.xz);\n    vec4 s1 = texture(tex, offset.yz);\n    vec4 s2 = texture(tex, offset.xw);\n    vec4 s3 = texture(tex, offset.yw);\n    float sx = s.x / (s.x + s.y);\n    float sy = s.z / (s.z + s.w);\n    return mix(mix(s3, s2, sx), mix(s1, s0, sx), sy).rgb;\n}\n\nvoid main() {\n    vec2 uv = fragTexCoord;\n    vec2 screen = lensOrigin + uv * lensSize;\n    vec2 center = (lensCenter - lensOrigin) / lensSize;\n    vec2 lens = clamp(center + (uv - center) / lensZoom, vec2(0.0), vec2(1.0));\n    float sourcePerPixel = (imageSize.x / lensSize.x) / lensZoom;\n    vec3 sharp;\n    if (sourcePerPixel < 1.0) {\n        sharp = textureBicubic(texture0, lens, imageSize);\n    } else {\n        sharp = texture(texture0, lens).rgb;\n    }\n    vec3 blurred = texture(blurTexture, uv).rgb;\n    float mask = smoothstep(lensRadius - lensFeather, lensRadius, distance(screen, lensCenter));\n    finalColor = vec4(mix(sharp, blurred, mask), 1.0);\n}\n"
 
 
 struct LensShader:
@@ -68,6 +68,7 @@ struct LensShader:
     radius_location: int
     feather_location: int
     zoom_location: int
+    image_size_location: int
     blur_location: int
 
 var lens: LensShader
@@ -149,6 +150,7 @@ function ensure_lens_shader() -> bool:
     lens.radius_location = rl.get_shader_location(lens.shader, "lensRadius")
     lens.feather_location = rl.get_shader_location(lens.shader, "lensFeather")
     lens.zoom_location = rl.get_shader_location(lens.shader, "lensZoom")
+    lens.image_size_location = rl.get_shader_location(lens.shader, "imageSize")
     lens.blur_location = rl.get_shader_location(lens.shader, "blurTexture")
     return true
 
@@ -235,6 +237,15 @@ function draw_lens(
         lens.zoom_location,
         zoom_value,
         int<-rl.ShaderUniformDataType.SHADER_UNIFORM_FLOAT,
+    )
+    let image_size = rl.Vector2(
+        x = float<-full_image.texture.width, y = float<-full_image.texture.height
+    )
+    rl.set_shader_value(
+        lens.shader,
+        lens.image_size_location,
+        image_size,
+        int<-rl.ShaderUniformDataType.SHADER_UNIFORM_VEC2,
     )
     rl.set_shader_value_texture(
         lens.shader, lens.blur_location, full_image.blurred_texture

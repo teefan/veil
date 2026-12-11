@@ -96,7 +96,8 @@ and adds no data. The blur texture is derived from the same decoded image during
 the reveal (so the first zoom is immediate) and `RevealImage.veil()` unloads it
 with the full texture. A shader or blur failure falls back to the sharp full
 image; the privacy guarantee is unchanged. The wheel never navigates while the
-reveal is held.
+reveal is held. Where the lens magnifies past the source's native pixel density
+it uses bicubic interpolation, not a generative upscaler: it invents no detail.
 
 ## What is deliberately absent
 

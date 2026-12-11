@@ -83,10 +83,14 @@ The reveal lens is the one shader in the app. It is allowed by the same rule: th
 full texture is already resident during a deliberate hold, and the shader only
 samples that texture and the 1/8 blurred copy. It creates no additional
 full-resolution data. It is used only above 1x; at 1x the pane draws the sharp
-full image directly. An embossed metallic rim at the 50% feather boundary marks
-the lens: a dark outer edge, a light face, and an offset highlight and shadow. It
-is cosmetic and carries no pixels. A shader compile failure falls back to the
-sharp full image, so the lens is never on the privacy path.
+full image directly. The shader compares the source density to the lens
+magnification: while the source still has at least one pixel per screen pixel it
+samples the full texture directly, and past that it switches to a 4-tap bicubic
+(Catmull-Rom) sample. That is interpolation, not invented detail. An embossed
+metallic rim at the 50% feather boundary marks the lens: a dark outer edge, a
+light face, and an offset highlight and shadow. It is cosmetic and carries no
+pixels. A shader compile failure falls back to the sharp full image, so the lens
+is never on the privacy path.
 
 While veiled, there is no full-resolution copy anywhere in the process. The cost
 is a decode per new filmstrip item; the benefit is the guarantee.

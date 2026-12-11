@@ -31,8 +31,10 @@ unloads the full texture and the lens blur.*
 
 *Once zoomed past 1x, the mouse wheel magnifies the focus lens up to 3x. The lens
 is a feathered circle around the pointer with an embossed metallic rim; the wheel
-never navigates while the reveal is held. Scrolling back to 1x returns the full
-sharp image.*
+never navigates while the reveal is held. The sharp samples come from the full
+texture. When the lens magnifies past the source's native pixel density it uses a
+bicubic (Catmull-Rom) resampler; otherwise it samples the full texture directly.
+Scrolling back to 1x returns the full sharp image.*
 
 ![Veil help](docs/help.png)
 
@@ -65,7 +67,9 @@ The consequences shape the whole app:
   photo is sharp. Above 1x the wheel magnifies a feathered circular lens around
   the pointer, with an embossed metallic rim at the feather boundary; the sharp
   pixels come from the one full texture, and the background is a 1/8-resolution
-  blur unloaded with it.
+  blur unloaded with it. When the source still has more pixels than the screen,
+  the lens samples it directly; past native density it switches to a bicubic
+  (Catmull-Rom) resample rather than an AI guess.
 - **Tone-mapped, not just downscaled.** Every mosaic pixel is quantized onto a
   fixed five-tone teal/cream ramp. Colour, skin tone, text edges, and smooth
   gradients do not survive; composition still reads.
