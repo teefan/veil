@@ -82,6 +82,9 @@ public function open(folder: str, config: Config) -> Result[App, library.Library
 public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -> void:
     let _ = dt
     if app.viewer.panic:
+        # A draw-time PANIC button sets the flag; route it through the same
+        # wipe/hide/exit path as the keyboard.
+        panic(ref_of(app.viewer), ref_of(app.image), ref_of(app.mosaics))
         return
     let new_frame = app.last_token != latch_generation
     if new_frame:
@@ -104,6 +107,8 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
 
     if app.viewer.reveal.revealed:
         ensure_mosaics(ref_of(app), ref_of(app.viewer))
+        return
+    if app.viewer.help:
         return
 
     ensure_mosaics(ref_of(app), ref_of(app.viewer))
@@ -128,7 +133,7 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
         ensure_mosaics(ref_of(app), ref_of(app.viewer))
 
 
-## The reveal `match` above is deliberately explicit: `RevealChange.show` means
+## The reveal transition is deliberately explicit: `RevealChange.show` means
 ## "load now", and every hide path unloads.  Keeping this in one function is the
 ## whole privacy contract.
 function apply_reveal_change(app: ref[App], change: core_reveal.RevealChange) -> void:

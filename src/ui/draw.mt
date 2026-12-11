@@ -115,8 +115,16 @@ public function frame(
         int<-rl.KeyboardKey.KEY_SPACE
     )
 
-    draw_top(ref_of(viewer), screen, pointer, clicked, space_held)
-    draw_rail(ref_of(viewer), ref_of(cache), screen, pointer, clicked)
+    let ui_click = clicked and not viewer.help
+    draw_top(ref_of(viewer), screen, pointer, ui_click, space_held)
+    if viewer.panic:
+        # The PANIC button only raises the flag.  Blank this frame before the
+        # full texture is unloaded in the next step, so no revealed pixels are
+        # presented after the click.
+        rl.clear_background(rl.BLACK)
+        rl.end_drawing()
+        return
+    draw_rail(ref_of(viewer), ref_of(cache), screen, pointer, ui_click)
     draw_pane(ref_of(viewer), ref_of(cache), ref_of(image), screen)
     draw_bottom(ref_of(viewer), screen)
     if viewer.help and clicked:
