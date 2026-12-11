@@ -1,24 +1,29 @@
 ## Filmstrip scroll arithmetic, kept pure for tests.
 
-## Keep `selected` visible in a window of `rows` items starting at `first`.
-## Returns the new first visible index, clamped to the valid range.
-public function ensure_visible(first: int, selected: int, rows: int, count: int) -> int:
-    if count <= 0 or rows <= 0:
+## Keep `selected` visible in a window of `visible_rows` items starting at
+## `scroll_first`.  Returns the new first visible index, clamped to the range.
+public function ensure_visible(
+    scroll_first: int,
+    selected: int,
+    visible_rows: int,
+    count: int,
+) -> int:
+    if count <= 0 or visible_rows <= 0:
         return 0
-    var start = first
-    var max_first = count - rows
-    if max_first < 0:
-        max_first = 0
-    if start > max_first:
-        start = max_first
+    var start = scroll_first
+    var max_first_index = count - visible_rows
+    if max_first_index < 0:
+        max_first_index = 0
+    if start > max_first_index:
+        start = max_first_index
     if start < 0:
         start = 0
     if selected < start:
         start = selected
-    if selected >= start + rows:
-        start = selected - rows + 1
-    if start > max_first:
-        start = max_first
+    if selected >= start + visible_rows:
+        start = selected - visible_rows + 1
+    if start > max_first_index:
+        start = max_first_index
     if start < 0:
         start = 0
     return start

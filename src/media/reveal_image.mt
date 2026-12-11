@@ -9,11 +9,11 @@ import std.raylib as rl
 public struct RevealImage:
     texture: rl.Texture2D
     loaded: bool
-    src_w: int
-    src_h: int
-    loads: int
-    unloads: int
-    failures: int
+    source_width: int
+    source_height: int
+    load_count: int
+    unload_count: int
+    failure_count: int
 
 
 extending RevealImage:
@@ -27,18 +27,18 @@ extending RevealImage:
         let image = rl.load_image(path)
         defer: rl.unload_image(image)
         if image.width <= 0 or image.height <= 0:
-            this.failures += 1
+            this.failure_count += 1
             return false
         let texture = rl.load_texture_from_image(image)
         if texture.id == 0u:
-            this.failures += 1
+            this.failure_count += 1
             return false
         rl.set_texture_filter(texture, rl.TextureFilter.TEXTURE_FILTER_BILINEAR)
         this.texture = texture
         this.loaded = true
-        this.src_w = image.width
-        this.src_h = image.height
-        this.loads += 1
+        this.source_width = image.width
+        this.source_height = image.height
+        this.load_count += 1
         return true
 
     ## Unload the full image.  Safe to call when already veiled.
@@ -47,7 +47,7 @@ extending RevealImage:
             rl.unload_texture(this.texture)
             this.texture = zero[rl.Texture2D]
             this.loaded = false
-            this.unloads += 1
+            this.unload_count += 1
 
     public editable function release() -> void:
         this.veil()

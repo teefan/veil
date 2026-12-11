@@ -1,33 +1,37 @@
 ## The viewer model: the selected image, the filmstrip position, the reveal
 ## state, and the session-only display settings.  No Raylib and no file I/O.
 
-import core.library as library
+import core.library as core_library
 import core.mosaic as mosaic
-import core.reveal as reveal
+import core.reveal as core_reveal
+import core.scroll as scroll_ops
 
 public struct Viewer:
-    library: library.Library
+    library: core_library.Library
+    ## Index into the sorted library.
     selected: int
-    scroll: int
-    reveal: reveal.Reveal
+    ## First filmstrip item currently visible.
+    scroll_first: int
+    reveal: core_reveal.Reveal
+    ## Long-edge pixel count of the mosaic texture.
     mosaic_dim: int
-    help: bool
+    help_open: bool
     panic: bool
 
 
 extending Viewer:
     public static function create(
-        library_value: library.Library,
+        library: core_library.Library,
         mosaic_dim: int,
         reveal_seconds: int,
     ) -> Viewer:
         return Viewer(
-            library = library_value,
+            library = library,
             selected = 0,
-            scroll = 0,
-            reveal = reveal.Reveal.create(reveal_seconds),
-            mosaic_dim = mosaic.clamp_max_dim(mosaic_dim),
-            help = false,
+            scroll_first = 0,
+            reveal = core_reveal.Reveal.create(reveal_seconds),
+            mosaic_dim = mosaic.clamp_dim(mosaic_dim),
+            help_open = false,
             panic = false,
         )
 
@@ -53,12 +57,7 @@ extending Viewer:
         if this.count() == 0:
             this.selected = 0
             return
-        if index < 0:
-            this.selected = 0
-        else if index >= this.count():
-            this.selected = this.count() - 1
-        else:
-            this.selected = index
+        this.selected = scroll_ops.clamp_selection(index, this.count())
 
     public editable function select_delta(delta: int) -> void:
         this.select(this.selected + delta)
@@ -70,10 +69,10 @@ extending Viewer:
         this.select(this.count() - 1)
 
     public editable function cycle_mosaic() -> void:
-        this.mosaic_dim = mosaic.next_max_dim(this.mosaic_dim)
+        this.mosaic_dim = mosaic.next_dim(this.mosaic_dim)
 
     public editable function toggle_help() -> void:
-        this.help = not this.help
+        this.help_open = not this.help_open
 
     public editable function begin_panic() -> void:
         this.panic = true

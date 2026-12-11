@@ -95,4 +95,3 @@ function test_remaining_fraction_counts_down() -> void:
     expect_eq(state.ticks, 2)
     expect_eq(state.remaining_ticks(), 2)
     expect_eq(state.remaining_fraction(), 0.5)
-    expect_eq(state.elapsed_fraction(), 0.5)

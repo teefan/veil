@@ -1,8 +1,8 @@
 ## Pure geometry for mosaics and aspect-fit panes.
 ##
-## A mosaic is a bitmap downscaled to `max_dim` pixels on its long edge and then
-## drawn with nearest-neighbour filtering, so each mosaic pixel is a visible
-## block.  The target size is computed here; the decode and upload live in
+## A mosaic is a bitmap downscaled to `long_edge` pixels on its long edge and
+## then drawn with nearest-neighbour filtering, so each mosaic pixel is a
+## visible block.  The target size is computed here; decode and upload live in
 ## `media/mosaics.mt`.
 
 ## A rectangle in screen coordinates.  Kept separate from Raylib so the core
@@ -13,43 +13,47 @@ public struct Rect:
     width: float
     height: float
 
-## The smallest and largest mosaic long-edge sizes the viewer accepts.
-public const MIN_MAX_DIM: int = 8
-public const MAX_MAX_DIM: int = 96
-public const DEFAULT_MAX_DIM: int = 24
+## The supported range for a mosaic's long edge, and the default strength.
+public const MIN_DIM: int = 8
+public const MAX_DIM: int = 96
+public const DEFAULT_DIM: int = 24
 
 
-## Clamp a user-supplied mosaic size into the supported range.
-public function clamp_max_dim(value: int) -> int:
-    if value < MIN_MAX_DIM:
-        return MIN_MAX_DIM
-    if value > MAX_MAX_DIM:
-        return MAX_MAX_DIM
+## Clamp a user-supplied mosaic long-edge size into the supported range.
+public function clamp_dim(value: int) -> int:
+    if value < MIN_DIM:
+        return MIN_DIM
+    if value > MAX_DIM:
+        return MAX_DIM
     return value
 
 
 ## Cycle the mosaic strength through four useful steps.
-public function next_max_dim(current: int) -> int:
+public function next_dim(current: int) -> int:
     return match current:
         16: 24
         24: 32
         32: 48
         48: 16
-        _: DEFAULT_MAX_DIM
+        _: DEFAULT_DIM
 
 
 ## The downscaled dimensions for an image, preserving aspect ratio.  The long
-## edge is `max_dim`; the short edge is at least 1 and never exceeds `max_dim`.
-public function target_size(src_w: int, src_h: int, max_dim: int) -> (int, int):
-    if src_w <= 0 or src_h <= 0:
+## edge is `long_edge`; the short edge is at least 1 and never exceeds it.
+public function mosaic_size(
+    source_width: int,
+    source_height: int,
+    long_edge: int,
+) -> (int, int):
+    if source_width <= 0 or source_height <= 0:
         return (0, 0)
-    let limit = clamp_max_dim(max_dim)
-    if src_w >= src_h:
-        var height = limit * src_h / src_w
+    let limit = clamp_dim(long_edge)
+    if source_width >= source_height:
+        var height = limit * source_height / source_width
         if height < 1:
             height = 1
         return (limit, height)
-    var width = limit * src_w / src_h
+    var width = limit * source_width / source_height
     if width < 1:
         width = 1
     return (width, limit)
@@ -58,24 +62,29 @@ public function target_size(src_w: int, src_h: int, max_dim: int) -> (int, int):
 ## Fit a source rectangle inside a destination rectangle, centred with
 ## letterboxing.  Returns a zero-size rectangle for a degenerate source.
 public function fit_rect(
-    src_w: int,
-    src_h: int,
-    dst_x: float,
-    dst_y: float,
-    dst_w: float,
-    dst_h: float,
+    source_width: int,
+    source_height: int,
+    dest_x: float,
+    dest_y: float,
+    dest_width: float,
+    dest_height: float,
 ) -> Rect:
-    if src_w <= 0 or src_h <= 0 or dst_w <= 0.0 or dst_h <= 0.0:
-        return Rect(x = dst_x, y = dst_y, width = 0.0, height = 0.0)
-    var scale = dst_w / src_w
-    let vertical = dst_h / src_h
+    if (
+        source_width <= 0
+        or source_height <= 0
+        or dest_width <= 0.0
+        or dest_height <= 0.0
+    ):
+        return Rect(x = dest_x, y = dest_y, width = 0.0, height = 0.0)
+    var scale = dest_width / source_width
+    let vertical = dest_height / source_height
     if vertical < scale:
         scale = vertical
-    let width = src_w * scale
-    let height = src_h * scale
+    let width = source_width * scale
+    let height = source_height * scale
     return Rect(
-        x = dst_x + (dst_w - width) * 0.5,
-        y = dst_y + (dst_h - height) * 0.5,
+        x = dest_x + (dest_width - width) * 0.5,
+        y = dest_y + (dest_height - height) * 0.5,
         width = width,
         height = height,
     )

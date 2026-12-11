@@ -4,42 +4,42 @@ import core.mosaic as mosaic
 
 
 @[test]
-function test_target_size_landscape() -> void:
-    let (w, h) = mosaic.target_size(4000, 3000, 24)
-    expect_eq(w, 24)
-    expect_eq(h, 18)
+function test_mosaic_size_landscape() -> void:
+    let (width, height) = mosaic.mosaic_size(4000, 3000, 24)
+    expect_eq(width, 24)
+    expect_eq(height, 18)
 
 
 @[test]
-function test_target_size_portrait() -> void:
-    let (w, h) = mosaic.target_size(3000, 4000, 24)
-    expect_eq(w, 18)
-    expect_eq(h, 24)
+function test_mosaic_size_portrait() -> void:
+    let (width, height) = mosaic.mosaic_size(3000, 4000, 24)
+    expect_eq(width, 18)
+    expect_eq(height, 24)
 
 
 @[test]
-function test_target_size_extreme_panorama_keeps_one_pixel() -> void:
-    let (w, h) = mosaic.target_size(10000, 10, 24)
-    expect_eq(w, 24)
-    expect_eq(h, 1)
+function test_mosaic_size_extreme_panorama_keeps_one_pixel() -> void:
+    let (width, height) = mosaic.mosaic_size(10000, 10, 24)
+    expect_eq(width, 24)
+    expect_eq(height, 1)
 
 
 @[test]
-function test_target_size_degenerate_source() -> void:
-    let (w, h) = mosaic.target_size(0, 100, 24)
-    expect_eq(w, 0)
-    expect_eq(h, 0)
+function test_mosaic_size_degenerate_source() -> void:
+    let (width, height) = mosaic.mosaic_size(0, 100, 24)
+    expect_eq(width, 0)
+    expect_eq(height, 0)
 
 
 @[test]
 function test_clamp_and_cycle() -> void:
-    expect_eq(mosaic.clamp_max_dim(2), 8)
-    expect_eq(mosaic.clamp_max_dim(200), 96)
-    expect_eq(mosaic.next_max_dim(16), 24)
-    expect_eq(mosaic.next_max_dim(24), 32)
-    expect_eq(mosaic.next_max_dim(32), 48)
-    expect_eq(mosaic.next_max_dim(48), 16)
-    expect_eq(mosaic.next_max_dim(99), 24)
+    expect_eq(mosaic.clamp_dim(2), 8)
+    expect_eq(mosaic.clamp_dim(200), 96)
+    expect_eq(mosaic.next_dim(16), 24)
+    expect_eq(mosaic.next_dim(24), 32)
+    expect_eq(mosaic.next_dim(32), 48)
+    expect_eq(mosaic.next_dim(48), 16)
+    expect_eq(mosaic.next_dim(99), 24)
 
 
 @[test]

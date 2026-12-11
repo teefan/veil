@@ -36,17 +36,19 @@ import std.libc as libc
 import std.raylib as rl
 import std.str as text
 
-public const MAX_COMMANDS: int = 160
+const MAX_COMMANDS: int = 160
 
-public enum Op: ubyte
+
+enum CommandKind: ubyte
     key = 0
     move = 1
-    left = 2
+    mouse_left = 2
     wheel = 3
     shot = 4
     quit = 5
 
-public enum Key: ubyte
+
+enum Key: ubyte
     space = 0
     escape = 1
     left = 2
@@ -61,14 +63,17 @@ public enum Key: ubyte
     f12 = 11
     m = 12
 
-public const KEY_COUNT: int = 13
+const TRACKED_KEY_COUNT: int = 13
 
-public struct KeyBinding:
+
+struct KeyBinding:
     name: str
     key: Key
     code: rl.KeyboardKey
 
-const KEYS: array[KeyBinding, 13] = array[KeyBinding, 13](
+const KEY_BINDINGS: array[
+    KeyBinding, TRACKED_KEY_COUNT
+] = array[KeyBinding, TRACKED_KEY_COUNT](
     KeyBinding(name = "space", key = Key.space, code = rl.KeyboardKey.KEY_SPACE),
     KeyBinding(name = "escape", key = Key.escape, code = rl.KeyboardKey.KEY_ESCAPE),
     KeyBinding(name = "left", key = Key.left, code = rl.KeyboardKey.KEY_LEFT),
@@ -86,16 +91,19 @@ const KEYS: array[KeyBinding, 13] = array[KeyBinding, 13](
     KeyBinding(name = "m", key = Key.m, code = rl.KeyboardKey.KEY_M),
 )
 
-public struct Command:
+
+struct Command:
     frame: int
-    op: Op
+    kind: CommandKind
     key: Key
     down: bool
+    ## Pointer position for `move`, wheel delta for `wheel`.
     x: int
     y: int
     path: str
 
-public struct Script:
+
+struct Script:
     active: bool
     count: int
     commands: array[Command, MAX_COMMANDS]
@@ -105,14 +113,14 @@ extending Script:
     public function shot_at(frame: int) -> Option[str]:
         for i in 0..this.count:
             let command = this.commands[i]
-            if command.op == Op.shot and command.frame == frame:
+            if command.kind == CommandKind.shot and command.frame == frame:
                 return Option[str].some(value = command.path)
         return Option[str].none
 
 ## Parsed script installed by `start_from_env` or `use`.
-var current: Script
+var active_script: Script
 var frame_index: int = 0
-var held: array[bool, 13]
+var held_keys: array[bool, TRACKED_KEY_COUNT]
 var pointer_x: int = 0
 var pointer_y: int = 0
 var left_down: bool = false
@@ -121,23 +129,23 @@ var wheel_y: int = 0
 
 
 function reset() -> void:
-    current = Script()
+    active_script = Script()
     frame_index = 0
     pointer_x = 0
     pointer_y = 0
     left_down = false
     wheel_x = 0
     wheel_y = 0
-    for i in 0..KEY_COUNT:
-        held[i] = false
+    for i in 0..TRACKED_KEY_COUNT:
+        held_keys[i] = false
 
 
 ## Install a script without reading the environment.  Used by tests.
 public function use(source_text: str) -> bool:
     reset()
-    current = parse(source_text)
-    current.active = current.count > 0
-    return current.active
+    active_script = parse(source_text)
+    active_script.active = active_script.count > 0
+    return active_script.active
 
 
 ## Read `MT_VEIL_UI_SCRIPT` and install it.  Returns true when a script is active.
@@ -151,41 +159,41 @@ public function start_from_env() -> bool:
 
 
 public function active() -> bool:
-    return current.active
+    return active_script.active
 
 
 ## The screenshot requested for this displayed frame, if any.
 public function shot_at(frame: int) -> Option[str]:
-    return current.shot_at(frame)
+    return active_script.shot_at(frame)
 
 
 ## Fill the snapshot from the script at the current frame, then advance.
 public function latch(snapshot: ref[inp.InputSnapshot], dt: double) -> void:
     let _ = dt
     snapshot.begin_frame()
-    for i in 0..current.count:
-        let command = current.commands[i]
+    for i in 0..active_script.count:
+        let command = active_script.commands[i]
         if command.frame != frame_index:
             continue
-        match command.op:
-            Op.key:
-                held[int<-command.key] = command.down
-            Op.move:
+        match command.kind:
+            CommandKind.key:
+                held_keys[int<-command.key] = command.down
+            CommandKind.move:
                 pointer_x = command.x
                 pointer_y = command.y
-            Op.left:
+            CommandKind.mouse_left:
                 left_down = command.down
-            Op.wheel:
+            CommandKind.wheel:
                 wheel_x = command.x
                 wheel_y = command.y
-            Op.shot:
+            CommandKind.shot:
                 let _ = command.path
-            Op.quit:
+            CommandKind.quit:
                 sapp.request_exit()
     snapshot.set_pointer(float<-pointer_x, float<-pointer_y)
     snapshot.set_mouse_button(0, left_down)
-    for i in 0..KEY_COUNT:
-        snapshot.set_key(int<-KEYS[i].code, held[i])
+    for i in 0..TRACKED_KEY_COUNT:
+        snapshot.set_key(int<-KEY_BINDINGS[i].code, held_keys[i])
     snapshot.set_wheel(float<-wheel_x, float<-wheel_y)
     wheel_x = 0
     wheel_y = 0
@@ -194,45 +202,45 @@ public function latch(snapshot: ref[inp.InputSnapshot], dt: double) -> void:
 # ---------------------------------------------------------------- parsing
 
 
-struct Scan:
+struct WordScan:
     token: str
     rest: str
 
 
-function is_space(value: ubyte) -> bool:
+function is_whitespace(value: ubyte) -> bool:
     return value == 32 or value == 9 or value == 10 or value == 13 or value == 12
 
 
-function scan_word(source: str) -> Option[Scan]:
+function scan_word(source: str) -> Option[WordScan]:
     var start: ptr_uint = 0
-    while start < source.len and is_space(source.byte_at(start)):
+    while start < source.len and is_whitespace(source.byte_at(start)):
         start += 1
     if start >= source.len:
-        return Option[Scan].none
+        return Option[WordScan].none
     var end = start
-    while end < source.len and not is_space(source.byte_at(end)):
+    while end < source.len and not is_whitespace(source.byte_at(end)):
         end += 1
     var rest_start = end
-    while rest_start < source.len and is_space(source.byte_at(rest_start)):
+    while rest_start < source.len and is_whitespace(source.byte_at(rest_start)):
         rest_start += 1
-    return Option[Scan].some(value = Scan(
+    return Option[WordScan].some(value = WordScan(
         token = source.slice(start, end - start),
         rest = source.slice(rest_start, source.len - rest_start),
     ))
 
 
-function down_from(token: str) -> bool:
+function parse_down(token: str) -> bool:
     return libc.parse_int(token) != 0
 
 
 function key_from_name(name: str) -> Option[Key]:
-    for i in 0..KEY_COUNT:
-        if KEYS[i].name.equal(name):
-            return Option[Key].some(value = KEYS[i].key)
+    for i in 0..TRACKED_KEY_COUNT:
+        if KEY_BINDINGS[i].name.equal(name):
+            return Option[Key].some(value = KEY_BINDINGS[i].key)
     return Option[Key].none
 
 
-function add(script: ref[Script], command: Command) -> void:
+function add_command(script: ref[Script], command: Command) -> void:
     if script.count >= MAX_COMMANDS:
         return
     script.commands[script.count] = command
@@ -240,67 +248,70 @@ function add(script: ref[Script], command: Command) -> void:
 
 
 function parse_command(script: ref[Script], source: str) -> void:
-    let first = scan_word(source) else:
+    let frame_word = scan_word(source) else:
         return
-    let second = scan_word(first.rest) else:
+    let command_word = scan_word(frame_word.rest) else:
         return
-    let frame = libc.parse_int(first.token)
-    let op = second.token
+    let frame = libc.parse_int(frame_word.token)
+    let command_name = command_word.token
 
-    if op.equal("key"):
-        let key_word = scan_word(second.rest) else:
+    if command_name.equal("key"):
+        let key_word = scan_word(command_word.rest) else:
             return
         let down_word = scan_word(key_word.rest) else:
             return
         let key = key_from_name(key_word.token) else:
             return
-        add(script, Command(
+        add_command(script, Command(
             frame = frame,
-            op = Op.key,
+            kind = CommandKind.key,
             key = key,
-            down = down_from(down_word.token),
+            down = parse_down(down_word.token),
         ))
         return
-    if op.equal("move"):
-        let x_word = scan_word(second.rest) else:
+    if command_name.equal("move"):
+        let x_word = scan_word(command_word.rest) else:
             return
         let y_word = scan_word(x_word.rest) else:
             return
-        add(script, Command(
+        add_command(script, Command(
             frame = frame,
-            op = Op.move,
+            kind = CommandKind.move,
             x = libc.parse_int(x_word.token),
             y = libc.parse_int(y_word.token),
         ))
         return
-    if op.equal("left"):
-        let down_word = scan_word(second.rest) else:
+    if command_name.equal("left"):
+        let down_word = scan_word(command_word.rest) else:
             return
-        add(
-            script,
-            Command(frame = frame, op = Op.left, down = down_from(down_word.token)),
-        )
+        add_command(script, Command(
+            frame = frame,
+            kind = CommandKind.mouse_left,
+            down = parse_down(down_word.token),
+        ))
         return
-    if op.equal("wheel"):
-        let x_word = scan_word(second.rest) else:
+    if command_name.equal("wheel"):
+        let x_word = scan_word(command_word.rest) else:
             return
         let y_word = scan_word(x_word.rest) else:
             return
-        add(script, Command(
+        add_command(script, Command(
             frame = frame,
-            op = Op.wheel,
+            kind = CommandKind.wheel,
             x = libc.parse_int(x_word.token),
             y = libc.parse_int(y_word.token),
         ))
         return
-    if op.equal("shot"):
-        let path = second.rest.trim_ascii_whitespace()
+    if command_name.equal("shot"):
+        let path = command_word.rest.trim_ascii_whitespace()
         if path.len == 0:
             return
-        add(script, Command(frame = frame, op = Op.shot, path = path))
+        add_command(
+            script, Command(frame = frame, kind = CommandKind.shot, path = path)
+        )
         return
-    if op.equal("quit"):
-        add(script, Command(frame = frame, op = Op.quit))
+    if command_name.equal("quit"):
+        add_command(script, Command(frame = frame, kind = CommandKind.quit))
         return
 
 

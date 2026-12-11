@@ -15,23 +15,29 @@ import ui.draw as ui
 import ui.layout as layout
 import ui.script as script
 
+## Fixed steps before a held Left/Right repeats, and between repeat moves.
+const NAV_REPEAT_DELAY: int = 18
+const NAV_REPEAT_RATE: int = 6
+
 public struct Config:
+    ## Mosaic long-edge size in pixels.
     mosaic_dim: int
+    ## Reveal lease in seconds; 0 disables the cap.
     reveal_seconds: int
-    cache_capacity: int
+    ## Maximum number of tiny mosaic textures kept resident.
+    mosaic_cache_capacity: int
 
 public struct App:
     viewer: model.Viewer
-    mosaics: mosaics.MosaicCache
-    image: reveal_image.RevealImage
-    config: Config
-    ## The last displayed-frame token consumed by `step`.  `std.app` may run
+    mosaic_cache: mosaics.MosaicCache
+    full_image: reveal_image.RevealImage
+    ## The last displayed-frame latch consumed by `step`.  `std.app` may run
     ## several fixed steps for one latched snapshot; one-shot keys and the wheel
     ## must only apply to the first.
-    last_token: int
+    last_latch_generation: int
     nav_cooldown: int
     ## The mosaic strength the cache was built with.
-    cache_dim: int
+    cache_mosaic_dim: int
 
 ## Incremented once per `latch` (one displayed frame).
 var latch_generation: int = 0
@@ -62,18 +68,15 @@ public function latch(snapshot: ref[inp.InputSnapshot], dt: double) -> void:
 
 
 public function open(folder: str, config: Config) -> Result[App, library.LibraryError]:
-    let library_value = try library.Library.open(folder)
-    let viewer = model.Viewer.create(
-        library_value, config.mosaic_dim, config.reveal_seconds
-    )
+    let opened = try library.Library.open(folder)
+    let viewer = model.Viewer.create(opened, config.mosaic_dim, config.reveal_seconds)
     return Result[App, library.LibraryError].success(value = App(
         viewer = viewer,
-        mosaics = mosaics.MosaicCache.create(config.cache_capacity),
-        image = reveal_image.RevealImage.create(),
-        config = config,
-        last_token = -1,
+        mosaic_cache = mosaics.MosaicCache.create(config.mosaic_cache_capacity),
+        full_image = reveal_image.RevealImage.create(),
+        last_latch_generation = -1,
         nav_cooldown = 0,
-        cache_dim = viewer.mosaic_dim,
+        cache_mosaic_dim = viewer.mosaic_dim,
     ))
 
 
@@ -84,23 +87,23 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
     if app.viewer.panic:
         # A draw-time PANIC button sets the flag; route it through the same
         # wipe/hide/exit path as the keyboard.
-        panic(ref_of(app.viewer), ref_of(app.image), ref_of(app.mosaics))
+        panic(ref_of(app.viewer), ref_of(app.full_image), ref_of(app.mosaic_cache))
         return
-    let new_frame = app.last_token != latch_generation
+    let new_frame = app.last_latch_generation != latch_generation
     if new_frame:
-        app.last_token = latch_generation
+        app.last_latch_generation = latch_generation
 
     if input.just_pressed(rl.KeyboardKey.KEY_ESCAPE) or input.just_pressed(
         rl.KeyboardKey.KEY_F12
     ):
-        panic(ref_of(app.viewer), ref_of(app.image), ref_of(app.mosaics))
+        panic(ref_of(app.viewer), ref_of(app.full_image), ref_of(app.mosaic_cache))
         return
 
     if new_frame and input.just_pressed(rl.KeyboardKey.KEY_F1):
         if not app.viewer.reveal.revealed:
             app.viewer.toggle_help()
 
-    let space = input.key_down(rl.KeyboardKey.KEY_SPACE) and not app.viewer.help
+    let space = input.key_down(rl.KeyboardKey.KEY_SPACE) and not app.viewer.help_open
     let focused = rl.is_window_focused() or script.active()
     let change = app.viewer.reveal.update(space, focused)
     apply_reveal_change(ref_of(app), change)
@@ -108,7 +111,7 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
     if app.viewer.reveal.revealed:
         ensure_mosaics(ref_of(app), ref_of(app.viewer))
         return
-    if app.viewer.help:
+    if app.viewer.help_open:
         return
 
     if app.nav_cooldown > 0:
@@ -126,49 +129,52 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
     # fixed step, including one-step frames, so a 60 Hz display repeats too.
     repeat_horizontal(ref_of(app), ref_of(app.viewer), input)
 
-    if app.viewer.mosaic_dim != app.cache_dim:
-        app.mosaics.drop_all()
-        app.cache_dim = app.viewer.mosaic_dim
+    if app.viewer.mosaic_dim != app.cache_mosaic_dim:
+        app.mosaic_cache.drop_all()
+        app.cache_mosaic_dim = app.viewer.mosaic_dim
     ensure_mosaics(ref_of(app), ref_of(app.viewer))
 
 
-## The reveal transition is deliberately explicit: `RevealChange.show` means
-## "load now", and every hide path unloads.  Keeping this in one function is the
-## whole privacy contract.
+## The privacy contract: `show` loads the one full texture, every `hide`
+## unloads it, and `none` does nothing.  No other function creates one.
 function apply_reveal_change(app: ref[App], change: core_reveal.RevealChange) -> void:
     match change:
         core_reveal.RevealChange.show:
             let path = app.viewer.current_path()
-            if not app.image.load(path):
+            if not app.full_image.load(path):
                 let _ = app.viewer.reveal.abort()
         core_reveal.RevealChange.hide:
-            app.image.veil()
+            app.full_image.veil()
         core_reveal.RevealChange.none:
             pass
 
 
+## Decode the focused image and every visible filmstrip item into tiny textures.
 function ensure_mosaics(app: ref[App], viewer: ref[model.Viewer]) -> void:
     let screen = layout.Layout.compute(rl.get_screen_width(), rl.get_screen_height())
-    let first = screen.first_visible(viewer.count(), viewer.selected, viewer.scroll)
-    viewer.scroll = first
-    var rows = screen.rows
-    let visible = viewer.count() - first
-    if visible < rows:
-        rows = visible
-    if rows < 0:
-        rows = 0
-    for row in 0..rows:
-        let index = first + row
-        let _ = app.mosaics.ensure(
+    let first_index = screen.first_visible(
+        viewer.count(), viewer.selected, viewer.scroll_first
+    )
+    viewer.scroll_first = first_index
+    var visible_rows = screen.visible_rows
+    let visible_count = viewer.count() - first_index
+    if visible_count < visible_rows:
+        visible_rows = visible_count
+    if visible_rows < 0:
+        visible_rows = 0
+    for row in 0..visible_rows:
+        let index = first_index + row
+        let _ = app.mosaic_cache.ensure(
             index, viewer.library.path_at(index), viewer.mosaic_dim
         )
-    let _ = app.mosaics.ensure(
+    let _ = app.mosaic_cache.ensure(
         viewer.selected,
         viewer.library.path_at(viewer.selected),
         viewer.mosaic_dim,
     )
 
 
+## One-shot navigation keys.  Held Left/Right repeat in `repeat_horizontal`.
 function handle_navigation(
     app: ref[App],
     viewer: ref[model.Viewer],
@@ -178,10 +184,10 @@ function handle_navigation(
         return
     if input.just_pressed(rl.KeyboardKey.KEY_LEFT):
         viewer.select_delta(-1)
-        app.nav_cooldown = 18
+        app.nav_cooldown = NAV_REPEAT_DELAY
     else if input.just_pressed(rl.KeyboardKey.KEY_RIGHT):
         viewer.select_delta(1)
-        app.nav_cooldown = 18
+        app.nav_cooldown = NAV_REPEAT_DELAY
     else if input.just_pressed(rl.KeyboardKey.KEY_UP):
         viewer.select_delta(-5)
     else if input.just_pressed(rl.KeyboardKey.KEY_DOWN):
@@ -196,6 +202,7 @@ function handle_navigation(
         viewer.select_delta(10)
 
 
+## Repeat a held Left/Right after the initial delay.
 function repeat_horizontal(
     app: ref[App],
     viewer: ref[model.Viewer],
@@ -207,52 +214,54 @@ function repeat_horizontal(
     let right = input.key_down(rl.KeyboardKey.KEY_RIGHT)
     if left and not right:
         viewer.select_delta(-1)
-        app.nav_cooldown = 6
+        app.nav_cooldown = NAV_REPEAT_RATE
     else if right and not left:
         viewer.select_delta(1)
-        app.nav_cooldown = 6
+        app.nav_cooldown = NAV_REPEAT_RATE
 
 
 ## Hide first, then wipe every GPU texture.  The black frame is drawn by
-## `ui.draw.frame` after the exit request, so no revealed frame is presented.
+## `ui.draw_frame` after the exit request, so no revealed frame is presented.
 function panic(
     viewer: ref[model.Viewer],
-    image: ref[reveal_image.RevealImage],
-    cache: ref[mosaics.MosaicCache],
+    full_image: ref[reveal_image.RevealImage],
+    mosaic_cache: ref[mosaics.MosaicCache],
 ) -> void:
     viewer.begin_panic()
-    image.veil()
-    cache.drop_all()
+    full_image.veil()
+    mosaic_cache.drop_all()
     rl.set_window_state(rl.ConfigFlags.FLAG_WINDOW_HIDDEN)
     sapp.request_exit()
 
 
 public function draw(app: ref[App], frame: sapp.Frame) -> void:
-    ui.frame(ref_of(app.viewer), ref_of(app.mosaics), ref_of(app.image), frame)
+    ui.draw_frame(
+        ref_of(app.viewer), ref_of(app.mosaic_cache), ref_of(app.full_image), frame
+    )
 
 
 ## Release every texture before the window closes.  A headless run reports the
 ## leak counters; a non-zero return fails the smoke gate.
 public function finish(app: ref[App], headless_frames: int) -> int:
-    let loads = app.image.loads
-    let mosaic_live = app.mosaics.live_count()
-    let full_live = app.image.live_count()
-    app.image.release()
-    app.mosaics.release()
+    let load_count = app.full_image.load_count
+    let mosaic_live_count = app.mosaic_cache.live_count()
+    let full_live_count = app.full_image.live_count()
+    app.full_image.release()
+    app.mosaic_cache.release()
     app.viewer.release()
     # Read after release: closing the window while Space is held unloads here,
     # and the smoke must count that final unload rather than report a leak.
-    let unloads = app.image.unloads
+    let unload_count = app.full_image.unload_count
     if headless_frames > 0:
         io.print_format(
             "veil smoke: frames=%d full_loads=%d full_unloads=%d failures=%d mosaics_before_release=%d full_before_release=%d\n",
             headless_frames,
-            loads,
-            unloads,
-            app.image.failures,
-            mosaic_live,
-            full_live,
+            load_count,
+            unload_count,
+            app.full_image.failure_count,
+            mosaic_live_count,
+            full_live_count,
         )
-        if loads != unloads:
+        if load_count != unload_count:
             return 1
     return 0

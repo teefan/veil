@@ -130,9 +130,3 @@ extending Reveal:
         if this.limit_ticks <= 0:
             return 1.0
         return float<-this.remaining_ticks() / float<-this.limit_ticks
-
-    ## Lease fraction elapsed, in [0, 1].  A zero limit reports 0.
-    public function elapsed_fraction() -> float:
-        if this.limit_ticks <= 0:
-            return 0.0
-        return float<-this.ticks / float<-this.limit_ticks

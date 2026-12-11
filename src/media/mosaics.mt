@@ -17,15 +17,17 @@ public struct MosaicSlot:
     texture: rl.Texture2D
     loaded: bool
     failed: bool
-    src_w: int
-    src_h: int
+    source_width: int
+    source_height: int
     last_used: int
 
 public struct MosaicCache:
     slots: vec.Vec[MosaicSlot]
     capacity: int
-    clock: int
-    live: int
+    ## Monotonic counter for the least-recently-used eviction.
+    use_clock: int
+    ## How many mosaic textures are currently uploaded.
+    live_textures: int
 
 
 extending MosaicCache:
@@ -36,15 +38,15 @@ extending MosaicCache:
         return MosaicCache(
             slots = vec.Vec[MosaicSlot].create(),
             capacity = cap,
-            clock = 0,
-            live = 0,
+            use_clock = 0,
+            live_textures = 0,
         )
 
     ## Ensure the mosaic for `index` exists.  Returns true when the slot has a
     ## usable texture.  A decode failure is cached as an empty slot, so a broken
     ## file is not retried every frame.
-    public editable function ensure(index: int, path: str, max_dim: int) -> bool:
-        this.clock += 1
+    public editable function ensure(index: int, path: str, mosaic_dim: int) -> bool:
+        this.use_clock += 1
         var slot_position: int = -1
         var scan: ptr_uint = 0
         while scan < this.slots.len():
@@ -52,39 +54,38 @@ extending MosaicCache:
                 break
             unsafe:
                 if read(entry).index == index:
-                    read(entry).last_used = this.clock
+                    read(entry).last_used = this.use_clock
                     return read(entry).loaded
             scan += 1
 
-        if slot_position < 0:
-            if int<-this.slots.len() < this.capacity:
-                this.slots.push(MosaicSlot(
-                    index = -1,
-                    texture = zero[rl.Texture2D],
-                    loaded = false,
-                    failed = false,
-                    src_w = 0,
-                    src_h = 0,
-                    last_used = 0,
-                ))
-                slot_position = int<-this.slots.len() - 1
-            else:
-                slot_position = this.least_recent_slot()
+        if int<-this.slots.len() < this.capacity:
+            this.slots.push(MosaicSlot(
+                index = -1,
+                texture = zero[rl.Texture2D],
+                loaded = false,
+                failed = false,
+                source_width = 0,
+                source_height = 0,
+                last_used = 0,
+            ))
+            slot_position = int<-this.slots.len() - 1
+        else:
+            slot_position = this.least_recent_slot()
 
         let slot_ptr = this.slots.get(ptr_uint<-slot_position) else:
             return false
         let was_loaded = unsafe: read(slot_ptr).loaded
         if was_loaded:
             rl.unload_texture(unsafe: read(slot_ptr).texture)
-            if this.live > 0:
-                this.live -= 1
+            if this.live_textures > 0:
+                this.live_textures -= 1
         unsafe:
             read(slot_ptr).loaded = false
             read(slot_ptr).failed = false
             read(slot_ptr).index = index
-            read(slot_ptr).src_w = 0
-            read(slot_ptr).src_h = 0
-            read(slot_ptr).last_used = this.clock
+            read(slot_ptr).source_width = 0
+            read(slot_ptr).source_height = 0
+            read(slot_ptr).last_used = this.use_clock
 
         var image = rl.load_image(path)
         defer: rl.unload_image(image)
@@ -92,24 +93,26 @@ extending MosaicCache:
             unsafe:
                 read(slot_ptr).failed = true
             return false
-        let source_w = image.width
-        let source_h = image.height
-        let (target_w, target_h) = mosaic.target_size(source_w, source_h, max_dim)
-        if target_w <= 0 or target_h <= 0:
+        let source_width = image.width
+        let source_height = image.height
+        let (mosaic_width, mosaic_height) = mosaic.mosaic_size(
+            source_width, source_height, mosaic_dim
+        )
+        if mosaic_width <= 0 or mosaic_height <= 0:
             unsafe:
                 read(slot_ptr).failed = true
             return false
-        rl.image_resize(image, target_w, target_h)
+        rl.image_resize(image, mosaic_width, mosaic_height)
         let texture = rl.load_texture_from_image(image)
         rl.set_texture_filter(texture, rl.TextureFilter.TEXTURE_FILTER_POINT)
         unsafe:
             read(slot_ptr).texture = texture
             read(slot_ptr).loaded = texture.id != 0u
-            read(slot_ptr).src_w = source_w
-            read(slot_ptr).src_h = source_h
+            read(slot_ptr).source_width = source_width
+            read(slot_ptr).source_height = source_height
         let loaded = unsafe: read(slot_ptr).loaded
         if loaded:
-            this.live += 1
+            this.live_textures += 1
             return true
         unsafe:
             read(slot_ptr).failed = true
@@ -118,17 +121,17 @@ extending MosaicCache:
     function least_recent_slot() -> int:
         var victim: int = 0
         var oldest: int = 0
-        var first = true
+        var is_first = true
         var index: ptr_uint = 0
         while index < this.slots.len():
             let entry = this.slots.get(index) else:
                 break
             unsafe:
                 let stamp = read(entry).last_used
-                if first or stamp < oldest:
+                if is_first or stamp < oldest:
                     victim = int<-index
                     oldest = stamp
-                    first = false
+                    is_first = false
             index += 1
         return victim
 
@@ -137,7 +140,7 @@ extending MosaicCache:
             return 0
         unsafe:
             if read(entry).loaded:
-                return read(entry).src_w
+                return read(entry).source_width
             return 0
 
     public function source_height(index: int) -> int:
@@ -145,7 +148,7 @@ extending MosaicCache:
             return 0
         unsafe:
             if read(entry).loaded:
-                return read(entry).src_h
+                return read(entry).source_height
             return 0
 
     ## True when the slot was decoded and failed, so the UI can say "no preview"
@@ -189,12 +192,12 @@ extending MosaicCache:
                 read(entry).failed = false
             index += 1
         this.slots.clear()
-        this.clock = 0
-        this.live = 0
+        this.use_clock = 0
+        this.live_textures = 0
 
     public editable function release() -> void:
         this.drop_all()
         this.slots.release()
 
     public function live_count() -> int:
-        return this.live
+        return this.live_textures

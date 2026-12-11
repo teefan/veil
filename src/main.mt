@@ -25,9 +25,9 @@ public const WINDOW_W: int = 1280
 public const WINDOW_H: int = 800
 public const VERSION: str = "0.1.0"
 
-const DEFAULT_MOSAIC: int = 24
+const DEFAULT_MOSAIC_DIM: int = 24
 const DEFAULT_REVEAL_SECONDS: int = 10
-const CACHE_CAPACITY: int = 48
+const MOSAIC_CACHE_CAPACITY: int = 48
 
 
 function print_usage() -> void:
@@ -72,7 +72,7 @@ function usage_error(message: str) -> int:
 
 function main(args: span[str]) -> int:
     var folder: str = ""
-    var mosaic_dim: int = DEFAULT_MOSAIC
+    var mosaic_dim: int = DEFAULT_MOSAIC_DIM
     var reveal_seconds: int = DEFAULT_REVEAL_SECONDS
     var fullscreen: bool = false
 
@@ -124,7 +124,7 @@ function main(args: span[str]) -> int:
     let config = viewer_app.Config(
         mosaic_dim = mosaic_dim,
         reveal_seconds = reveal_seconds,
-        cache_capacity = CACHE_CAPACITY,
+        mosaic_cache_capacity = MOSAIC_CACHE_CAPACITY,
     )
     match viewer_app.open(folder, config):
         Result.failure as failure:

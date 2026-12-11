@@ -18,7 +18,10 @@ public enum LibraryError: ubyte
 
 ## Extensions Raylib's image loader understands.  A file with one of these is
 ## still allowed to fail decoding; the viewer shows a neutral placeholder.
-const IMAGE_EXTENSIONS: array[str, 14] = array[str, 14](
+const IMAGE_EXTENSION_COUNT: int = 14
+const IMAGE_EXTENSIONS: array[str, IMAGE_EXTENSION_COUNT] = array[
+    str, IMAGE_EXTENSION_COUNT
+](
     "png",
     "jpg",
     "jpeg",
@@ -121,14 +124,14 @@ extending Library:
     ## revealed status line; the basename itself is never shown.
     public function extension_at(index: int) -> str:
         let extension = path.extension(this.path_at(index)).unwrap_or("")
-        if extension.len > 0 and extension.byte_at(0) == 46:
+        if extension.len > 0 and extension.byte_at(0) == '.':
             return extension.slice(1, extension.len - 1)
         return extension
 
 
 ## ASCII-only lowercasing for extension comparison.  Image extensions are ASCII;
 ## a non-ASCII byte is left unchanged so the comparison simply fails.
-public function ascii_lower(value: ubyte) -> ubyte:
+function ascii_lower(value: ubyte) -> ubyte:
     if value >= 65 and value <= 90:
         return value + 32
     return value
@@ -140,12 +143,12 @@ public function is_supported_image(name: str) -> bool:
     let extension = path.extension(name) else:
         return false
     var suffix = extension
-    if suffix.len > 0 and suffix.byte_at(0) == 46:
+    if suffix.len > 0 and suffix.byte_at(0) == '.':
         suffix = suffix.slice(1, suffix.len - 1)
     if suffix.len == 0:
         return false
     var index: ptr_uint = 0
-    while index < 14:
+    while index < IMAGE_EXTENSIONS.as_span().len:
         let candidate = IMAGE_EXTENSIONS[index]
         if suffix.len == candidate.len:
             var same = true

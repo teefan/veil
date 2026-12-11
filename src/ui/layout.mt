@@ -4,81 +4,98 @@
 import core.scroll as scroll_ops
 import std.raylib as rl
 
-public const TOP_H: int = 56
-public const BOTTOM_H: int = 64
-public const RAIL_W: int = 220
-public const GAP: int = 12
-public const THUMB_W: int = 196
-public const THUMB_H: int = 112
+public const TOP_BAR_HEIGHT: int = 56
+
+const BOTTOM_BAR_HEIGHT: int = 64
+const RAIL_WIDTH: int = 220
+const GAP: int = 12
+const THUMB_WIDTH: int = 196
+const THUMB_HEIGHT: int = 112
 
 public struct Layout:
     width: int
     height: int
-    top: rl.Rectangle
+    top_bar: rl.Rectangle
     rail: rl.Rectangle
     pane: rl.Rectangle
-    bottom: rl.Rectangle
-    thumb_w: int
-    thumb_h: int
-    rows: int
+    bottom_bar: rl.Rectangle
+    thumb_width: int
+    thumb_height: int
+    visible_rows: int
 
 
 extending Layout:
     public static function compute(width: int, height: int) -> Layout:
-        var w = width
-        var h = height
-        if w < 640:
-            w = 640
-        if h < 480:
-            h = 480
-        let content_y = TOP_H + GAP
-        var content_h = h - TOP_H - BOTTOM_H - GAP * 2
-        if content_h < 120:
-            content_h = 120
-        var pane_w = w - RAIL_W - GAP * 3
-        if pane_w < 200:
-            pane_w = 200
+        var layout_width = width
+        var layout_height = height
+        if layout_width < 640:
+            layout_width = 640
+        if layout_height < 480:
+            layout_height = 480
+        let content_y = TOP_BAR_HEIGHT + GAP
+        var content_height = (
+            layout_height - TOP_BAR_HEIGHT - BOTTOM_BAR_HEIGHT - GAP * 2
+        )
+        if content_height < 120:
+            content_height = 120
+        var pane_width = layout_width - RAIL_WIDTH - GAP * 3
+        if pane_width < 200:
+            pane_width = 200
         let rail = rl.Rectangle(
-            x = GAP, y = content_y, width = RAIL_W, height = content_h
+            x = GAP,
+            y = content_y,
+            width = RAIL_WIDTH,
+            height = content_height,
         )
         let pane = rl.Rectangle(
-            x = GAP + RAIL_W + GAP,
+            x = GAP + RAIL_WIDTH + GAP,
             y = content_y,
-            width = pane_w,
-            height = content_h,
+            width = pane_width,
+            height = content_height,
         )
-        let bottom = rl.Rectangle(
+        let bottom_bar = rl.Rectangle(
             x = 0,
-            y = h - BOTTOM_H,
-            width = w,
-            height = BOTTOM_H,
+            y = layout_height - BOTTOM_BAR_HEIGHT,
+            width = layout_width,
+            height = BOTTOM_BAR_HEIGHT,
         )
-        var rows = (content_h - GAP) / (THUMB_H + GAP)
-        if rows < 1:
-            rows = 1
+        var visible_rows = (content_height - GAP) / (THUMB_HEIGHT + GAP)
+        if visible_rows < 1:
+            visible_rows = 1
         return Layout(
-            width = w,
-            height = h,
-            top = rl.Rectangle(x = 0, y = 0, width = w, height = TOP_H),
+            width = layout_width,
+            height = layout_height,
+            top_bar = rl.Rectangle(
+                x = 0,
+                y = 0,
+                width = layout_width,
+                height = TOP_BAR_HEIGHT,
+            ),
             rail = rail,
             pane = pane,
-            bottom = bottom,
-            thumb_w = THUMB_W,
-            thumb_h = THUMB_H,
-            rows = rows,
+            bottom_bar = bottom_bar,
+            thumb_width = THUMB_WIDTH,
+            thumb_height = THUMB_HEIGHT,
+            visible_rows = visible_rows,
         )
 
     ## The rectangle of a filmstrip row, where `row` is 0-based within the
     ## currently visible window.
     public function thumb_rect(row: int) -> rl.Rectangle:
-        let row_f = float<-row
-        let thumb_h_f = float<-this.thumb_h
+        let row_float = float<-row
+        let thumb_height_float = float<-this.thumb_height
         return rl.Rectangle(
             x = this.rail.x + 8.0,
-            y = this.rail.y + 8.0 + row_f * (thumb_h_f + 8.0),
-            width = float<-this.thumb_w,
-            height = thumb_h_f,
+            y = this.rail.y + 8.0 + row_float * (thumb_height_float + 8.0),
+            width = float<-this.thumb_width,
+            height = thumb_height_float,
         )
 
-    public function first_visible(count: int, selected: int, scroll: int) -> int:
-        return scroll_ops.ensure_visible(scroll, selected, this.rows, count)
+    public function first_visible(
+        count: int,
+        selected: int,
+        scroll_first: int,
+    ) -> int:
+        return scroll_ops.ensure_visible(
+            scroll_first, selected, this.visible_rows, count
+        )
