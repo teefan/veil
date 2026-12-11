@@ -1,12 +1,12 @@
 # Milk Tea dogfooding - Veil
 
-**Date:** 2026-12-11 · **Toolchain:** `mtc 0.29.6` (`mt-lang` commit `52525c0a`)
+**Date:** 2026-12-11 · **Toolchain:** `mtc 0.29.7` (`mt-lang` commit `d5ae87a6`)
 **Context:** a privacy-first image viewer using `std.app`, `std.raylib`,
 `std.raygui`, `std.fs`, `std.path`, `std.string`, and `std.input`.
 
-Veil found four upstream defects and two library lifecycle quirks. The defects
-were fixed in `mt-lang` with regressions, released as 0.29.5 and 0.29.6, and
-pinned here. Nothing is forked or vendored into the app.
+Veil found six upstream defects and two library lifecycle quirks. The defects
+were fixed in `mt-lang` with regressions, released as 0.29.5, 0.29.6, and
+0.29.7, and pinned here. Nothing is forked or vendored into the app.
 
 ## Findings
 
@@ -20,6 +20,8 @@ pinned here. Nothing is forked or vendored into the app.
 | 6 | `std.app.latch_input` latches a fixed movement set; the viewer also needs Home/End/Page, F1, F12, and M. | Low. The module documents the latch as game-specific. | **By design.** The viewer's `latch` calls `std.app.latch_input` and adds its keys. |
 | 7 | `std.path.extension` returns the leading dot (`".png"`), while the function name and the module summary do not say so. The first extension filter compared `"png"` and silently found no images. | Low; a one-line discoverability trap. | **Docs gap, no code change.** The viewer strips the dot before matching. |
 | 8 | The vendored raylib build defined only `PLATFORM_DESKTOP_GLFW` and `GRAPHICS_API_OPENGL_43`, so raylib's `config.h` kept JPEG, TGA, PSD, HDR, KTX, ASTC, PKM, and PVR disabled by default. `std.raylib.load_image` returned a 0x0 image for every JPEG. | **Blocking for real photo folders.** Veil advertised JPEG support and showed NO PREVIEW for every ordinary photo. | **Fixed in 0.29.6.** `prepare_vendored_raylib` defines `SUPPORT_FILEFORMAT_{TGA,JPG,PSD,HDR,KTX,ASTC,PKM,PVR}=1`. Regression: `test/mt/raylib_image_test.mt` loads an embedded JPEG. |
+| 9 | `fs.list_entries` validated every name and failed the whole directory on the first non-UTF-8 name. A single `0xFF` byte in a filename made a folder unreadable. | **Blocking for free folder navigation.** A system browser would refuse a folder because of one file it cannot represent as text. | **Fixed in 0.29.7.** `list_entries_lossy` skips such names and counts them in `Entries.skipped_non_utf8`; strict `list_entries` keeps its contract. Regression: `test/mt/fs_test.mt` creates a raw `0xFF` name through C stdio and checks both modes. |
+| 10 | `values[i]` on a `ref[array[T, N]]` typed as the whole array, emitted only a strict-types warning in `mtc check`, and failed in C with `memcpy(values[0], ...)`. | **Silent miscompile trap.** The natural spelling passed the front-end gate and produced invalid C. | **Fixed in 0.29.7.** The semantic analyzer reports `ref cannot be indexed directly; use read(ref)[index]`. Regression: `test/mt/diagnostics/ref_array_index.mt` plus the positive `test/mt/ref_array_test.mt`. |
 
 ## Repros
 
@@ -104,7 +106,88 @@ w=0 h=0
 The compiled archive had `SUPPORT_FILEFORMAT_JPG` at raylib's default of `0`.
 The same was true for TGA, PSD, HDR, KTX, ASTC, PKM, and PVR.
 
+### 9. Non-UTF-8 directory entry
+
+A folder containing one filename with a raw `0xFF` byte:
+
+```text
+bad\xff.png
+good.txt
+```
+
+failed the whole listing:
+
+```text
+list failed: fs.list_entries requires UTF-8 entry names
+```
+
+`std.fs` validated each name and returned the first failure after releasing the
+buffered entries. A caller that wanted to browse the folder had no way to
+continue.
+
+### 10. `ref[array]` direct indexing
+
+```milk-tea
+function fill(values: ref[array[int, 4]]) -> void:
+    values[0] = 7
+    values[1] = 9
+
+function main() -> int:
+    var values: array[int, 4]
+    fill(ref_of(values))
+    return 0
+```
+
+`mtc check` reported only a strict-types warning and exited 0:
+
+```text
+warning[strict-types]: strict assignability: implicit int -> array[int, 4]
+```
+
+`mtc build` then emitted:
+
+```c
+memcpy(values[0], 7, sizeof(values[0]));
+memcpy(values[1], 9, sizeof(values[1]));
+```
+
+and the C compiler rejected the integer-to-pointer argument. The documented
+spelling `read(values)[0] = 7` works.
+
 ## Resolutions
+
+### 0.29.7
+
+- **Finding 9.** `std.fs` now exposes `list_entries_lossy`, which shares the
+  listing implementation with `list_entries` but skips names that are not valid
+  UTF-8 and reports the count in the new `Entries.skipped_non_utf8` field. The
+  strict `list_entries` keeps failing, so callers that require validated names
+  are unchanged. The regression `test/mt/fs_test.mt` creates
+  `bad_<0xFF>.png` through the C stdio binding, asserts that the lossy listing
+  succeeds with one skip and the valid file present, and that the strict
+  listing still fails. The Windows module mirrors the Linux implementation.
+- **Finding 10.** `infer_index_access_type` now rejects a `ref` receiver before
+  `pointer_element` can type the index as the whole pointee array. The
+  diagnostic is `ref cannot be indexed directly; use read(ref)[index]`.
+  `test/mt/diagnostics/ref_array_index.mt` pins the error, and
+  `test/mt/ref_array_test.mt` pins the valid `read(values)[index]` spelling
+  through a helper and a mutation of the caller's array.
+
+Validation:
+
+- `build/stage2/mtc test test/mt -I .`: 174/174 files.
+- `build/stage2/mtc test projects/mtc -I .`: 23/23 files.
+- `tools/bootstrap.sh --fast`: `stage2.c == stage3.c`.
+- `golden_cli` 231/231 (re-recorded for the version strings), `golden_diag`
+  548 files / differ=0, `golden_lint` 735 files / differ=0, `golden_format`
+  969 files x 3 modes / differ=0 (5 new files unrecorded).
+- examples 318/0, conformance 83/83, strict-types census 0, and the refactor
+  guard strict ratchet clean (baseline refreshed for the three added
+  diagnostic lines).
+- `tools/release.sh --version 0.29.7 --refresh-seed`: artifact
+  `dist/mtc-0.29.7-linux-x86_64.tar.gz` (4,033,353 B, sha256
+  `9d51873a...f08ec60`), seed `vendor/bootstrap/linux-x86_64/mtc`
+  (6,325,456 B, sha256 `a3119c09...0bc31e`), and `release_smoke` passed.
 
 ### 0.29.6
 

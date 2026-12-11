@@ -8,9 +8,9 @@ duotone mosaics. Hold **Space** or the **right mouse button** to reveal the focu
 image; release and it is unloaded again. **Esc** (or **F12**) is a panic quit: it
 hides the window, drops every texture, and exits.
 
-Written in **Milk Tea 0.29.6**, using `std.raylib`, `std.raygui`, and `std.app`.
+Written in **Milk Tea 0.29.7**, using `std.raylib`, `std.raygui`, and `std.app`.
 The compiler emits C; there is no hand-written C in the app. The upstream fixes
-are tagged `v0.29.5` and `v0.29.6`.
+are tagged `v0.29.5`, `v0.29.6`, and `v0.29.7`.
 
 ![Veil, veiled](docs/veiled.png)
 
@@ -194,12 +194,13 @@ memory matters.
 | `tests/` | 7 files / 45 pure and in-language tests |
 | `design/privacy-model.md` | Threat model, guarantees, non-goals, texture audit |
 | `design/architecture.md` | Layers, data flow, why no shader cache, testing |
+| `design/browsing.md` | The agreed folder-navigator design (not implemented) |
 | `design/mt-dogfooding.md` | The upstream defects Veil found and their fixes |
 | `scripts/check-toolchain.sh` | Pin, modules, check, lint, format, tests, build smoke |
 | `scripts/install-local.sh` | Release build + versioned `~/.local/bin/veil` link |
 | `scripts/make-demo-images.py` | Reproducible abstract demo folder |
 | `scripts/ui-tour.sh` | Hidden-window screenshots, lease, panic, broken, soak |
-| `toolchain.env` | Pinned Milk Tea 0.29.6 |
+| `toolchain.env` | Pinned Milk Tea 0.29.7 |
 
 ## Development
 
@@ -250,7 +251,8 @@ Veil is a first-party Milk Tea project. The language and `std/` are ours to
 change when the app exposes a real gap. The fixes land in `mt-lang` with tests,
 then `toolchain.env` moves.
 
-Four upstream defects found here are fixed in **0.29.5** and **0.29.6**:
+Six upstream defects found here are fixed in **0.29.5**, **0.29.6**, and
+**0.29.7**:
 
 1. **`std.fs` on a release install** failed with `vendored libuv source not found`
    because the libuv source was never fetched on demand. The prepare step now
@@ -267,6 +269,15 @@ Four upstream defects found here are fixed in **0.29.5** and **0.29.6**:
    decoded as a 0x0 image and showed `NO PREVIEW`. The vendored build now
    defines the matching `SUPPORT_FILEFORMAT_*` flags; an embedded JPEG is part
    of the compiler test suite.
+5. **`fs.list_entries` failed the whole directory on one non-UTF-8 filename.**
+   A single `0xFF` byte made a folder unreadable. `list_entries_lossy` now
+   skips such names and counts them in `Entries.skipped_non_utf8`; the strict
+   listing keeps its contract. The regression creates a raw `0xFF` name through
+   the C stdio binding.
+6. **`ref[array]` direct indexing** passed `mtc check` with only a strict-types
+   warning, then emitted `memcpy(values[0], ...)` and failed in C. It is now a
+   hard `ref cannot be indexed directly; use read(ref)[index]` error; the valid
+   `read(values)[index]` spelling is pinned by a test.
 
 Two Raygui lifecycle quirks are documented, not patched upstream: style setup
 must happen after `InitWindow`, and the default font is ASCII-only. See
@@ -280,7 +291,9 @@ must happen after `InitWindow`, and the default font is ASCII-only. See
 - [x] Mosaic cache and transient full texture
 - [x] Raylib/Raygui UI, hold-to-reveal, lease, help, panic
 - [x] Hidden-window UI tour, screenshots, leak soak
-- [x] Four upstream fixes, released as 0.29.5 and 0.29.6
+- [x] Six upstream fixes, released as 0.29.5 through 0.29.7
+- [ ] Folder navigator: free navigation, `--root`, Tab folder list
+      (design in [`design/browsing.md`](design/browsing.md))
 - [ ] Manual usability pass on a real photo library
 - [ ] Optional recursive folder mode behind an explicit flag
 - [ ] Optional per-image "safe" marker that never reveals (e.g. skip on hold)
