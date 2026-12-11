@@ -64,14 +64,26 @@ threat model is in [`design/privacy-model.md`](design/privacy-model.md).
 
 ```bash
 ./scripts/check-toolchain.sh
-mtc run . -- ~/Pictures/some-folder
+./scripts/install-local.sh
+veil ~/Pictures/some-folder
 ```
 
-Or build a binary:
+`install-local.sh` builds a release binary at
+`~/.local/opt/veil/<version>/veil` and points `~/.local/bin/veil` at it. Bump
+the version in `package.toml` to keep multiple builds side by side; the symlink
+is repointed on each install. Then any folder works from any directory:
 
 ```bash
-mtc build src/main.mt -o veil
-./veil ~/Pictures/some-folder
+cd /tmp
+veil ~/Pictures/some-folder
+```
+
+For development without reinstalling:
+
+```bash
+mtc run . -- ~/Pictures/some-folder
+mtc build . -o /tmp/veil-dev
+/tmp/veil-dev ~/Pictures/some-folder
 ```
 
 The folder must contain at least one supported image at the top level (PNG, JPG/JPEG,
@@ -134,6 +146,7 @@ recent list, and it never changes the window title from `Veil`.
 | `design/architecture.md` | Layers, data flow, why no shader cache, testing |
 | `design/mt-dogfooding.md` | The upstream defects Veil found and their fixes |
 | `scripts/check-toolchain.sh` | Pin, modules, check, lint, format, tests |
+| `scripts/install-local.sh` | Release build + versioned `~/.local/bin/veil` link |
 | `scripts/make-demo-images.py` | Reproducible abstract demo folder |
 | `scripts/ui-tour.sh` | Hidden-window screenshots, lease, panic, broken, soak |
 | `toolchain.env` | Pinned Milk Tea 0.29.5 |
