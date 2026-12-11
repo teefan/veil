@@ -174,9 +174,10 @@ pointer is never read. It covers:
 
 1. veiled, revealed, re-veiled, next, and help screenshots;
 2. a lease expiry while Space is still held;
-3. panic with a texture wipe;
-4. a broken image that stays veiled;
-5. a 1,800-frame reveal/navigation soak.
+3. leaving the window while Space is held (the final unload in `finish`);
+4. panic with a texture wipe;
+5. a broken image that stays veiled;
+6. a 1,800-frame reveal/navigation soak.
 
 A headless run prints one line and exits 0:
 

@@ -72,13 +72,19 @@ LEASE="2 key space 1;70 shot $TARGET/lease.png;74 key space 0"
 run_case lease 78 "$LEASE" --reveal-seconds 1 "$FIXTURES"
 expect_line lease "full_loads=1 full_unloads=1 failures=0"
 
-# 3. Panic hides the window and wipes every texture.
+# 3. Closing while revealed still unloads the full texture in finish.
+EXIT_REVEAL="2 key space 1"
+run_case exit_reveal 6 "$EXIT_REVEAL" "$FIXTURES"
+expect_line exit_reveal "full_loads=1 full_unloads=1"
+expect_line exit_reveal "full_before_release=1"
+
+# 4. Panic hides the window and wipes every texture.
 PANIC="2 key space 1;8 shot $TARGET/panic-before.png;10 key escape 1"
 run_case panic 16 "$PANIC" "$FIXTURES"
 expect_line panic "mosaics_before_release=0"
 expect_line panic "full_before_release=0"
 
-# 4. A broken image stays veiled and reports a decode failure.
+# 5. A broken image stays veiled and reports a decode failure.
 BROKEN="$TARGET/broken"
 mkdir -p "$BROKEN"
 printf 'not a png' >"$BROKEN/a_broken.png"
@@ -90,7 +96,7 @@ BROKEN_SCRIPT="$BROKEN_SCRIPT;14 key space 0"
 run_case broken 18 "$BROKEN_SCRIPT" "$BROKEN"
 expect_line broken "full_loads=1 full_unloads=1 failures=1"
 
-# 5. A 1,800-frame soak: repeated reveal/release and navigation.  This is the
+# 6. A 1,800-frame soak: repeated reveal/release and navigation.  This is the
 #    scratch-buffer and texture-leak gate.
 SOAK="$(python3 - <<'PY'
 parts = []

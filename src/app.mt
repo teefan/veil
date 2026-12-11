@@ -235,12 +235,14 @@ public function draw(app: ref[App], frame: sapp.Frame) -> void:
 ## leak counters; a non-zero return fails the smoke gate.
 public function finish(app: ref[App], headless_frames: int) -> int:
     let loads = app.image.loads
-    let unloads = app.image.unloads
     let mosaic_live = app.mosaics.live_count()
     let full_live = app.image.live_count()
     app.image.release()
     app.mosaics.release()
     app.viewer.release()
+    # Read after release: closing the window while Space is held unloads here,
+    # and the smoke must count that final unload rather than report a leak.
+    let unloads = app.image.unloads
     if headless_frames > 0:
         io.print_format(
             "veil smoke: frames=%d full_loads=%d full_unloads=%d failures=%d mosaics_before_release=%d full_before_release=%d\n",

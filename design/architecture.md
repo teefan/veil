@@ -134,8 +134,8 @@ OS pointer.
   empty and missing folders.
 - `tests/model_test.mt` — selection, navigation lock, mosaic cycle.
 - `tests/script_test.mt` — command parsing, held keys, wheel, pointer, quit.
-- `scripts/ui-tour.sh` — hidden-window screenshots, lease, panic, broken image,
-  and a 1,800-frame texture-lifetime soak.
+- `scripts/ui-tour.sh` — hidden-window screenshots, lease, exit-while-revealed,
+  panic, broken image, and a 1,800-frame texture-lifetime soak.
 
 The pure tests never open a window. The tour is the only test that touches the
 GPU, and it uses `FLAG_WINDOW_HIDDEN`.
