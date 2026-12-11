@@ -22,6 +22,7 @@ public enum RevealLock: ubyte
     focus = 2
     decode = 3
     decoy = 4
+    browse = 5
 
 ## The longest accepted reveal lease.  A day is already far beyond a viewing
 ## session; the bound keeps `seconds * 60` from overflowing on a hostile value.

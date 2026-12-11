@@ -3,10 +3,12 @@
 **A privacy-first folder image viewer. Every photo is a mosaic until you hold
 Space or the right mouse button.**
 
-Veil opens one folder from the command line and shows its images as low-resolution
-duotone mosaics. Hold **Space** or the **right mouse button** to reveal the focused
-image; release and it is unloaded again. **Esc** (or **F12**) is a panic quit: it
-hides the window, drops every texture, and exits.
+Veil opens a folder from the command line (or the current directory) and shows its
+images as low-resolution duotone mosaics. Hold **Space** or the **right mouse
+button** to reveal the focused image; release and it is unloaded again. A folder
+with no images, or **Tab**, opens the full-window folder navigator; empty folders
+are a real screen, not an error. **Esc** (or **F12**) is a panic quit: it hides the
+window, drops every texture, and exits.
 
 Written in **Milk Tea 0.29.7**, using `std.raylib`, `std.raygui`, and `std.app`.
 The compiler emits C; there is no hand-written C in the app. The upstream fixes
@@ -16,8 +18,16 @@ are tagged `v0.29.5`, `v0.29.6`, and `v0.29.7`.
 
 *The default state. The filmstrip and the focused pane are 16-pixel duotone
 mosaics: luminance is quantized onto five flat tones, so colour and smooth
-gradients do not survive. The window title, status line, and badges never show a
+gradients do not survive. The window title and viewer badges never show an image
 filename or the folder path.*
+
+![Veil navigator](docs/browse.png)
+
+*Tab opens the folder navigator: a full-width list of the parent, subdirectories,
+and images. Directory names are visible; image rows stay `index extension`, so
+image filenames remain private. `..`, Backspace, and Left go up; `--root PATH`
+bounds navigation to a subtree. Nothing is decoded for the list, and no texture is
+carried over when the folder changes.*
 
 ![Veil, revealed while the reveal is held](docs/revealed.png)
 
@@ -40,15 +50,16 @@ image.*
 ![Veil help](docs/help.png)
 
 *F1 shows the whole contract: hold behaviour, the focus lens, panic, mosaic
-strength, and the honest limit of a mosaic.*
+strength, the navigator keys, and the honest limit of a mosaic. The help page is
+mode-aware.*
 
 ![Veil decoy screen](docs/decoy.png)
 
-*A pane left-click replaces the viewer with a fictional hacked-terminal screen
-and drops every image texture. Double right-click or double Space returns to the
-viewer. It is a screen cover, not encryption: a screenshot or camera taken before
-the click still shows what was on screen, and Esc/F12 still performs the real
-panic exit.*
+*A pane left-click in the viewer, or **D** in either mode, replaces the screen
+with a fictional hacked-terminal display and drops every image texture. Double
+right-click or double Space returns. It is a screen cover, not encryption: a
+screenshot or camera taken before the click still shows what was on screen, and
+Esc/F12 still performs the real panic exit.*
 
 ## Why this design
 
@@ -82,14 +93,19 @@ The consequences shape the whole app:
 - **Tone-mapped, not just downscaled.** Every mosaic pixel is quantized onto a
   fixed five-tone teal/cream ramp. Colour, skin tone, text edges, and smooth
   gradients do not survive; composition still reads.
-- **The decoy screen is theater, not another view.** A pane click switches to
-  fake terminal text and drops every image texture; a double right-click or
-  double Space returns. It cannot undo a screenshot taken before the click, and
+- **The navigator shows folder names, not image filenames.** It decodes no
+  pixels; a folder change drops every image texture before the new list is
+  drawn. `--root PATH` bounds navigation to a canonical subtree, and a symlink
+  that resolves outside it is refused.
+- **The decoy screen is theater, not another view.** A pane click in the viewer
+  (or `D` in either mode) switches to fake terminal text and drops every image
+  texture; a double right-click or double Space returns. It cannot undo a screenshot taken before the click, and
   it does not hide the folder from the process argv.
 - **No disk cache, history, or recent list.** The only file Veil writes is the
   four-integer window geometry (`$XDG_STATE_HOME/veil/window`); it holds no
-  folder, filenames, or pixels, and `--no-window-state` disables it. The folder
-  and filenames are never displayed.
+  folder, filenames, or pixels, and `--no-window-state` disables it. Image
+  filenames and the absolute path are never displayed; the navigator shows
+  directory names only.
 - **Panic is unconditional.** Esc/F12 hides the window, drops every texture, and
   exits without a confirmation dialog.
 
@@ -124,12 +140,16 @@ mtc build . -o /tmp/veil-dev
 /tmp/veil-dev ~/Pictures/some-folder
 ```
 
-The folder must contain at least one supported image at the top level (PNG, JPG/JPEG,
-BMP, TGA, GIF, QOI, HDR, PSD, DDS, KTX, ASTC, PKM, PVR). Hidden files and
-subdirectories are skipped in v0.1. A file that fails to decode shows
-`NO PREVIEW` and stays veiled.
+The folder may be empty: a folder with supported images starts in the viewer, a
+folder without images opens in the navigator. Supported images are PNG, JPG/JPEG,
+BMP, TGA, GIF, QOI, HDR, PSD, DDS, KTX, ASTC, PKM, and PVR; other files and hidden
+entries are skipped. Subdirectories are listed and navigable. An image argument
+opens its parent folder with that image focused. A file that fails to decode
+shows `NO PREVIEW` and stays veiled.
 
 ## Controls
+
+### Viewer
 
 | Input | Action |
 |---|---|
@@ -141,20 +161,40 @@ subdirectories are skipped in v0.1. A file that fails to decode shows
 | **Mouse wheel** | Previous / next. While revealed: zoom the lens (1x = full image). |
 | **Click a filmstrip item** | Focus it. |
 | **Click the photo pane** | Show the decoy terminal screen. |
+| **D** | Show the decoy from any viewer state. |
 | **Double right-click / double Space** | Return from the decoy screen. |
+| **TAB** | Open the folder navigator. |
 | **M** | Cycle mosaic strength: 8 / 16 / 24 / 32 / 48. |
 | **F1** | Toggle help. Click anywhere to close. |
 | **Esc / F12** | **PANIC**: hide the window, wipe textures, quit. |
 | Top bar **PREV / NEXT / M / PANIC** | Same actions with the mouse. |
 
+### Navigator
+
+| Input | Action |
+|---|---|
+| **Up / Down** | Move one row. |
+| **Page Up / Page Down** | Move ten rows. |
+| **Home / End** | First / last row. |
+| **Enter / Right** | Open the selected folder or image. |
+| **Backspace / Left** | Go up one folder (stops at the root). |
+| **Mouse wheel** | Move one row. |
+| **Click a row** | Select it. A second click within 0.4 s opens it. |
+| **TAB** | Return to the viewer (the reveal requires a fresh press). |
+| **D** | Show the decoy screen. |
+| **F1 / Esc / F12** | Help / panic / panic. |
+
 `M` and mouse navigation are ignored while the reveal is held. The panic key works
-in every state.
+in every state. The navigator never decodes an image; a folder change unloads the
+full texture and every mosaic before the new folder is adopted.
 
 ## CLI
 
 ```text
-veil [options] <folder>
+veil [options] [folder|image]
 
+  --root PATH          bound navigation to PATH (default: the filesystem)
+  --browse             start in the navigator even when images exist
   --mosaic N           mosaic long-edge size (default 16)
   --reveal-seconds N   reveal lease per press, 0 disables (default 180)
   --fullscreen         start fullscreen
@@ -164,10 +204,17 @@ veil [options] <folder>
   -V, --version        show the version
 ```
 
+With no path, Veil starts in the current directory. A folder with images starts
+in the viewer; a folder without images starts in the navigator. An image path
+opens its parent folder with that image focused. `--root` is a navigation bound,
+not a security sandbox: every target is canonicalized and checked, so a symlink
+that resolves outside the root is refused inline.
+
 The folder is read only. The only file Veil writes is the window-geometry state
 (`$XDG_STATE_HOME/veil/window`, disable with `--no-window-state`); there are no
-thumbnails, logs, folder paths, or recent list, and the window title stays `Veil`
-except while the decoy screen is active.
+thumbnails, logs, or recent list. Directory names are shown only in the
+navigator; image filenames and the absolute path are never shown. The window
+title stays `Veil` except while the decoy screen is active.
 
 On Wayland the compositor owns window placement: Veil remembers the size, but it
 cannot restore the position. Add `--x11` to run through XWayland when position
@@ -184,22 +231,25 @@ memory matters.
 | `src/core/mosaic.mt` | Mosaic target size, duotone tone mapping, aspect-fit geometry |
 | `src/core/window_state.mt` | Window-geometry state parser |
 | `src/core/scroll.mt` | Filmstrip visibility and selection clamping |
-| `src/core/library.mt` | Top-level folder scan, extension filter, sort |
+| `src/core/library.mt` | Folder listing: images, subdirectories, root bound, lossy UTF-8 scan, sort |
 | `src/media/mosaics.mt` | Bounded LRU of tiny mosaic textures |
 | `src/media/reveal_image.mt` | The transient full image, lens blur, and their lifetimes |
-| `src/ui/layout.mt` | Top bar, rail, pane, footer geometry |
-| `src/ui/draw.mt` | All drawing, focus lens, Raygui theme, help overlay, screenshots |
+| `src/ui/layout.mt` | Top bar, rail, pane, footer, navigator row geometry |
+| `src/ui/draw.mt` | Frame composition, focus lens, top/bottom bars, help, screenshots |
+| `src/ui/browse.mt` | Navigator list, breadcrumb, empty state, inline errors |
+| `src/ui/font.mt` | Unicode font loading and measured text for folder names |
+| `src/ui/theme.mt` | Shared palette |
 | `src/ui/decoy.mt` | The fake terminal screen and its animation |
 | `src/ui/script.mt` | Hidden-window scripted input and screenshot driver |
-| `tests/` | 7 files / 45 pure and in-language tests |
+| `tests/` | 7 files / 51 pure and in-language tests |
 | `design/privacy-model.md` | Threat model, guarantees, non-goals, texture audit |
 | `design/architecture.md` | Layers, data flow, why no shader cache, testing |
-| `design/browsing.md` | The agreed folder-navigator design (not implemented) |
+| `design/browsing.md` | The folder-navigator design and verified upstream notes |
 | `design/mt-dogfooding.md` | The upstream defects Veil found and their fixes |
 | `scripts/check-toolchain.sh` | Pin, modules, check, lint, format, tests, build smoke |
 | `scripts/install-local.sh` | Release build + versioned `~/.local/bin/veil` link |
 | `scripts/make-demo-images.py` | Reproducible abstract demo folder |
-| `scripts/ui-tour.sh` | Hidden-window screenshots, lease, panic, broken, soak |
+| `scripts/ui-tour.sh` | Hidden-window screenshots, navigator, lease, panic, broken, soak |
 | `toolchain.env` | Pinned Milk Tea 0.29.7 |
 
 ## Development
@@ -231,7 +281,12 @@ pointer is never read. It covers:
 6. leaving the window while Space is held (the final unload in `finish`);
 7. panic with a texture wipe;
 8. a broken image that stays veiled;
-9. a 1,800-frame reveal/navigation soak.
+9. a folder with no images opening in the navigator, opening/going up, Tab to the
+   viewer, and revealing from there;
+10. an empty folder, `--root` clamping, a symlink outside the root, a
+    double-click open, the navigator help and decoy, a file argument, and
+    panic from the navigator;
+11. a 1,800-frame reveal/navigation soak.
 
 Scripted and headless runs use the default 1280x800 window and never read or
 write the window-state file, so the tour is deterministic.
@@ -292,9 +347,8 @@ must happen after `InitWindow`, and the default font is ASCII-only. See
 - [x] Raylib/Raygui UI, hold-to-reveal, lease, help, panic
 - [x] Hidden-window UI tour, screenshots, leak soak
 - [x] Six upstream fixes, released as 0.29.5 through 0.29.7
-- [ ] Folder navigator: free navigation, `--root`, Tab folder list
-      (design in [`design/browsing.md`](design/browsing.md))
+- [x] Folder navigator: free navigation, `--root`, Tab folder list, Unicode names
 - [ ] Manual usability pass on a real photo library
 - [ ] Optional recursive folder mode behind an explicit flag
 - [ ] Optional per-image "safe" marker that never reveals (e.g. skip on hold)
-- [ ] A real font if the UI needs non-ASCII labels
+- [ ] A real Raygui font if non-ASCII labels beyond the navigator are needed

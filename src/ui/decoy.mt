@@ -103,6 +103,13 @@ function next_random() -> uint:
     return animation.rng
 
 
+## A non-negative value in [0, limit).  Casting the whole uint product to int
+## would make the remainder negative for half the values, and a negative offset
+## becomes a negative array index in the scrolling logs.
+function random_below(limit: int) -> int:
+    return int<-(next_random() % uint<-limit)
+
+
 function clamp_int(value: int, low: int, high: int) -> int:
     if value < low:
         return low
@@ -117,64 +124,64 @@ function seed_animation(frame_index: int) -> void:
         seed = 0x7F3A5C11u
     animation.rng = seed
     animation.seeded = true
-    animation.network_offset = int<-next_random() % 18
-    animation.access_offset = int<-next_random() % 10
-    animation.network_countdown = 2 + int<-next_random() % 10
-    animation.access_countdown = 4 + int<-next_random() % 14
-    animation.cpu = 40 + int<-next_random() % 35
-    animation.memory = 45 + int<-next_random() % 35
-    animation.disk = 12 + int<-next_random() % 24
-    animation.network = 35 + int<-next_random() % 45
-    animation.bar_countdown = 2 + int<-next_random() % 8
+    animation.network_offset = random_below(18)
+    animation.access_offset = random_below(10)
+    animation.network_countdown = 2 + random_below(10)
+    animation.access_countdown = 4 + random_below(14)
+    animation.cpu = 40 + random_below(35)
+    animation.memory = 45 + random_below(35)
+    animation.disk = 12 + random_below(24)
+    animation.network = 35 + random_below(45)
+    animation.bar_countdown = 2 + random_below(8)
     animation.cursor_on = true
-    animation.cursor_countdown = 8 + int<-next_random() % 24
-    animation.progress = int<-next_random() % 100
-    animation.progress_countdown = 4 + int<-next_random() % 18
+    animation.cursor_countdown = 8 + random_below(24)
+    animation.progress = random_below(100)
+    animation.progress_countdown = 4 + random_below(18)
 
 
 function advance_animation() -> void:
     animation.network_countdown -= 1
     if animation.network_countdown <= 0:
         animation.network_offset = (
-            animation.network_offset + 1 + int<-next_random() % 3
+            animation.network_offset + 1 + random_below(3)
         ) % int<-NETWORK_LINES.as_span().len
-        animation.network_countdown = 3 + int<-next_random() % 16
+        animation.network_countdown = 3 + random_below(16)
 
     animation.access_countdown -= 1
     if animation.access_countdown <= 0:
         animation.access_offset = (
-            animation.access_offset + 1 + int<-next_random() % 2
+            animation.access_offset + 1 + random_below(2)
         ) % int<-ACCESS_LINES.as_span().len
-        animation.access_countdown = 5 + int<-next_random() % 18
+        animation.access_countdown = 5 + random_below(18)
 
     animation.bar_countdown -= 1
     if animation.bar_countdown <= 0:
         animation.cpu = clamp_int(
-            animation.cpu + int<-next_random() % 9 - 4, 28, 98
+            animation.cpu + random_below(9) - 4, 28, 98
         )
         animation.memory = clamp_int(
-            animation.memory + int<-next_random() % 9 - 4, 35, 96
+            animation.memory + random_below(9) - 4, 35, 96
         )
         animation.disk = clamp_int(
-            animation.disk + int<-next_random() % 9 - 4, 8, 44
+            animation.disk + random_below(9) - 4, 8, 44
         )
         animation.network = clamp_int(
-            animation.network + int<-next_random() % 11 - 5, 20, 99
+            animation.network + random_below(11) - 5, 20, 99
         )
-        animation.bar_countdown = 2 + int<-next_random() % 8
+        animation.bar_countdown = 2 + random_below(8)
 
     animation.cursor_countdown -= 1
     if animation.cursor_countdown <= 0:
         animation.cursor_on = not animation.cursor_on
-        animation.cursor_countdown = 5 + int<-next_random() % 30
+        animation.cursor_countdown = 5 + random_below(30)
 
     animation.progress_countdown -= 1
     if animation.progress_countdown <= 0:
-        if int<-next_random() % 9 == 0:
-            animation.progress = int<-next_random() % 100
+        if random_below(9) == 0:
+            animation.progress = random_below(100)
         else:
-            animation.progress = (animation.progress + 1 + int<-next_random() % 5) % 100
-        animation.progress_countdown = 3 + int<-next_random() % 18
+            animation.progress = (animation.progress + 1 + random_below(5)) % 100
+        animation.progress_countdown = 3 + random_below(18)
 
 
 public function draw(frame: sapp.Frame) -> void:
@@ -263,9 +270,13 @@ function draw_lines(
     var y = int<-rect.y + 34
     let line_height = 16
     let max_lines = (int<-rect.height - 38) / line_height
+    let length = int<-lines.len
+    var start = offset % length
+    if start < 0:
+        start += length
     var row: int = 0
     while row < max_lines:
-        let index = (offset + row) % int<-lines.len
+        let index = (start + row) % length
         rl.draw_text(lines[index], int<-rect.x + 12, y, 10, color)
         y += line_height
         row += 1
@@ -326,10 +337,13 @@ function draw_access(rect: rl.Rectangle) -> void:
     var y = int<-rect.y + 34
     let line_height = 16
     let max_lines = (int<-rect.height - 38) / line_height
-    let offset = animation.access_offset
+    let length = int<-ACCESS_LINES.as_span().len
+    var start = animation.access_offset % length
+    if start < 0:
+        start += length
     var row: int = 0
     while row < max_lines:
-        let index = (offset + row) % int<-ACCESS_LINES.as_span().len
+        let index = (start + row) % length
         let line = ACCESS_LINES[index]
         rl.draw_text(
             line,

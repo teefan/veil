@@ -83,3 +83,27 @@ function test_script_right_button_hold() -> void:
     expect_eq(snapshot.mouse_button_down(right), true)
     script.latch(ref_of(snapshot), 1.0 / 60.0)
     expect_eq(snapshot.mouse_button_down(right), false)
+
+
+@[test]
+function test_script_tracks_navigator_keys() -> void:
+    expect(script.use(
+        "0 key tab 1;1 key tab 0;2 key enter 1;3 key enter 0;4 key backspace 1;5 key backspace 0;6 key d 1;7 key d 0"
+    ))
+    var snapshot = inp.InputSnapshot.create()
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.key_down(int<-rl.KeyboardKey.KEY_TAB), true)
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.key_down(int<-rl.KeyboardKey.KEY_TAB), false)
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.key_down(int<-rl.KeyboardKey.KEY_ENTER), true)
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.key_down(int<-rl.KeyboardKey.KEY_ENTER), false)
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.key_down(int<-rl.KeyboardKey.KEY_BACKSPACE), true)
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.key_down(int<-rl.KeyboardKey.KEY_BACKSPACE), false)
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.key_down(int<-rl.KeyboardKey.KEY_D), true)
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.key_down(int<-rl.KeyboardKey.KEY_D), false)

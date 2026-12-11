@@ -14,24 +14,15 @@ import std.app as sapp
 import std.raylib as rl
 import std.raygui as gui
 import std.rlgl as rlgl
+import ui.browse as browse
 import ui.decoy as decoy
+import ui.font as font
 import ui.layout as layout
 import ui.script as script
+import ui.theme as theme
 
 
 type Viewer = model.Viewer
-
-const BACKGROUND: rl.Color = rl.Color(r = 12, g = 14, b = 18, a = 255)
-const PANEL: rl.Color = rl.Color(r = 20, g = 23, b = 28, a = 255)
-const PANEL_RAISED: rl.Color = rl.Color(r = 28, g = 33, b = 42, a = 255)
-const LINE: rl.Color = rl.Color(r = 46, g = 53, b = 65, a = 255)
-const TEXT: rl.Color = rl.Color(r = 230, g = 234, b = 242, a = 255)
-const MUTED: rl.Color = rl.Color(r = 138, g = 147, b = 163, a = 255)
-const DIM: rl.Color = rl.Color(r = 84, g = 92, b = 106, a = 255)
-const ACCENT: rl.Color = rl.Color(r = 122, g = 217, b = 192, a = 255)
-const WARNING: rl.Color = rl.Color(r = 224, g = 107, b = 107, a = 255)
-const WARNING_BG: rl.Color = rl.Color(r = 58, g = 24, b = 28, a = 255)
-const WARNING_LINE: rl.Color = rl.Color(r = 126, g = 48, b = 54, a = 255)
 
 ## The shortcut column in the help overlay.  Wide enough for
 ## "SPACE / R-CLICK" at the 20-pixel help size.
@@ -170,6 +161,7 @@ public function release() -> void:
     if lens.ready and lens.valid:
         rl.unload_shader(lens.shader)
     lens = LensShader()
+    font.release()
 
 
 ## Draw the revealed image through the focus lens.  The circle follows the
@@ -334,6 +326,7 @@ public function draw_frame(
     if not styles_ready:
         configure_styles()
         styles_ready = true
+    font.ensure()
     rl.begin_drawing()
     if viewer.panic:
         rl.clear_background(rl.BLACK)
@@ -345,7 +338,7 @@ public function draw_frame(
         rl.end_drawing()
         return
     let screen = layout.Layout.compute(frame.width, frame.height)
-    rl.clear_background(BACKGROUND)
+    rl.clear_background(theme.BACKGROUND)
     let pointer = unsafe: read(frame.input).pointer_position()
     let clicked = unsafe: read(frame.input).mouse_just_pressed(0)
     let reveal_held = unsafe: read(frame.input).key_down(
@@ -355,7 +348,22 @@ public function draw_frame(
     )
 
     let ui_click = clicked and not viewer.help_open
-    draw_top(ref_of(viewer), screen, pointer, ui_click, reveal_held)
+    if viewer.is_browsing():
+        draw_top(ref_of(viewer), screen, pointer, ui_click, reveal_held, true)
+        if viewer.panic:
+            rl.clear_background(rl.BLACK)
+            rl.end_drawing()
+            return
+        browse.draw(ref_of(viewer), screen)
+        draw_bottom(ref_of(viewer), screen, true)
+        if viewer.help_open and clicked:
+            viewer.toggle_help()
+        if viewer.help_open and not clicked:
+            draw_help(screen, true)
+        take_requested_screenshot(frame)
+        rl.end_drawing()
+        return
+    draw_top(ref_of(viewer), screen, pointer, ui_click, reveal_held, false)
     if viewer.panic:
         # The PANIC button only raises the flag.  Blank this frame before the
         # full texture is unloaded in the next step, so no revealed pixels are
@@ -365,11 +373,11 @@ public function draw_frame(
         return
     draw_rail(ref_of(viewer), ref_of(cache), screen, pointer, ui_click)
     draw_pane(ref_of(viewer), ref_of(cache), ref_of(full_image), screen, pointer)
-    draw_bottom(ref_of(viewer), screen)
+    draw_bottom(ref_of(viewer), screen, false)
     if viewer.help_open and clicked:
         viewer.toggle_help()
     if viewer.help_open and not clicked:
-        draw_help(screen)
+        draw_help(screen, false)
     take_requested_screenshot(frame)
     rl.end_drawing()
 
@@ -389,40 +397,44 @@ function draw_top(
     pointer: vec2,
     clicked: bool,
     reveal_held: bool,
+    browse_mode: bool,
 ) -> void:
     rl.draw_rectangle(
-        0, 0, int<-screen.top_bar.width, int<-screen.top_bar.height, PANEL
+        0, 0, int<-screen.top_bar.width, int<-screen.top_bar.height, theme.PANEL
     )
     rl.draw_line(
         0,
         layout.TOP_BAR_HEIGHT - 1,
         int<-screen.top_bar.width,
         layout.TOP_BAR_HEIGHT - 1,
-        LINE,
+        theme.LINE,
     )
-    rl.draw_text("VEIL", 20, 13, 30, ACCENT)
+    rl.draw_text("VEIL", 20, 13, 30, theme.ACCENT)
     let word_width = rl.measure_text("VEIL", 30)
     rl.draw_text(
         "PRIVACY IMAGE VIEWER",
         20 + word_width + 14,
         26,
         10,
-        MUTED,
+        theme.MUTED,
     )
 
     var hint = "HOLD SPACE / RIGHT-CLICK TO REVEAL | ESC PANIC"
-    var hint_color = MUTED
-    if viewer.reveal.revealed:
+    var hint_color = theme.MUTED
+    if browse_mode:
+        hint = "UP/DOWN SELECT | ENTER OPEN | BACKSPACE UP | TAB VIEWER"
+    else if viewer.reveal.revealed:
         hint = "REVEALED | SCROLL TO ZOOM | RELEASE TO VEIL"
-        hint_color = ACCENT
+        hint_color = theme.ACCENT
     else if viewer.reveal.locked and reveal_held:
         hint = match viewer.reveal.lock_reason:
             core_reveal.RevealLock.lease: "LEASE EXPIRED | RELEASE TO RESET"
             core_reveal.RevealLock.focus: "FOCUS LOST | RELEASE TO RESET"
             core_reveal.RevealLock.decode: "DECODE FAILED | RELEASE TO RETRY"
             core_reveal.RevealLock.decoy: "DECOY CLOSED | RELEASE TO RESET"
+            core_reveal.RevealLock.browse: "BROWSER CLOSED | RELEASE TO RESET"
             core_reveal.RevealLock.none: "RELEASE TO RESET"
-        hint_color = WARNING
+        hint_color = theme.WARNING
     let hint_width = rl.measure_text(hint, 20)
     let hint_x = (int<-screen.top_bar.width - hint_width) / 2
 
@@ -440,24 +452,28 @@ function draw_top(
         x = next_rect.x - 72.0, y = 12.0, width = 68.0, height = 32.0
     )
 
-    if hint_x > 270 and hint_x + hint_width < int<-prev_rect.x - 12:
+    let hint_right = if browse_mode: int<-panic_rect.x - 12 else: int<-prev_rect.x - 12
+    if hint_x > 270 and hint_x + hint_width < hint_right:
         rl.draw_text(hint, hint_x, 18, 20, hint_color)
 
-    if (
-        command_button(prev_rect, "PREV", pointer, clicked, false)
-        and viewer.can_navigate()
-    ):
-        viewer.select_delta(-1)
-    if (
-        command_button(next_rect, "NEXT", pointer, clicked, false)
-        and viewer.can_navigate()
-    ):
-        viewer.select_delta(1)
-    if (
-        command_button(mosaic_rect, f"M #{viewer.mosaic_dim}", pointer, clicked, false)
-        and viewer.can_navigate()
-    ):
-        viewer.cycle_mosaic()
+    if not browse_mode:
+        if (
+            command_button(prev_rect, "PREV", pointer, clicked, false)
+            and viewer.can_navigate()
+        ):
+            viewer.select_delta(-1)
+        if (
+            command_button(next_rect, "NEXT", pointer, clicked, false)
+            and viewer.can_navigate()
+        ):
+            viewer.select_delta(1)
+        if (
+            command_button(
+                mosaic_rect, f"M #{viewer.mosaic_dim}", pointer, clicked, false
+            )
+            and viewer.can_navigate()
+        ):
+            viewer.cycle_mosaic()
     if command_button(panic_rect, "PANIC", pointer, clicked, true):
         viewer.begin_panic()
 
@@ -475,18 +491,18 @@ function command_button(
         pointer.x,
         pointer.y,
     )
-    let base = if danger: WARNING_BG else: PANEL_RAISED
-    var border = LINE
+    let base = if danger: theme.WARNING_BG else: theme.PANEL_RAISED
+    var border = theme.LINE
     if danger:
-        border = WARNING_LINE
+        border = theme.WARNING_LINE
     else if hover:
-        border = ACCENT
+        border = theme.ACCENT
     rl.draw_rectangle_rounded(rect, 0.2, 6, base)
     rl.draw_rectangle_rounded_lines_ex(rect, 0.2, 6, 1.0, border)
     let text_width = rl.measure_text(label, 20)
     let x = int<-rect.x + (int<-rect.width - text_width) / 2
     let y = int<-rect.y + (int<-rect.height - 20) / 2
-    rl.draw_text(label, x, y, 20, if danger: WARNING else: TEXT)
+    rl.draw_text(label, x, y, 20, if danger: theme.WARNING else: theme.TEXT)
     return clicked and hover
 
 
@@ -499,10 +515,10 @@ function draw_rail(
 ) -> void:
     gui.panel(screen.rail, "")
     let first_index = screen.first_visible(
-        viewer.count(), viewer.selected, viewer.scroll_first
+        viewer.image_count(), viewer.selected, viewer.scroll_first
     )
     viewer.scroll_first = first_index
-    let visible_count = viewer.count() - first_index
+    let visible_count = viewer.image_count() - first_index
     var visible_rows = screen.visible_rows
     if visible_count < visible_rows:
         visible_rows = visible_count
@@ -511,7 +527,7 @@ function draw_rail(
     for row in 0..visible_rows:
         let index = first_index + row
         let row_rect = screen.thumb_rect(row)
-        rl.draw_rectangle_rec(row_rect, BACKGROUND)
+        rl.draw_rectangle_rec(row_rect, theme.BACKGROUND)
         match cache.texture_for(index):
             Option.some as texture:
                 let source_width = cache.source_width(index)
@@ -527,7 +543,7 @@ function draw_rail(
             Option.none:
                 draw_slot_placeholder(ref_of(cache), index, row_rect, 4.0)
         let selected = index == viewer.selected
-        let border = if selected: ACCENT else: LINE
+        let border = if selected: theme.ACCENT else: theme.LINE
         let border_thickness = if selected: 2.0 else: 1.0
         rl.draw_rectangle_lines_ex(row_rect, border_thickness, border)
         var label: str_buffer[24]
@@ -537,7 +553,7 @@ function draw_rail(
             int<-row_rect.x + 8,
             int<-row_rect.y + int<-row_rect.height - 22,
             10,
-            if selected: ACCENT else: MUTED,
+            if selected: theme.ACCENT else: theme.MUTED,
         )
         if clicked and viewer.can_navigate() and mosaic.rect_contains(
             mosaic.Rect(
@@ -551,8 +567,8 @@ function draw_rail(
         ):
             viewer.select(index)
 
-    if viewer.count() > screen.visible_rows:
-        draw_scrollbar(screen, first_index, viewer.count(), screen.visible_rows)
+    if viewer.image_count() > screen.visible_rows:
+        draw_scrollbar(screen, first_index, viewer.image_count(), screen.visible_rows)
 
 
 function draw_scrollbar(
@@ -567,7 +583,7 @@ function draw_scrollbar(
         width = 3.0,
         height = screen.rail.height - 16.0,
     )
-    rl.draw_rectangle_rec(track, PANEL_RAISED)
+    rl.draw_rectangle_rec(track, theme.PANEL_RAISED)
     var fraction = float<-visible_rows / float<-count
     if fraction > 1.0:
         fraction = 1.0
@@ -582,7 +598,7 @@ function draw_scrollbar(
         y = track.y + (track.height - thumb_height) * progress,
         height = thumb_height,
     )
-    rl.draw_rectangle_rec(thumb, ACCENT)
+    rl.draw_rectangle_rec(thumb, theme.ACCENT)
 
 
 function draw_pane(
@@ -599,7 +615,7 @@ function draw_pane(
         width = screen.pane.width - 16.0,
         height = screen.pane.height - 16.0,
     )
-    rl.draw_rectangle_rec(inner_rect, BACKGROUND)
+    rl.draw_rectangle_rec(inner_rect, theme.BACKGROUND)
     let revealed = viewer.reveal.revealed and full_image.loaded
     if revealed:
         if viewer.lens_active():
@@ -655,7 +671,7 @@ function draw_pane(
                     ref_of(cache), viewer.selected, inner_rect, 0.0
                 )
 
-    let border = if revealed: ACCENT else: LINE
+    let border = if revealed: theme.ACCENT else: theme.LINE
     rl.draw_rectangle_lines_ex(screen.pane, 1.0, border)
     draw_badge(
         rl.Rectangle(
@@ -665,7 +681,7 @@ function draw_pane(
             height = 30.0,
         ),
         if revealed: "REVEALED" else: "VEILED",
-        if revealed: ACCENT else: MUTED,
+        if revealed: theme.ACCENT else: theme.MUTED,
     )
     if (
         full_image.failure_count > 0
@@ -680,12 +696,12 @@ function draw_pane(
                 height = 30.0,
             ),
             "DECODE FAILED - RELEASE AND RETRY",
-            WARNING,
+            theme.WARNING,
         )
 
 
 function draw_badge(rect: rl.Rectangle, text: str, color: rl.Color) -> void:
-    rl.draw_rectangle_rounded(rect, 0.35, 6, PANEL_RAISED)
+    rl.draw_rectangle_rounded(rect, 0.35, 6, theme.PANEL_RAISED)
     rl.draw_rectangle_rounded_lines_ex(rect, 0.35, 6, 1.0, color)
     let text_width = rl.measure_text(text, 10)
     rl.draw_text(
@@ -697,32 +713,42 @@ function draw_badge(rect: rl.Rectangle, text: str, color: rl.Color) -> void:
     )
 
 
-function draw_bottom(viewer: ref[Viewer], screen: layout.Layout) -> void:
+function draw_bottom(
+    viewer: ref[Viewer],
+    screen: layout.Layout,
+    browse_mode: bool,
+) -> void:
     rl.draw_rectangle(
         0,
         int<-screen.bottom_bar.y,
         int<-screen.bottom_bar.width,
         int<-screen.bottom_bar.height,
-        PANEL,
+        theme.PANEL,
     )
     rl.draw_line(
-        0, int<-screen.bottom_bar.y, int<-screen.bottom_bar.width, int<-screen.bottom_bar.y, LINE
+        0, int<-screen.bottom_bar.y, int<-screen.bottom_bar.width, int<-screen.bottom_bar.y, theme.LINE
     )
     var status: str_buffer[256]
-    let revealed = viewer.reveal.revealed
-    status.assign_format(f"#{viewer.selected + 1}/#{viewer.count()}")
-    if revealed:
-        status.append_format(f"  |  #{viewer.current_extension()}  |  FULL")
-        if viewer.reveal.limit_ticks > 0:
-            status.append_format("  |  lease ")
-            status.append_format(f"#{viewer.reveal.remaining_ticks() / 60.0:.1f}s")
-        else:
-            status.append_format("  |  NO LEASE CAP")
-        if viewer.lens_active():
-            status.append_format(f"  |  LENS #{viewer.reveal_zoom:.1f}x")
+    let revealed = viewer.reveal.revealed and not browse_mode
+    if browse_mode:
+        status.assign_format(f"#{viewer.folder.directory_count()} folders")
+        status.append_format(f"  |  #{viewer.folder.image_count()} images")
+        if viewer.folder.skipped_non_utf8 > 0:
+            status.append_format(f"  |  #{int<-viewer.folder.skipped_non_utf8} skipped")
     else:
-        status.append_format("  |  VEILED  |  mosaic ")
-        status.append_format(f"#{viewer.mosaic_dim}")
+        status.assign_format(f"#{viewer.selected + 1}/#{viewer.image_count()}")
+        if revealed:
+            status.append_format(f"  |  #{viewer.current_extension()}  |  FULL")
+            if viewer.reveal.limit_ticks > 0:
+                status.append_format("  |  lease ")
+                status.append_format(f"#{viewer.reveal.remaining_ticks() / 60.0:.1f}s")
+            else:
+                status.append_format("  |  NO LEASE CAP")
+            if viewer.lens_active():
+                status.append_format(f"  |  LENS #{viewer.reveal_zoom:.1f}x")
+        else:
+            status.append_format("  |  VEILED  |  mosaic ")
+            status.append_format(f"#{viewer.mosaic_dim}")
     let status_rect = rl.Rectangle(
         x = 16.0,
         y = screen.bottom_bar.y + 16.0,
@@ -741,8 +767,12 @@ function draw_bottom(viewer: ref[Viewer], screen: layout.Layout) -> void:
         )
         gui.progress_bar(lease_rect, "", "", lease_fraction, 0.0, 1.0)
     let panic_text_x = int<-screen.bottom_bar.width - 148
-    rl.draw_text("ESC / F12", panic_text_x, int<-screen.bottom_bar.y + 10, 10, MUTED)
-    rl.draw_text("PANIC QUIT", panic_text_x, int<-screen.bottom_bar.y + 26, 20, WARNING)
+    rl.draw_text(
+        "ESC / F12", panic_text_x, int<-screen.bottom_bar.y + 10, 10, theme.MUTED
+    )
+    rl.draw_text(
+        "PANIC QUIT", panic_text_x, int<-screen.bottom_bar.y + 26, 20, theme.WARNING
+    )
 
     let help_hint = "F1 HELP"
     let help_width = rl.measure_text(help_hint, 10)
@@ -751,11 +781,11 @@ function draw_bottom(viewer: ref[Viewer], screen: layout.Layout) -> void:
         int<-screen.bottom_bar.width - 16 - help_width,
         int<-screen.bottom_bar.y + 10,
         10,
-        DIM,
+        theme.DIM,
     )
 
 
-function draw_help(screen: layout.Layout) -> void:
+function draw_help(screen: layout.Layout, browse_mode: bool) -> void:
     rl.draw_rectangle(
         0,
         0,
@@ -764,7 +794,7 @@ function draw_help(screen: layout.Layout) -> void:
         rl.Color(r = 0, g = 0, b = 0, a = 220),
     )
     var panel_width = 720.0
-    var panel_height = 545.0
+    var panel_height = 610.0
     if panel_width > screen.width - 40.0:
         panel_width = screen.width - 40.0
     if panel_height > screen.height - 40.0:
@@ -775,71 +805,122 @@ function draw_help(screen: layout.Layout) -> void:
         width = panel_width,
         height = panel_height,
     )
-    rl.draw_rectangle_rounded(panel, 0.02, 8, PANEL)
-    rl.draw_rectangle_rounded_lines_ex(panel, 0.02, 8, 1.0, LINE)
-    rl.draw_text("VEIL", int<-panel.x + 32, int<-panel.y + 24, 30, ACCENT)
+    rl.draw_rectangle_rounded(panel, 0.02, 8, theme.PANEL)
+    rl.draw_rectangle_rounded_lines_ex(panel, 0.02, 8, 1.0, theme.LINE)
+    rl.draw_text("VEIL", int<-panel.x + 32, int<-panel.y + 24, 30, theme.ACCENT)
     rl.draw_text(
-        "HOLD-TO-REVEAL | NOTHING PERSISTS",
+        if browse_mode: "FOLDER NAVIGATOR | FOLDER NAMES ONLY" else: "HOLD-TO-REVEAL | NOTHING PERSISTS",
         int<-panel.x + 32,
         int<-panel.y + 60,
         10,
-        MUTED,
+        theme.MUTED,
     )
 
     let left_x = int<-panel.x + 32
     var line_y = int<-panel.y + 100
-    draw_help_line(
-        left_x, line_y, "SPACE / R-CLICK", "reveal the focused image; release to veil"
-    )
-    line_y += 34
-    draw_help_line(
-        left_x, line_y, "CLICK PANE", "decoy screen; 2x R-click/Space returns"
-    )
-    line_y += 34
-    draw_help_line(
-        left_x, line_y, "SCROLL (REVEALED)", "zoom the lens; 1x is the full image"
-    )
-    line_y += 34
-    draw_help_line(left_x, line_y, "LEFT / RIGHT", "previous / next image")
-    line_y += 34
-    draw_help_line(left_x, line_y, "UP / DOWN", "jump 5 images")
-    line_y += 34
-    draw_help_line(left_x, line_y, "HOME / END", "first / last image")
-    line_y += 34
-    draw_help_line(left_x, line_y, "M", "cycle 8 / 16 / 24 / 32 / 48")
-    line_y += 34
-    draw_help_line(left_x, line_y, "F1", "hide this help")
-    line_y += 34
-    draw_help_line(left_x, line_y, "ESC / F12", "PANIC: hide the window and quit now")
-    line_y += 50
-    rl.draw_text(
-        "Only window geometry is written. No history or recent list.",
-        left_x,
-        line_y,
-        20,
-        MUTED,
-    )
-    line_y += 26
-    rl.draw_text(
-        "Mosaic is a glance deterrent, not encryption. Use disk encryption",
-        left_x,
-        line_y,
-        20,
-        MUTED,
-    )
-    line_y += 24
-    rl.draw_text(
-        "and a locked screen for a real adversary.",
-        left_x,
-        line_y,
-        20,
-        MUTED,
-    )
+    if browse_mode:
+        draw_help_line(left_x, line_y, "UP / DOWN", "move one row")
+        line_y += 34
+        draw_help_line(
+            left_x, line_y, "ENTER / RIGHT", "open the folder or image"
+        )
+        line_y += 34
+        draw_help_line(
+            left_x, line_y, "BACKSPACE / LEFT", "up one folder"
+        )
+        line_y += 34
+        draw_help_line(left_x, line_y, "TAB", "return to the viewer")
+        line_y += 34
+        draw_help_line(
+            left_x, line_y, "D", "decoy screen; 2x Space/R-click returns"
+        )
+        line_y += 34
+        draw_help_line(left_x, line_y, "F1", "hide this help")
+        line_y += 34
+        draw_help_line(
+            left_x, line_y, "ESC / F12", "PANIC: hide the window and quit now"
+        )
+        line_y += 50
+        rl.draw_text(
+            "Folder names are shown. Image filenames are not.",
+            left_x,
+            line_y,
+            20,
+            theme.MUTED,
+        )
+        line_y += 26
+        rl.draw_text(
+            "Only window geometry is written. No history or recent list.",
+            left_x,
+            line_y,
+            20,
+            theme.MUTED,
+        )
+        line_y += 26
+        rl.draw_text(
+            "Mosaic is a glance deterrent, not encryption.",
+            left_x,
+            line_y,
+            20,
+            theme.MUTED,
+        )
+    else:
+        draw_help_line(
+            left_x, line_y, "SPACE / R-CLICK", "reveal the focused image; release to veil"
+        )
+        line_y += 34
+        draw_help_line(
+            left_x, line_y, "CLICK PANE", "decoy screen; 2x R-click/Space returns"
+        )
+        line_y += 34
+        draw_help_line(
+            left_x, line_y, "SCROLL (REVEALED)", "zoom the lens; 1x is the full image"
+        )
+        line_y += 34
+        draw_help_line(left_x, line_y, "LEFT / RIGHT", "previous / next image")
+        line_y += 34
+        draw_help_line(left_x, line_y, "UP / DOWN", "jump 5 images")
+        line_y += 34
+        draw_help_line(left_x, line_y, "HOME / END", "first / last image")
+        line_y += 34
+        draw_help_line(left_x, line_y, "M", "cycle 8 / 16 / 24 / 32 / 48")
+        line_y += 34
+        draw_help_line(left_x, line_y, "TAB", "open the folder navigator")
+        line_y += 34
+        draw_help_line(left_x, line_y, "F1", "hide this help")
+        line_y += 34
+        draw_help_line(
+            left_x, line_y, "ESC / F12", "PANIC: hide the window and quit now"
+        )
+        line_y += 50
+        rl.draw_text(
+            "Only window geometry is written. No history or recent list.",
+            left_x,
+            line_y,
+            20,
+            theme.MUTED,
+        )
+        line_y += 26
+        rl.draw_text(
+            "Mosaic is a glance deterrent, not encryption. Use disk encryption",
+            left_x,
+            line_y,
+            20,
+            theme.MUTED,
+        )
+        line_y += 24
+        rl.draw_text(
+            "and a locked screen for a real adversary.",
+            left_x,
+            line_y,
+            20,
+            theme.MUTED,
+        )
 
 
 function draw_help_line(x: int, y: int, shortcut: str, description: str) -> void:
-    rl.draw_text(shortcut, x, y, 20, ACCENT)
-    rl.draw_text(description, x + HELP_DESCRIPTION_OFFSET, y, 20, TEXT)
+    rl.draw_text(shortcut, x, y, 20, theme.ACCENT)
+    rl.draw_text(description, x + HELP_DESCRIPTION_OFFSET, y, 20, theme.TEXT)
 
 
 function draw_fit(
@@ -890,7 +971,7 @@ function draw_failed(bounds: rl.Rectangle, inset: float) -> void:
     )
     if inner_rect.width <= 0.0 or inner_rect.height <= 0.0:
         return
-    rl.draw_rectangle_rec(inner_rect, PANEL)
+    rl.draw_rectangle_rec(inner_rect, theme.PANEL)
     let label = "NO PREVIEW"
     let text_width = rl.measure_text(label, 10)
     rl.draw_text(
@@ -898,7 +979,7 @@ function draw_failed(bounds: rl.Rectangle, inset: float) -> void:
         int<-inner_rect.x + (int<-inner_rect.width - text_width) / 2,
         int<-inner_rect.y + int<-inner_rect.height / 2 - 5,
         10,
-        WARNING,
+        theme.WARNING,
     )
 
 
@@ -911,7 +992,7 @@ function draw_placeholder(bounds: rl.Rectangle, inset: float) -> void:
     )
     if inner_rect.width <= 0.0 or inner_rect.height <= 0.0:
         return
-    rl.draw_rectangle_rec(inner_rect, PANEL)
+    rl.draw_rectangle_rec(inner_rect, theme.PANEL)
     var band_y = inner_rect.y
     var band_row: int = 0
     while band_y < inner_rect.y + inner_rect.height:
@@ -930,5 +1011,5 @@ function draw_placeholder(bounds: rl.Rectangle, inset: float) -> void:
         int<-inner_rect.x + (int<-inner_rect.width - text_width) / 2,
         int<-inner_rect.y + int<-inner_rect.height / 2 - 5,
         10,
-        DIM,
+        theme.DIM,
     )

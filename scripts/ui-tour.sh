@@ -29,6 +29,13 @@ echo "building $BIN"
 echo "generating demo images"
 python3 "$ROOT/scripts/make-demo-images.py" "$FIXTURES" >/dev/null
 
+NAV="$TARGET/nav"
+rm -rf "$NAV"
+mkdir -p "$NAV/root/album" "$NAV/root/empty" "$NAV/root/Ảnh Việt" "$NAV/outside"
+python3 "$ROOT/scripts/make-demo-images.py" "$NAV/root/album" --count 5 >/dev/null
+python3 "$ROOT/scripts/make-demo-images.py" "$NAV/root/Ảnh Việt" --count 2 >/dev/null
+python3 "$ROOT/scripts/make-demo-images.py" "$NAV/outside" --count 1 >/dev/null
+
 run_case() {
     local name="$1"
     local frames="$2"
@@ -69,7 +76,7 @@ expect_line tour "full_before_release=0"
 expect_line tour "blur_before_release=0"
 
 # 2. The right mouse button is an alternate reveal hold.
-RIGHT_HOLD="2 key space 1;10 shot $TARGET/right-revealed.png;12 key space 0"
+RIGHT_HOLD="2 right 1;10 shot $TARGET/right-revealed.png;12 right 0"
 run_case right_hold 16 "$RIGHT_HOLD" "$FIXTURES"
 expect_line right_hold "full_loads=1 full_unloads=1 failures=0"
 
@@ -127,7 +134,66 @@ BROKEN_SCRIPT="$BROKEN_SCRIPT;14 key space 0"
 run_case broken 18 "$BROKEN_SCRIPT" "$BROKEN"
 expect_line broken "full_loads=1 full_unloads=1 failures=1"
 
-# 10. A 1,800-frame soak: repeated reveal/release and navigation.  This is the
+# 10. Start in a folder with no images; the window opens in the navigator.
+#     Open a subfolder, Tab to the viewer, reveal, and go back up.
+BROWSE="2 shot $TARGET/browse.png;4 key down 1;5 key down 0;6 key enter 1;7 key enter 0"
+BROWSE="$BROWSE;10 shot $TARGET/browse-album.png;12 key tab 1;13 key tab 0"
+BROWSE="$BROWSE;14 shot $TARGET/browse-viewer.png;16 key space 1;18 shot $TARGET/browse-revealed.png"
+BROWSE="$BROWSE;20 key space 0;22 key tab 1;23 key tab 0;24 key backspace 1;25 key backspace 0"
+BROWSE="$BROWSE;28 shot $TARGET/browse-up.png"
+run_case browse 30 "$BROWSE" "$NAV/root"
+expect_line browse "full_loads=1 full_unloads=1 failures=0"
+expect_line browse "full_before_release=0"
+expect_line browse "blur_before_release=0"
+
+# 11. An empty folder opens in the navigator instead of exiting 3; Backspace
+#     reaches its parent.
+BROWSE_EMPTY="2 shot $TARGET/browse-empty.png;4 key tab 1;5 key tab 0"
+BROWSE_EMPTY="$BROWSE_EMPTY;6 shot $TARGET/browse-empty-tab.png"
+BROWSE_EMPTY="$BROWSE_EMPTY;8 key backspace 1;9 key backspace 0;11 shot $TARGET/browse-empty-up.png"
+run_case browse_empty 12 "$BROWSE_EMPTY" "$NAV/root/empty"
+expect_line browse_empty "full_loads=0 full_unloads=0 failures=0"
+
+# 12. --root bounds the navigator: Backspace stops at the root.
+BROWSE_ROOT="2 key backspace 1;3 key backspace 0;5 shot $TARGET/browse-root.png"
+BROWSE_ROOT="$BROWSE_ROOT;7 key backspace 1;8 key backspace 0;10 shot $TARGET/browse-root2.png"
+run_case browse_root 12 "$BROWSE_ROOT" --browse --root "$NAV/root" "$NAV/root/album"
+expect_line browse_root "full_loads=0 full_unloads=0 failures=0"
+
+# 13. Double-click opens a folder.
+BROWSE_CLICK="2 move 640 165;2 left 1;3 left 0;4 left 1;5 left 0;8 shot $TARGET/browse-click.png"
+run_case browse_click 10 "$BROWSE_CLICK" "$NAV/root"
+expect_line browse_click "full_loads=0 full_unloads=0 failures=0"
+
+# 14. The navigator help page and the decoy screen.
+BROWSE_HELP="2 key f1 1;3 key f1 0;5 shot $TARGET/browse-help.png"
+BROWSE_HELP="$BROWSE_HELP;7 key f1 1;8 key f1 0;10 key d 1;11 key d 0"
+BROWSE_HELP="$BROWSE_HELP;14 shot $TARGET/browse-decoy.png"
+BROWSE_HELP="$BROWSE_HELP;18 key space 1;19 key space 0;21 key space 1;22 key space 0"
+BROWSE_HELP="$BROWSE_HELP;26 shot $TARGET/browse-decoy-return.png"
+run_case browse_help 28 "$BROWSE_HELP" "$NAV/root"
+expect_line browse_help "full_loads=0 full_unloads=0 failures=0"
+
+# 15. A file argument focuses that image in the viewer.
+run_case browse_file 6 "2 shot $TARGET/browse-file.png" "$NAV/root/album/03_market.png"
+expect_line browse_file "full_loads=0 full_unloads=0 failures=0"
+
+# 16. Panic from the navigator wipes every texture.
+BROWSE_PANIC="2 move 640 165;4 key escape 1"
+run_case browse_panic 8 "$BROWSE_PANIC" "$NAV/root"
+expect_line browse_panic "mosaics_before_release=0"
+expect_line browse_panic "full_before_release=0"
+
+# 17. A symlink that resolves outside --root is refused inline; the old folder
+#     stays open and the error is shown in the navigator header.
+OUT_ROOT="$NAV/outroot"
+mkdir -p "$OUT_ROOT"
+ln -s "$NAV/outside" "$OUT_ROOT/link_out"
+BROWSE_OUT="2 key enter 1;3 key enter 0;6 shot $TARGET/browse-outside.png"
+run_case browse_outside 10 "$BROWSE_OUT" --browse --root "$OUT_ROOT" "$OUT_ROOT"
+expect_line browse_outside "full_loads=0 full_unloads=0 failures=0"
+
+# 18. A 1,800-frame soak: repeated reveal/release and navigation.  This is the
 #     scratch-buffer and texture-leak gate.
 SOAK="$(python3 - <<'PY'
 parts = []
@@ -161,7 +227,7 @@ print(f"soak ok: {loads} reveal(s), all unloaded")
 PY
 
 if [ "${VEIL_DOCS:-0}" = "1" ]; then
-    for shot in veiled revealed zoom decoy help lease no-preview; do
+    for shot in veiled revealed zoom decoy help lease no-preview browse browse-empty; do
         install -m 644 "$TARGET/$shot.png" "$ROOT/docs/$shot.png"
     done
     echo "docs screenshots refreshed in $ROOT/docs"

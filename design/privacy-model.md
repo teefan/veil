@@ -5,11 +5,11 @@ states the guarantee, the threat model, and the places where the guarantee stops
 
 ## The one-sentence guarantee
 
-> While browsing, Veil's long-lived state contains only tiny mosaic textures.
-> A full-resolution image is decoded into a texture only while the reveal input
-> (Space or the right mouse button) is held, and that texture is unloaded on
-> release, focus loss, lease expiry, or panic. The reveal's 1/8-resolution lens
-> blur is unloaded with it.
+> While browsing, Veil's long-lived state contains only tiny mosaic textures (or
+> no image pixels at all in the navigator). A full-resolution image is decoded
+> into a texture only while the reveal input (Space or the right mouse button) is
+> held, and that texture is unloaded on release, focus loss, lease expiry, folder
+> change, or panic. The reveal's 1/8-resolution lens blur is unloaded with it.
 
 The guarantee is architectural, not a setting. There is no "show all" mode and
 no thumbnail cache on disk. The only on-disk value is the four-integer window
@@ -18,7 +18,8 @@ geometry, which is not image or folder data.
 ## What Veil protects against
 
 1. **Someone glancing at the screen.** Every image is a low-resolution duotone
-   mosaic in the filmstrip and the main pane. Faces, text, and small details are
+   mosaic in the filmstrip and the main pane; the navigator lists image rows as
+   `index extension` and draws no image pixels. Faces, text, and small details are
    not readable.
 2. **A screen share or recording started while browsing.** The share sees the
    mosaic. A reveal is visible only if it happens during the share, and a
@@ -117,13 +118,45 @@ not a generative upscaler: it invents no detail.
   `--no-window-state` disables it. There is no other config file. On Wayland only
   the size is meaningful; the compositor owns the position, and `--x11` can force
   XWayland when position memory matters.
-- No filename or folder path in the window title, filmstrip, or status line.
-  The UI shows an index and, while revealed, the extension. Filenames can be as
-  sensitive as pixels.
+- **No image filename or absolute path** in the window title, filmstrip, status
+  line, or image rows. The UI shows an index and, while revealed, the extension.
+  The navigator necessarily shows directory names and a short breadcrumb;
+  filenames can be as sensitive as pixels, folder names are metadata that a
+  shoulder-surfer or screen share can read.
 - No network code and no telemetry.
 - No drag-and-drop import; the folder is an explicit command-line argument.
-- No recursive scan in v0.1. A top-level folder is the smallest surface that is
-  still useful; recursion can be added later behind an explicit flag.
+- No recursive scan in v0.2. The navigator walks one folder at a time; a
+  recursive scan can be added later behind an explicit flag.
+
+## The navigator
+
+The navigator is the one place Veil shows names. It exists because a folder with
+no images used to be an error, and because walking a folder tree should not
+require retyping a path. Its rules:
+
+- **Folder names, not image filenames.** Rows are `..`, subdirectories, then
+  images as `index extension`. The breadcrumb shows the root label and at most
+  the parent/current directory names, never the absolute path.
+- **No pixels while browsing.** Listing reads names and metadata only. The
+  navigator draws text and the folder/image badges; it does not decode, resize,
+  tone-map, or upload any image.
+- **A folder change is a texture wipe.** The app unloads the full texture, scans
+  the target, drops every mosaic on success, and adopts the new listing. If the
+  target cannot be opened, the old folder stays and the header shows an inline
+  error.
+- **Tab requires a fresh reveal press.** Returning from the navigator locks the
+  reveal with `RevealLock.browse`; a Space or right button held through the
+  switch cannot reveal the first frame.
+- **`--root` is a navigation bound.** The folder and root are canonicalized
+  before `path.is_within_root`, so a symlink that resolves outside the root is
+  refused. It is not a security sandbox; the process still has the user's file
+  access and the start path is in argv.
+- **The decoy remains available.** `D` enters the decoy from the navigator or
+  viewer; returning restores the mode and drops every image texture.
+
+The new exposure is directory names (and the breadcrumb). A screen share or
+shoulder-surfer can read them. `--root` limits the tree; image filenames and the
+absolute path stay hidden.
 
 ## The decoy screen
 
@@ -160,7 +193,9 @@ a 16-pixel duotone mosaic, do not open that folder in Veil.
 
 | State | Mosaic textures | Full-resolution textures | Lens blur |
 |---|---|---|---|
-| Browsing | up to 48 tiny textures (LRU) | 0 | 0 |
+| Browsing (viewer) | up to 48 tiny textures (LRU) | 0 | 0 |
+| Navigator, same folder | up to 48 tiny textures (kept for Tab) | 0 | 0 |
+| Navigator, new folder | 0 until the viewer is shown | 0 | 0 |
 | Reveal held | same | 1 (the focused image) | 1 (1/8, sampled only above 1x) |
 | Reveal released | same | 0, unloaded before the frame is drawn | 0, unloaded with the full image |
 | Focus lost | same | 0, unloaded in the same fixed step | 0 |

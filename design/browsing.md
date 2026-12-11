@@ -1,23 +1,46 @@
 # Veil browsing design
 
-**Status:** agreed design, not implemented · **Date:** 2026-12-11 ·
+**Status:** implemented in Veil 0.2.0 · **Date:** 2026-12-11 ·
 **Target:** Veil 0.2.0
 
-Today `veil <folder>` exits 3 before creating a window when the folder has no
-supported images (`core/library.mt:91`, `main.mt:238`). This design removes that
-startup dead end and adds a keyboard-first navigator: a full-window list of
+Before 0.2.0, `veil <folder>` exited 3 before creating a window when the folder
+had no supported images (`core/library.mt:91`, `main.mt:238`). This design
+removed that startup dead end and adds a keyboard-first navigator: a full-window list of
 folders and images that lets the user walk the filesystem, open a folder, and
 switch back to the existing mosaic viewer.
 
 The viewer, the hold-to-reveal contract, the decoy, panic, and the window-state
 file stay as they are.
 
+## Implementation status (0.2.0)
+
+- `core.library.Library` now owns `folder`, `root`, sorted `directories` and
+  `images`, and `skipped_non_utf8`; `open(folder, root)` canonicalizes both and
+  refuses a target outside the root. `list_entries_lossy` supplies the names.
+- `model.Viewer` has `ViewerMode`, `browse_selected`/`browse_scroll`,
+  `BrowseError`, and `BrowseAction`; image counts are explicit
+  (`image_count`/`directory_count`). `enter_browse`/`enter_viewer` lock reveal
+  with `RevealLock.browse`.
+- `app.step` owns the navigator keys, double-click timing, folder changes, and
+  the texture wipe. `ui/browse.mt` draws the list/breadcrumb and only reads the
+  model; `ui/font.mt` loads the Unicode font; `ui/theme.mt` is the shared
+  palette. The top/bottom bars and help are mode-aware.
+- The breadcrumb root and parent labels are clickable; the current label and
+  intermediate `...` marker are display-only. The `..` row, Backspace, and Left
+  are the primary navigation.
+- Tests: 51 pure/in-language tests across 7 files; the tour adds navigator
+  start/open/up, empty folder, `--root` clamp, outside-root symlink,
+  double-click, navigator help/decoy, file argument, and navigator panic.
+- The new navigation exposed a negative-index bug in the decoy animation's
+  `int<-next_random() % N` arithmetic; `random_below` now keeps every offset
+  non-negative.
+
 ## Decisions
 
 | Decision | Choice | Rationale |
 |---|---|---|
 | Navigation scope | **Free by default; `--root PATH` sandboxes** | Matches a normal file explorer and avoids a dead end in an empty start folder. `--root` restores the old "one tree" scope for a trusted session. |
-| Visible names | **Folder names only** | The navigator must name directories to work. Image rows stay `#index EXT`; image filenames remain private, as the viewer already promises. |
+| Visible names | **Folder names only** | The navigator must name directories to work. Image rows stay `index EXT`; image filenames remain private, as the viewer already promises. |
 | Presentation | **`Tab` full-window navigator** | No mixed row heights, no rewrite of the filmstrip, scroll math, or mosaic cache. The list starts open when the start folder has no images. |
 | No argument | **Current directory** | Predictable from a shell. Viewer if the cwd has images, navigator otherwise. |
 
@@ -145,7 +168,7 @@ of browse mode:
   Clicking a segment navigates to it. No absolute path is drawn, and the window
   title never changes from `Veil` except on the decoy screen.
 - **Rows:** `..` (except at the root), directories, then images. Image rows are
-  `#index EXT`; no filenames. A small folder/row glyph is drawn from primitives;
+  `index EXT`; no filenames. A small folder/row glyph is drawn from primitives;
   the right edge carries `DIR` or `IMG`. Long folder names are ellipsized with
   the loaded font's measurements.
 - **Selection:** a click selects; a second click on the selected row within the
@@ -187,8 +210,9 @@ folder change.
 
 ## Unicode folder names
 
-This is the one non-obvious requirement. The current UI never renders non-ASCII
-because Raygui's default font is ASCII and can crash on it.
+This is the one non-obvious requirement. The viewer UI keeps every label ASCII
+because Raygui's default font is ASCII and can crash on non-ASCII input; the
+navigator is the one place that renders names in a real TTF.
 
 - After `InitWindow`, load a TTF with `rl.load_font_ex`. Verified candidates on
   this machine: `/usr/share/fonts/inter/InterVariable.ttf`,
@@ -241,6 +265,7 @@ installed compiler, not just read from the signatures.
 | Font load/measure/draw | `load_font_ex` with a codepoint array, `measure_text_ex`, and `draw_text_ex` all work. Static Inter, InterVariable, and DejaVu render Vietnamese; `Inter.ttc` silently falls back to the default font. |
 | UTF-8 slicing | `str.slice` enforces codepoint boundaries and traps on a mid-codepoint bound; `get_codepoint_count` counts UTF-8 codepoints correctly. Walk with `utf8_continuation_byte` before slicing. |
 | `ref[array]` indexing | **Fixed in 0.29.7:** direct `values[0]` on a `ref[array[T, N]]` is now a hard `ref cannot be indexed directly; use read(ref)[index]` error. `read(values)[0]` works and is the idiom to use. |
+| `ref[str_buffer[N]]` methods | **Open candidate:** calling `label.assign`/`append` through a `ref[str_buffer[N]]` parameter emits undeclared `*_ref_assign`/`*_ref_append` helpers. The app fills buffers in the caller instead; this should become a clear diagnostic or a working projection in a later compiler release. |
 | Non-UTF-8 names | **Fixed in 0.29.7:** one `0xFF` byte no longer fails the directory. Use `list_entries_lossy`; `Entries.skipped_non_utf8` carries the count. Strict `list_entries` still rejects the batch. |
 
 Both upstream gaps found by this design are fixed in 0.29.7: the lossy listing

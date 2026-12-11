@@ -64,8 +64,12 @@ enum Key: ubyte
     f1 = 10
     f12 = 11
     m = 12
+    enter = 13
+    backspace = 14
+    tab = 15
+    d = 16
 
-const TRACKED_KEY_COUNT: int = 13
+const TRACKED_KEY_COUNT: int = 17
 
 
 struct KeyBinding:
@@ -91,6 +95,12 @@ const KEY_BINDINGS: array[
     KeyBinding(name = "f1", key = Key.f1, code = rl.KeyboardKey.KEY_F1),
     KeyBinding(name = "f12", key = Key.f12, code = rl.KeyboardKey.KEY_F12),
     KeyBinding(name = "m", key = Key.m, code = rl.KeyboardKey.KEY_M),
+    KeyBinding(name = "enter", key = Key.enter, code = rl.KeyboardKey.KEY_ENTER),
+    KeyBinding(
+        name = "backspace", key = Key.backspace, code = rl.KeyboardKey.KEY_BACKSPACE
+    ),
+    KeyBinding(name = "tab", key = Key.tab, code = rl.KeyboardKey.KEY_TAB),
+    KeyBinding(name = "d", key = Key.d, code = rl.KeyboardKey.KEY_D),
 )
 
 

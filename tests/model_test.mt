@@ -1,10 +1,23 @@
-## Viewer selection and the navigation lock while an image is revealed.
+## Viewer selection, navigator rows, and the navigation lock while revealed.
 
 import core.library as library
+import core.reveal as core_reveal
 import model
 import std.fs as fs
 import std.path as path
 import std.string as string
+
+
+function make_directory(dir: str, name: str) -> bool:
+    var full = path.join(dir, name)
+    defer: full.release()
+    match fs.create_directories(full.as_str()):
+        Result.success:
+            return true
+        Result.failure as failure:
+            var error = failure.error
+            error.release()
+            return false
 
 
 function make_folder() -> string.String:
@@ -23,6 +36,19 @@ function make_folder() -> string.String:
                         pass
                 full.release()
                 name.release()
+            let _ = make_directory(dir.as_str(), "album")
+            return dir
+        Result.failure as failure:
+            var error = failure.error
+            error.release()
+            fatal(c"model_test: cannot create a temporary directory")
+
+
+function make_empty_folder() -> string.String:
+    match fs.create_temporary_directory_in_system_temp("veil-model-empty-"):
+        Result.success as payload:
+            var dir = payload.value  # lint: ignore(prefer-let)
+            let _ = make_directory(dir.as_str(), "album")
             return dir
         Result.failure as failure:
             var error = failure.error
@@ -44,11 +70,11 @@ function cleanup(dir: ref[string.String]) -> void:
 function test_selection_clamps_and_wraps() -> void:
     var dir = make_folder()  # lint: ignore(prefer-let)
     defer: cleanup(ref_of(dir))
-    let opened = library.Library.open(dir.as_str()) else:
+    let opened = library.Library.open(dir.as_str(), dir.as_str()) else:
         fatal(c"model_test: library open failed")
     var viewer = model.Viewer.create(opened, 24, 10)
     defer: viewer.release()
-    expect_eq(viewer.count(), 5)
+    expect_eq(viewer.image_count(), 5)
     expect_eq(viewer.selected, 0)
     viewer.select_delta(-1)
     expect_eq(viewer.selected, 0)
@@ -66,7 +92,7 @@ function test_selection_clamps_and_wraps() -> void:
 function test_navigation_is_locked_while_revealed() -> void:
     var dir = make_folder()  # lint: ignore(prefer-let)
     defer: cleanup(ref_of(dir))
-    let opened = library.Library.open(dir.as_str()) else:
+    let opened = library.Library.open(dir.as_str(), dir.as_str()) else:
         fatal(c"model_test: library open failed")
     var viewer = model.Viewer.create(opened, 24, 10)
     defer: viewer.release()
@@ -85,7 +111,7 @@ function test_navigation_is_locked_while_revealed() -> void:
 function test_mosaic_cycle() -> void:
     var dir = make_folder()  # lint: ignore(prefer-let)
     defer: cleanup(ref_of(dir))
-    let opened = library.Library.open(dir.as_str()) else:
+    let opened = library.Library.open(dir.as_str(), dir.as_str()) else:
         fatal(c"model_test: library open failed")
     var viewer = model.Viewer.create(opened, 16, 10)
     defer: viewer.release()
@@ -106,7 +132,7 @@ function test_mosaic_cycle() -> void:
 function test_reveal_zoom_clamps_and_resets() -> void:
     var dir = make_folder()  # lint: ignore(prefer-let)
     defer: cleanup(ref_of(dir))
-    let opened = library.Library.open(dir.as_str()) else:
+    let opened = library.Library.open(dir.as_str(), dir.as_str()) else:
         fatal(c"model_test: library open failed")
     var viewer = model.Viewer.create(opened, 16, 10)
     defer: viewer.release()
@@ -126,3 +152,52 @@ function test_reveal_zoom_clamps_and_resets() -> void:
     viewer.reset_reveal_zoom()
     expect_eq(viewer.reveal_zoom, model.MIN_REVEAL_ZOOM)
     expect_eq(viewer.lens_active(), false)
+
+
+@[test]
+function test_browse_rows_and_mode_round_trip() -> void:
+    var dir = make_folder()  # lint: ignore(prefer-let)
+    defer: cleanup(ref_of(dir))
+    let opened = library.Library.open(dir.as_str(), dir.as_str()) else:
+        fatal(c"model_test: library open failed")
+    var viewer = model.Viewer.create(opened, 16, 10)
+    defer: viewer.release()
+    expect_eq(viewer.is_browsing(), false)
+    viewer.select(2)
+    viewer.enter_browse()
+    expect_eq(viewer.is_browsing(), true)
+    # row 0 is the album, rows 1..5 are the five images.
+    expect_eq(viewer.browse_row_count(), 6)
+    expect_eq(viewer.browse_directory_index(0), 0)
+    expect_eq(viewer.browse_image_index(1), 0)
+    expect_eq(viewer.browse_selected_action(), model.BrowseAction.image)
+    expect_eq(viewer.browse_selected, 3)
+    viewer.browse_select(0)
+    expect_eq(viewer.browse_selected_action(), model.BrowseAction.directory)
+    let entered = viewer.enter_viewer()
+    expect_eq(entered, true)
+    expect_eq(viewer.is_browsing(), false)
+    expect_eq(viewer.selected, 2)
+    expect_eq(viewer.reveal.locked, true)
+    expect_eq(viewer.reveal.lock_reason, core_reveal.RevealLock.browse)
+    let _ = viewer.reveal.update(false, true)
+    expect_eq(viewer.reveal.locked, false)
+    viewer.enter_browse()
+    viewer.browse_select(5)
+    expect_eq(viewer.browse_image_index(5), 4)
+    let _ = viewer.enter_viewer()
+    expect_eq(viewer.selected, 4)
+
+
+@[test]
+function test_empty_folder_starts_in_browse() -> void:
+    var dir = make_empty_folder()  # lint: ignore(prefer-let)
+    defer: cleanup(ref_of(dir))
+    let opened = library.Library.open(dir.as_str(), dir.as_str()) else:
+        fatal(c"model_test: library open failed")
+    var viewer = model.Viewer.create(opened, 16, 10)
+    defer: viewer.release()
+    expect_eq(viewer.is_browsing(), true)
+    expect_eq(viewer.browse_row_count(), 1)
+    expect_eq(viewer.enter_viewer(), false)
+    expect_eq(viewer.is_browsing(), true)

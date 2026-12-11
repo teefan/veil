@@ -1,9 +1,14 @@
-## Folder scanning for the viewer.
+## Folder scanning for the viewer and the navigator.
 ##
-## The library keeps only full file paths, sorted once at startup.  It never
-## stores thumbnails, file contents, or a recent list; the paths live in RAM for
-## the session and are released on exit.  Filenames are deliberately not exposed
-## to the UI, but the path is needed to open the image.
+## The library keeps only full paths, sorted once per folder.  It never stores
+## thumbnails, file contents, or a recent list; the paths live in RAM for the
+## session and are released on exit.  Image filenames are deliberately not
+## exposed to the UI, but the path is needed to open the image.
+##
+## `root` bounds navigation.  The default app root is `/`; `--root PATH` makes
+## the current session refuse a target outside that canonical subtree.  Both the
+## folder and the root are canonical, so symlinks have already been resolved
+## before `path.is_within_root` sees them.
 
 import std.fs as fs
 import std.path as path
@@ -14,7 +19,7 @@ import std.vec as vec
 public enum LibraryError: ubyte
     cannot_open = 0
     cannot_read = 1
-    empty = 2
+    outside_root = 2
 
 ## Extensions Raylib's image loader understands.  A file with one of these is
 ## still allowed to fail decoding; the viewer shows a neutral placeholder.
@@ -39,15 +44,27 @@ const IMAGE_EXTENSIONS: array[str, IMAGE_EXTENSION_COUNT] = array[
 )
 
 public struct Library:
+    ## Canonical current folder.
     folder: string.String
-    paths: vec.Vec[string.String]
+    ## Canonical navigation bound; `/` for a free session.
+    root: string.String
+    ## Full paths of visible subdirectories, sorted by name.
+    directories: vec.Vec[string.String]
+    ## Full paths of supported images, sorted by name.
+    images: vec.Vec[string.String]
+    ## Names skipped by `list_entries_lossy` because they are not valid UTF-8.
+    skipped_non_utf8: ptr_uint
 
 
 extending Library:
-    ## Canonicalize `folder`, list its top-level entries, and keep regular files
-    ## with a supported image extension.  Hidden files (leading `.`) are skipped
-    ## so editor swap files and dotfiles do not enter the viewer.
-    public static function open(folder: str) -> Result[Library, LibraryError]:
+    ## Canonicalize `folder` and `root`, enforce the root bound, then list the
+    ## top-level entries.  Hidden entries are skipped; supported images and
+    ## subdirectories are kept in separate name-sorted lists.  An empty folder is
+    ## valid: the navigator shows its empty state instead of the app exiting.
+    public static function open(
+        folder: str,
+        root: str,
+    ) -> Result[Library, LibraryError]:
         var canonical: string.String
         match fs.canonicalize(folder):
             Result.success as payload:
@@ -59,74 +76,165 @@ extending Library:
                     Library, LibraryError
                 ].failure(error = LibraryError.cannot_open)
 
-        var paths = vec.Vec[string.String].create()
-        match fs.list_entries(canonical.as_str()):
+        var canonical_root: string.String
+        match fs.canonicalize(root):
+            Result.success as payload:
+                canonical_root = payload.value
             Result.failure as failure:
                 var error = failure.error
                 error.release()
                 canonical.release()
-                paths.release()
+                return Result[
+                    Library, LibraryError
+                ].failure(error = LibraryError.cannot_open)
+
+        if not path.is_within_root(canonical.as_str(), canonical_root.as_str()):
+            canonical.release()
+            canonical_root.release()
+            return Result[
+                Library, LibraryError
+            ].failure(error = LibraryError.outside_root)
+
+        var directories = vec.Vec[string.String].create()
+        var images = vec.Vec[string.String].create()
+        var skipped: ptr_uint = 0
+        match fs.list_entries_lossy(canonical.as_str()):
+            Result.failure as failure:
+                var error = failure.error
+                error.release()
+                canonical.release()
+                canonical_root.release()
+                directories.release()
+                images.release()
                 return Result[
                     Library, LibraryError
                 ].failure(error = LibraryError.cannot_read)
             Result.success as payload:
                 var entries = payload.value
                 defer: entries.release()
+                skipped = entries.skipped_non_utf8
                 var index: ptr_uint = 0
                 while index < entries.len():
                     match entries.get(index):
                         Option.some as name:
                             let entry_name = name.value
-                            if (
-                                not entry_name.starts_with(".")
-                                and is_supported_image(entry_name)
-                            ):
-                                var joined = path.join(canonical.as_str(), entry_name)
-                                let is_file = fs.is_file(joined.as_str())
-                                if is_file: paths.push(joined) else: joined.release()
+                            if not entry_name.starts_with("."):
+                                var joined = path.join(
+                                    canonical.as_str(), entry_name
+                                )
+                                if fs.is_directory(joined.as_str()):
+                                    directories.push(joined)
+                                else if (
+                                    fs.is_file(joined.as_str())
+                                    and is_supported_image(entry_name)
+                                ):
+                                    images.push(joined)
+                                else:
+                                    joined.release()
                         Option.none:
                             pass
                     index += 1
 
-        if paths.len() == 0:
-            canonical.release()
-            paths.release()
-            return Result[Library, LibraryError].failure(error = LibraryError.empty)
-
-        paths.sort()
+        directories.sort_by(entry_name_compare)
+        images.sort_by(entry_name_compare)
         return Result[Library, LibraryError].success(value = Library(
-            folder = canonical, paths = paths
+            folder = canonical,
+            root = canonical_root,
+            directories = directories,
+            images = images,
+            skipped_non_utf8 = skipped,
         ))
 
     public editable function release() -> void:
-        var index: ptr_uint = 0
-        while index < this.paths.len():
-            let entry = this.paths.get(index) else:
-                break
-            unsafe:
-                read(entry).release()
-            index += 1
-        this.paths.release()
+        release_paths(ref_of(this.directories))
+        release_paths(ref_of(this.images))
         this.folder.release()
+        this.root.release()
 
-    public function count() -> int:
-        return int<-this.paths.len()
+    public function image_count() -> int:
+        return int<-this.images.len()
 
-    public function path_at(index: int) -> str:
+    public function directory_count() -> int:
+        return int<-this.directories.len()
+
+    public function image_path_at(index: int) -> str:
         if index < 0:
             return ""
-        let entry = this.paths.get(ptr_uint<-index) else:
+        let entry = this.images.get(ptr_uint<-index) else:
             return ""
         unsafe:
             return read(entry).as_str()
 
+    public function directory_path_at(index: int) -> str:
+        if index < 0:
+            return ""
+        let entry = this.directories.get(ptr_uint<-index) else:
+            return ""
+        unsafe:
+            return read(entry).as_str()
+
+    ## The directory name for display.  The navigator shows folder names; image
+    ## rows use the index and extension instead.
+    public function directory_name_at(index: int) -> str:
+        return path.basename(this.directory_path_at(index))
+
     ## The extension of the selected image, without the dot.  Used only in the
     ## revealed status line; the basename itself is never shown.
     public function extension_at(index: int) -> str:
-        let extension = path.extension(this.path_at(index)).unwrap_or("")
+        let extension = path.extension(this.image_path_at(index)).unwrap_or("")
         if extension.len > 0 and extension.byte_at(0) == '.':
             return extension.slice(1, extension.len - 1)
         return extension
+
+    ## True when a parent directory exists inside the navigation bound.
+    public function can_go_up() -> bool:
+        if this.folder.len == 0 or this.root.len == 0:
+            return false
+        return not this.folder.as_str().equal(this.root.as_str())
+
+    ## The parent path.  Only meaningful when `can_go_up` is true.
+    public function parent_path() -> str:
+        return path.dirname(this.folder.as_str())
+
+    ## True when the navigation bound is the filesystem root, so the UI can label
+    ## the breadcrumb "SYSTEM" instead of "ROOT".
+    public function is_system_root() -> bool:
+        return this.root.as_str().equal("/")
+
+    ## The image index for a canonical path, or -1 when it is not in this folder.
+    public function image_index_of(path_value: str) -> int:
+        var index: ptr_uint = 0
+        while index < this.images.len():
+            let entry = this.images.get(index) else:
+                break
+            unsafe:
+                if read(entry).as_str().equal(path_value):
+                    return int<-index
+            index += 1
+        return -1
+
+    ## The directory index for a canonical path, or -1.
+    public function directory_index_of(path_value: str) -> int:
+        var index: ptr_uint = 0
+        while index < this.directories.len():
+            let entry = this.directories.get(index) else:
+                break
+            unsafe:
+                if read(entry).as_str().equal(path_value):
+                    return int<-index
+            index += 1
+        return -1
+
+
+function release_paths(paths: ref[vec.Vec[string.String]]) -> void:
+    var index: ptr_uint = 0
+    while index < paths.len():
+        let entry = paths.get(index) else:
+            break
+        unsafe:
+            read(entry).release()
+        index += 1
+    paths.release()
 
 
 ## ASCII-only lowercasing for extension comparison.  Image extensions are ASCII;
@@ -135,6 +243,30 @@ function ascii_lower(value: ubyte) -> ubyte:
     if value >= 65 and value <= 90:
         return value + 32
     return value
+
+
+## Compare two full paths by basename, case-insensitively, with a byte tiebreak.
+## The prefix is identical within a folder, so sorting by name is enough.
+function entry_name_compare(
+    left: ptr[string.String],
+    right: ptr[string.String],
+) -> int:
+    let left_name = path.basename(unsafe: read(left).as_str())
+    let right_name = path.basename(unsafe: read(right).as_str())
+    var index: ptr_uint = 0
+    while index < left_name.len and index < right_name.len:
+        let left_byte = ascii_lower(left_name.byte_at(index))
+        let right_byte = ascii_lower(right_name.byte_at(index))
+        if left_byte < right_byte:
+            return -1
+        if left_byte > right_byte:
+            return 1
+        index += 1
+    if left_name.len < right_name.len:
+        return -1
+    if left_name.len > right_name.len:
+        return 1
+    return 0
 
 
 ## True when `name` ends in one of the supported image extensions, compared

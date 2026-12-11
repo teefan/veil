@@ -15,6 +15,7 @@ import std.path as path
 import std.raylib as rl
 import std.stdio as io
 import std.string as string
+import ui.browse as browse
 import ui.decoy as decoy
 import ui.draw as ui
 import ui.layout as layout
@@ -26,6 +27,9 @@ const NAV_REPEAT_RATE: int = 6
 
 ## Two presses within this many fixed steps (0.4 s at 60 Hz) are a double gesture.
 const DECOY_DOUBLE_TICKS: int = 24
+
+## A second click on the same navigator row within this window opens it.
+const BROWSE_DOUBLE_TICKS: int = 24
 
 ## The smallest rectangle that counts as "the saved window is still visible".
 const MIN_VISIBLE_WIDTH: int = 160
@@ -40,6 +44,10 @@ public struct Config:
     mosaic_cache_capacity: int
     ## Where to persist window geometry; an empty string disables persistence.
     window_state_path: str
+    ## Canonical navigation bound; "/" for a free session.
+    root: str
+    ## Start in the navigator even when the folder has images.
+    force_browse: bool
     ## The saved window position; only meaningful when `place_window` is true.
     window_x: int
     window_y: int
@@ -61,6 +69,10 @@ public struct App:
     decoy_ticks: int
     last_decoy_space: int
     last_decoy_right: int
+    ## Ticks since startup, for navigator double clicks.
+    browse_ticks: int
+    last_browse_click_row: int
+    last_browse_click_tick: int
     ## The last displayed-frame latch consumed by `step`.  `std.app` may run
     ## several fixed steps for one latched snapshot; one-shot keys and the wheel
     ## must only apply to the first.
@@ -98,8 +110,10 @@ public function latch(snapshot: ref[inp.InputSnapshot], dt: double) -> void:
 
 
 public function open(folder: str, config: Config) -> Result[App, library.LibraryError]:
-    let opened = try library.Library.open(folder)
-    let viewer = model.Viewer.create(opened, config.mosaic_dim, config.reveal_seconds)
+    let opened = try library.Library.open(folder, config.root)
+    var viewer = model.Viewer.create(opened, config.mosaic_dim, config.reveal_seconds)
+    if config.force_browse:
+        viewer.enter_browse()
     return Result[App, library.LibraryError].success(value = App(
         viewer = viewer,
         mosaic_cache = mosaics.MosaicCache.create(config.mosaic_cache_capacity),
@@ -111,6 +125,9 @@ public function open(folder: str, config: Config) -> Result[App, library.Library
         decoy_ticks = 0,
         last_decoy_space = -1000,
         last_decoy_right = -1000,
+        browse_ticks = 0,
+        last_browse_click_row = -1000,
+        last_browse_click_tick = -1000,
         last_latch_generation = -1,
         nav_cooldown = 0,
         cache_mosaic_dim = viewer.mosaic_dim,
@@ -239,13 +256,15 @@ function handle_decoy_input(app: ref[App], input: ref[inp.InputSnapshot]) -> voi
     if input.just_pressed(rl.KeyboardKey.KEY_SPACE):
         if app.decoy_ticks - app.last_decoy_space <= DECOY_DOUBLE_TICKS:
             leave_decoy(ref_of(app))
-            ensure_mosaics(ref_of(app), ref_of(app.viewer))
+            if not app.viewer.is_browsing():
+                ensure_mosaics(ref_of(app), ref_of(app.viewer))
             return
         app.last_decoy_space = app.decoy_ticks
     if input.mouse_just_pressed(1):
         if app.decoy_ticks - app.last_decoy_right <= DECOY_DOUBLE_TICKS:
             leave_decoy(ref_of(app))
-            ensure_mosaics(ref_of(app), ref_of(app.viewer))
+            if not app.viewer.is_browsing():
+                ensure_mosaics(ref_of(app), ref_of(app.viewer))
             return
         app.last_decoy_right = app.decoy_ticks
 
@@ -279,9 +298,33 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
             handle_decoy_input(ref_of(app), input)
         return
 
+    app.browse_ticks += 1
+
     if new_frame and input.just_pressed(rl.KeyboardKey.KEY_F1):
         if not app.viewer.reveal.revealed:
             app.viewer.toggle_help()
+
+    if (
+        new_frame
+        and input.just_pressed(rl.KeyboardKey.KEY_D)
+        and not app.viewer.help_open
+    ):
+        enter_decoy(ref_of(app))
+        return
+
+    if app.viewer.is_browsing():
+        if new_frame and not app.viewer.help_open:
+            handle_browse_input(ref_of(app), input)
+        return
+
+    if (
+        new_frame
+        and input.just_pressed(rl.KeyboardKey.KEY_TAB)
+        and app.viewer.can_change_folder()
+        and not app.viewer.help_open
+    ):
+        app.viewer.enter_browse()
+        return
 
     if (
         new_frame
@@ -348,11 +391,163 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
     ensure_mosaics(ref_of(app), ref_of(app.viewer))
 
 
+## Handle one-shot navigator keys, the wheel, and row clicks.
+function handle_browse_input(app: ref[App], input: ref[inp.InputSnapshot]) -> void:
+    if input.just_pressed(rl.KeyboardKey.KEY_TAB):
+        let _ = app.viewer.enter_viewer()
+        return
+    if input.just_pressed(rl.KeyboardKey.KEY_ENTER) or input.just_pressed(
+        rl.KeyboardKey.KEY_RIGHT
+    ):
+        open_browse_selection(ref_of(app))
+        return
+    if input.just_pressed(rl.KeyboardKey.KEY_BACKSPACE) or input.just_pressed(
+        rl.KeyboardKey.KEY_LEFT
+    ):
+        go_up(ref_of(app))
+        return
+    if input.just_pressed(rl.KeyboardKey.KEY_UP):
+        app.viewer.browse_delta(-1)
+    else if input.just_pressed(rl.KeyboardKey.KEY_DOWN):
+        app.viewer.browse_delta(1)
+    else if input.just_pressed(rl.KeyboardKey.KEY_PAGE_UP):
+        app.viewer.browse_delta(-10)
+    else if input.just_pressed(rl.KeyboardKey.KEY_PAGE_DOWN):
+        app.viewer.browse_delta(10)
+    else if input.just_pressed(rl.KeyboardKey.KEY_HOME):
+        app.viewer.browse_home()
+    else if input.just_pressed(rl.KeyboardKey.KEY_END):
+        app.viewer.browse_end()
+
+    let wheel = input.wheel_delta().y
+    if wheel > 0.0:
+        app.viewer.browse_delta(-1)
+    else if wheel < 0.0:
+        app.viewer.browse_delta(1)
+
+    let screen = layout.Layout.compute(rl.get_screen_width(), rl.get_screen_height())
+    app.viewer.browse_ensure_visible(screen.browse_rows)
+    if input.mouse_just_pressed(0):
+        let target = browse.breadcrumb_target(
+            ref_of(app.viewer), screen, input.pointer_position()
+        )
+        if (
+            target.len > 0
+            and not target.equal(app.viewer.folder.folder.as_str())
+        ):
+            change_folder(ref_of(app), target, false, "")
+            return
+        handle_browse_click(ref_of(app), input, screen)
+
+
+## Open the selected navigator row.
+function open_browse_selection(app: ref[App]) -> void:
+    match app.viewer.browse_selected_action():
+        model.BrowseAction.parent:
+            go_up(ref_of(app))
+        model.BrowseAction.directory:
+            let target = app.viewer.browse_path_for(app.viewer.browse_selected)
+            if target.len > 0:
+                change_folder(ref_of(app), target, false, "")
+        model.BrowseAction.image:
+            let index = app.viewer.browse_image_index(app.viewer.browse_selected)
+            if index >= 0:
+                app.viewer.select(index)
+                let _ = app.viewer.enter_viewer()
+        model.BrowseAction.none:
+            pass
+
+
+## Move to the parent folder and keep the child folder selected.
+function go_up(app: ref[App]) -> void:
+    if not app.viewer.browse_has_parent():
+        return
+    var old_folder = string.String.from_str(app.viewer.folder.folder.as_str())
+    defer: old_folder.release()
+    let parent = app.viewer.folder.parent_path()
+    if parent.len == 0:
+        return
+    change_folder(ref_of(app), parent, true, old_folder.as_str())
+
+
+## Scan and adopt a new folder.  The full texture is unloaded before the scan;
+## all mosaics are dropped only after a successful scan, and the old folder is
+## released by `adopt_folder`.
+function change_folder(
+    app: ref[App],
+    target: str,
+    select_child: bool,
+    child_path: str,
+) -> void:
+    app.full_image.veil()
+    app.viewer.reset_reveal_zoom()
+    let root = app.viewer.folder.root.as_str()
+    match library.Library.open(target, root):
+        Result.failure as failure:
+            app.viewer.set_browse_error(browse_error_for(failure.error))
+        Result.success as payload:
+            app.mosaic_cache.drop_all()
+            app.viewer.adopt_folder(payload.value)
+            app.last_browse_click_row = -1000
+            app.last_browse_click_tick = -1000
+            if select_child:
+                let _ = app.viewer.browse_select_directory_path(child_path)
+            else:
+                app.viewer.browse_select_first_entry()
+
+
+function browse_error_for(error: library.LibraryError) -> model.BrowseError:
+    return match error:
+        library.LibraryError.cannot_open: model.BrowseError.cannot_open
+        library.LibraryError.cannot_read: model.BrowseError.cannot_read
+        library.LibraryError.outside_root: model.BrowseError.outside_root
+
+
+## A click selects a row; a second click on the same row within the window opens
+## it.  The geometry is shared with `ui/browse.mt`.
+function handle_browse_click(
+    app: ref[App],
+    input: ref[inp.InputSnapshot],
+    screen: layout.Layout,
+) -> void:
+    let pointer = input.pointer_position()
+    var row: int = 0
+    while row < screen.browse_rows:
+        let index = app.viewer.browse_scroll + row
+        if index >= app.viewer.browse_row_count():
+            break
+        let row_rect = screen.browse_row_rect(row)
+        if mosaic.rect_contains(
+            mosaic.Rect(
+                x = row_rect.x,
+                y = row_rect.y,
+                width = row_rect.width,
+                height = row_rect.height,
+            ),
+            pointer.x,
+            pointer.y,
+        ):
+            let is_double = (
+                app.last_browse_click_row == index
+                and app.browse_ticks - app.last_browse_click_tick <= BROWSE_DOUBLE_TICKS
+            )
+            app.viewer.browse_select(index)
+            app.last_browse_click_row = index
+            app.last_browse_click_tick = app.browse_ticks
+            if is_double:
+                open_browse_selection(ref_of(app))
+            return
+        row += 1
+
+
 ## The privacy contract: `show` loads the one full texture, every `hide`
 ## unloads it, and `none` does nothing.  No other function creates one.
 function apply_reveal_change(app: ref[App], change: core_reveal.RevealChange) -> void:
     match change:
         core_reveal.RevealChange.show:
+            if app.viewer.image_count() == 0:
+                let _ = app.viewer.reveal.abort()
+                return
             let path = app.viewer.current_path()
             if not app.full_image.load(path):
                 let _ = app.viewer.reveal.abort()
@@ -365,13 +560,15 @@ function apply_reveal_change(app: ref[App], change: core_reveal.RevealChange) ->
 
 ## Decode the focused image and every visible filmstrip item into tiny textures.
 function ensure_mosaics(app: ref[App], viewer: ref[model.Viewer]) -> void:
+    if viewer.image_count() == 0:
+        return
     let screen = layout.Layout.compute(rl.get_screen_width(), rl.get_screen_height())
     let first_index = screen.first_visible(
-        viewer.count(), viewer.selected, viewer.scroll_first
+        viewer.image_count(), viewer.selected, viewer.scroll_first
     )
     viewer.scroll_first = first_index
     var visible_rows = screen.visible_rows
-    let visible_count = viewer.count() - first_index
+    let visible_count = viewer.image_count() - first_index
     if visible_count < visible_rows:
         visible_rows = visible_count
     if visible_rows < 0:
@@ -379,11 +576,11 @@ function ensure_mosaics(app: ref[App], viewer: ref[model.Viewer]) -> void:
     for row in 0..visible_rows:
         let index = first_index + row
         let _ = app.mosaic_cache.ensure(
-            index, viewer.library.path_at(index), viewer.mosaic_dim
+            index, viewer.folder.image_path_at(index), viewer.mosaic_dim
         )
     let _ = app.mosaic_cache.ensure(
         viewer.selected,
-        viewer.library.path_at(viewer.selected),
+        viewer.folder.image_path_at(viewer.selected),
         viewer.mosaic_dim,
     )
 

@@ -23,6 +23,26 @@ were fixed in `mt-lang` with regressions, released as 0.29.5, 0.29.6, and
 | 9 | `fs.list_entries` validated every name and failed the whole directory on the first non-UTF-8 name. A single `0xFF` byte in a filename made a folder unreadable. | **Blocking for free folder navigation.** A system browser would refuse a folder because of one file it cannot represent as text. | **Fixed in 0.29.7.** `list_entries_lossy` skips such names and counts them in `Entries.skipped_non_utf8`; strict `list_entries` keeps its contract. Regression: `test/mt/fs_test.mt` creates a raw `0xFF` name through C stdio and checks both modes. |
 | 10 | `values[i]` on a `ref[array[T, N]]` typed as the whole array, emitted only a strict-types warning in `mtc check`, and failed in C with `memcpy(values[0], ...)`. | **Silent miscompile trap.** The natural spelling passed the front-end gate and produced invalid C. | **Fixed in 0.29.7.** The semantic analyzer reports `ref cannot be indexed directly; use read(ref)[index]`. Regression: `test/mt/diagnostics/ref_array_index.mt` plus the positive `test/mt/ref_array_test.mt`. |
 
+### Browsing pass
+
+The navigator implementation found one more compiler diagnostic gap, two
+library traps, and one app bug:
+
+- **Open candidate: `ref[str_buffer[N]]` methods.** Calling `label.assign` or
+  `label.append` through a `ref[str_buffer[N]]` parameter emits undeclared
+  `*_ref_assign` / `*_ref_append` helpers and fails in C. The app fills the
+  buffer in the caller instead. A later compiler release should either project
+  the builtin methods or reject the receiver with a clear diagnostic.
+- **Raylib `.ttc` fallback.** `load_font_ex` returns the default font for a font
+  collection and `is_font_valid` still reports true. `ui/font.mt` accepts a
+  candidate only when `baseSize` matches the request.
+- **`str.slice` boundaries.** `str.slice` traps on a mid-codepoint bound; the
+  navigator walks `utf8_continuation_byte` before slicing a name for display.
+- **Decoy PRNG.** The navigation sequence exposed `int<-next_random() % N` going
+  negative, which indexed the access log out of bounds. `ui/decoy.mt` now uses a
+  non-negative `random_below` and normalizes the scroll offsets. This was an app
+  bug, not an mtc defect.
+
 ## Repros
 
 ### 1. `std.fs` on an installed compiler

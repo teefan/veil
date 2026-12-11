@@ -34,7 +34,7 @@ import ui.script as script
 
 public const WINDOW_W: int = 1280
 public const WINDOW_H: int = 800
-public const VERSION: str = "0.1.0"
+public const VERSION: str = "0.2.0"
 
 const DEFAULT_REVEAL_SECONDS: int = 180
 const MOSAIC_CACHE_CAPACITY: int = 48
@@ -43,14 +43,19 @@ const MOSAIC_CACHE_CAPACITY: int = 48
 function print_usage() -> void:
     io.print_line("Veil - privacy-first image viewer")
     io.print_line("")
-    io.print_line("Usage: veil [options] <folder>")
+    io.print_line("Usage: veil [options] [folder|image]")
     io.print_line("")
-    io.print_line("Every supported image in <folder> is shown as a mosaic. Hold")
+    io.print_line("Every supported image in the folder is shown as a mosaic. Hold")
     io.print_line("Space or the right mouse button to reveal the focused image;")
     io.print_line("release to veil it again. Esc or F12 hides the window and quits")
-    io.print_line("immediately.")
+    io.print_line("immediately. With no path, Veil starts in the current directory;")
+    io.print_line("a folder without images opens in the folder navigator.")
     io.print_line("")
     io.print_line("Options:")
+    io.print_line("  --root PATH          bound navigation to PATH")
+    io.print_line("                       (default: the filesystem)")
+    io.print_line("  --browse             start in the navigator")
+    io.print_line("                       even when images exist")
     io.print_line("  --mosaic N           mosaic long-edge size (default 16)")
     io.print_line("  --reveal-seconds N   reveal lease per press,")
     io.print_line("                       0 disables (default 180)")
@@ -63,7 +68,8 @@ function print_usage() -> void:
     io.print_line("")
     io.print_line("Veil reads images only. Its only file is the window-geometry state")
     io.print_line("(disable with --no-window-state). It writes no thumbnails, history,")
-    io.print_line("or recent list, and never shows the folder or a filename.")
+    io.print_line("or recent list, and never shows an image filename or the absolute")
+    io.print_line("path. Folder names appear only in the navigator.")
     io.print_line("Mosaic is a glance deterrent, not encryption.")
 
 
@@ -139,11 +145,13 @@ function in_wayland_session() -> bool:
 
 function main(args: span[str]) -> int:
     var folder: str = ""
+    var root_arg: str = ""
     var mosaic_dim: int = mosaic.DEFAULT_DIM
     var reveal_seconds: int = DEFAULT_REVEAL_SECONDS
     var fullscreen: bool = false
     var remember_window: bool = true
     var force_x11: bool = false
+    var force_browse: bool = false
 
     var index: ptr_uint = 1
     var end_of_options = false
@@ -163,6 +171,13 @@ function main(args: span[str]) -> int:
             remember_window = false
         else if not end_of_options and arg.equal("--x11"):
             force_x11 = true
+        else if not end_of_options and arg.equal("--browse"):
+            force_browse = true
+        else if not end_of_options and arg.equal("--root"):
+            index += 1
+            if index >= args.len:
+                return usage_error("--root needs a value")
+            root_arg = unsafe: read(args.data + index)
         else if not end_of_options and arg.equal("--mosaic"):
             index += 1
             if index >= args.len:
@@ -189,13 +204,68 @@ function main(args: span[str]) -> int:
             folder = arg
         index += 1
 
-    if folder.len == 0:
-        print_usage()
-        return 2
-
     if force_x11:
         let _ = env.remove("WAYLAND_DISPLAY")
     let wayland = in_wayland_session()
+
+    ## Resolve the start folder, an optional start image, and the root bound.
+    var start: string.String
+    var start_file: string.String
+    var root: string.String
+    defer: start.release()
+    defer: start_file.release()
+    defer: root.release()
+
+    if root_arg.len > 0:
+        match fs.canonicalize(root_arg):
+            Result.success as payload:
+                root = payload.value
+            Result.failure as failure:
+                var error = failure.error
+                error.release()
+                return usage_error("--root is not a readable folder")
+        if not fs.is_directory(root.as_str()):
+            return usage_error("--root is not a directory")
+    else:
+        root = string.String.from_str("/")
+
+    if folder.len > 0:
+        match fs.canonicalize(folder):
+            Result.success as payload:
+                var canonical = payload.value
+                if fs.is_directory(canonical.as_str()):
+                    start = string.String.from_str(canonical.as_str())
+                else if fs.is_file(canonical.as_str()):
+                    if not library.is_supported_image(canonical.as_str()):
+                        canonical.release()
+                        return usage_error("that file is not a supported image")
+                    start_file = string.String.from_str(canonical.as_str())
+                    start = string.String.from_str(path.dirname(canonical.as_str()))
+                else:
+                    canonical.release()
+                    io.print_line("veil: cannot open that folder")
+                    return 3
+                canonical.release()
+            Result.failure as failure:
+                var error = failure.error
+                error.release()
+                io.print_line("veil: cannot open that folder")
+                return 3
+    else:
+        if root_arg.len > 0:
+            start = string.String.from_str(root.as_str())
+        else:
+            match fs.current_directory():
+                Result.success as payload:
+                    start = payload.value
+                Result.failure as failure:
+                    var error = failure.error
+                    error.release()
+                    io.print_line("veil: cannot read the current directory")
+                    return 3
+
+    if not path.is_within_root(start.as_str(), root.as_str()):
+        return usage_error("the start folder is outside --root")
 
     let scripted = script.start_from_env()
     var app_config = sapp.AppConfig.create(WINDOW_W, WINDOW_H, "Veil")
@@ -231,22 +301,28 @@ function main(args: span[str]) -> int:
         reveal_seconds = reveal_seconds,
         mosaic_cache_capacity = MOSAIC_CACHE_CAPACITY,
         window_state_path = if use_state: state_path.as_str() else: "",
+        root = root.as_str(),
+        force_browse = force_browse,
         window_x = window_x,
         window_y = window_y,
         place_window = place_window,
     )
-    match viewer_app.open(folder, config):
+    match viewer_app.open(start.as_str(), config):
         Result.failure as failure:
             match failure.error:
                 library.LibraryError.cannot_open:
                     io.print_line("veil: cannot open that folder")
                 library.LibraryError.cannot_read:
                     io.print_line("veil: cannot read that folder")
-                library.LibraryError.empty:
-                    io.print_line("veil: no supported images in that folder")
+                library.LibraryError.outside_root:
+                    io.print_line("veil: that folder is outside the root")
             return 3
         Result.success as payload:
             var state = payload.value
+            if start_file.len > 0:
+                let _ = state.viewer.select_image_path(start_file.as_str())
+            if force_browse:
+                state.viewer.enter_browse()
             var window_flags = rl.ConfigFlags.FLAG_WINDOW_RESIZABLE
             if fullscreen:
                 window_flags = window_flags | rl.ConfigFlags.FLAG_FULLSCREEN_MODE

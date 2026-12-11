@@ -12,6 +12,10 @@ const GAP: int = 12
 const THUMB_WIDTH: int = 196
 const THUMB_HEIGHT: int = 112
 
+## The navigator is a full-width list under the top bar.
+const BROWSE_HEADER_HEIGHT: int = 48
+const BROWSE_ROW_HEIGHT: int = 34
+
 public struct Layout:
     width: int
     height: int
@@ -19,9 +23,13 @@ public struct Layout:
     rail: rl.Rectangle
     pane: rl.Rectangle
     bottom_bar: rl.Rectangle
+    ## Full-width navigator rectangle; unused while only the viewer is drawn.
+    browse: rl.Rectangle
     thumb_width: int
     thumb_height: int
     visible_rows: int
+    ## Number of navigator rows that fit below the breadcrumb.
+    browse_rows: int
 
 
 extending Layout:
@@ -59,9 +67,20 @@ extending Layout:
             width = layout_width,
             height = BOTTOM_BAR_HEIGHT,
         )
+        let browse = rl.Rectangle(
+            x = GAP,
+            y = content_y,
+            width = layout_width - GAP * 2,
+            height = content_height,
+        )
         var visible_rows = (content_height - GAP) / (THUMB_HEIGHT + GAP)
         if visible_rows < 1:
             visible_rows = 1
+        var browse_rows = (
+            content_height - BROWSE_HEADER_HEIGHT - GAP
+        ) / BROWSE_ROW_HEIGHT
+        if browse_rows < 1:
+            browse_rows = 1
         return Layout(
             width = layout_width,
             height = layout_height,
@@ -74,9 +93,24 @@ extending Layout:
             rail = rail,
             pane = pane,
             bottom_bar = bottom_bar,
+            browse = browse,
             thumb_width = THUMB_WIDTH,
             thumb_height = THUMB_HEIGHT,
             visible_rows = visible_rows,
+            browse_rows = browse_rows,
+        )
+
+    ## The rectangle of a navigator row, where `row` is 0-based within the
+    ## currently visible window.
+    public function browse_row_rect(row: int) -> rl.Rectangle:
+        let header = float<-BROWSE_HEADER_HEIGHT
+        let row_height = float<-BROWSE_ROW_HEIGHT
+        let row_float = float<-row
+        return rl.Rectangle(
+            x = this.browse.x + 8.0,
+            y = this.browse.y + header + row_float * row_height,
+            width = this.browse.width - 16.0,
+            height = row_height,
         )
 
     ## The rectangle of a filmstrip row, where `row` is 0-based within the

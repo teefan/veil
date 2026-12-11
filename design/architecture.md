@@ -21,40 +21,48 @@ project: the upstream defects it found were fixed in `mt-lang` and released as
 
 | Layer | Files | Responsibility |
 |---|---|---|
-| Core | `src/core/reveal.mt`, `mosaic.mt`, `scroll.mt`, `library.mt`, `window_state.mt` | Pure reveal rules, mosaic geometry and tone mapping, scroll math, folder scan, window-state parser |
-| Model | `src/model.mt` | Selection, filmstrip position, session settings, panic flag |
+| Core | `src/core/reveal.mt`, `mosaic.mt`, `scroll.mt`, `library.mt`, `window_state.mt` | Pure reveal rules, mosaic geometry and tone mapping, scroll math, folder listing (images, directories, canonical root), window-state parser |
+| Model | `src/model.mt` | Selection, filmstrip position, viewer/navigator mode, navigator rows, session settings, panic flag |
 | Media | `src/media/mosaics.mt`, `reveal_image.mt` | The only texture owners and the only `load_image` callers; the reveal also derives the 1/8 lens blur |
-| UI | `src/ui/layout.mt`, `draw.mt`, `decoy.mt`, `script.mt` | Layout, all drawing (including the decoy screen), hidden-window input and screenshots |
-| App | `src/app.mt` | Input latch, reveal/decoy transitions, lazy decode, panic, finish, window placement and persistence |
+| UI | `src/ui/layout.mt`, `draw.mt`, `browse.mt`, `font.mt`, `theme.mt`, `decoy.mt`, `script.mt` | Layout, frame composition, navigator list/breadcrumb, Unicode names, shared palette, decoy screen, hidden-window input and screenshots |
+| App | `src/app.mt` | Input latch, reveal/decoy transitions, folder changes, lazy decode, panic, finish, window placement and persistence |
 | Entry | `src/main.mt` | CLI, folder open, window flags, state path, `std.app` run |
 
 The dependency direction is one-way: `main -> app -> ui/media -> model -> core`.
 `ui/draw.mt` imports the model and media types but not `app`, so the app can call
-the frame renderer without a module cycle.
+the frame renderer without a module cycle. `ui/browse.mt` reads the model and
+layout only; the app owns selection, folder changes, and double-click timing.
 
 ## Data flow
 
 ```
-argv folder
+argv folder / image / --root
    │
    ▼
-core.library.Library            sorted full paths, no thumbnails
-   │
+core.library.Library            canonical folder + root, sorted full paths,
+   │                             subdirectories and images, no thumbnails
    ▼
-model.Viewer                    selected index + Reveal state
+model.Viewer                    viewer or browse mode, image index,
+   │                             navigator row, Reveal state
+   ├── browse mode ─────── ui/browse draws names only (no decode)
    │
-   ├── every fixed step ── media.MosaicCache.ensure(visible)
-   │                         load_image -> image_resize -> tone map
-   │                         -> tiny texture -> unload_image
+   ├── viewer + every fixed step ── media.MosaicCache.ensure(visible)
+   │                                   load_image -> image_resize -> tone map
+   │                                   -> tiny texture -> unload_image
    │
-   └── reveal held ─────── media.RevealImage.load(path)
-                             load_image -> full texture
-                             load_image -> 1/8 blurred texture
-                             unload_image immediately
+   └── reveal held ──────────────── media.RevealImage.load(path)
+                                       load_image -> full texture
+                                       load_image -> 1/8 blurred texture
+                                       unload_image immediately
         reveal up / blur /
-        lease / panic ──── media.RevealImage.veil()
-                             unload_texture
+        lease / panic / folder change ── media.RevealImage.veil()
+                                            unload_texture
 ```
+
+A folder change scans metadata first. On success the app unloads the full image,
+drops every mosaic, and adopts the new `Library`; on failure it keeps the old
+folder and shows an inline navigator error. No texture index survives a folder
+change.
 
 `ui/draw.mt` never opens a file. The app fills the caches in `step`, then `draw`
 only reads texture handles. That separation is what makes the hidden-window tour
@@ -105,7 +113,7 @@ showing a stale texture. Both weaken the model. Veil stays synchronous:
 - a reveal decodes on the reveal-down step, so the first revealed frame is correct;
 - a slow decode stalls one frame rather than showing the wrong pixels.
 
-The trade-off is a visible hitch on very large images. v0.1 accepts it; a future
+The trade-off is a visible hitch on very large images. v0.2 accepts it; a future
 version could use a worker that returns only the **mosaic** and never exposes the
 full image to the UI process.
 
@@ -116,6 +124,29 @@ Veil's cache is in RAM only. The folder scan stores paths, not pixels. There is 
 image cache, recent list, or log. The only file is the four-integer window
 geometry (`$XDG_STATE_HOME/veil/window`); it holds no folder, filenames, or image
 data, and `--no-window-state` disables even that.
+
+## The navigator
+
+`Library.open(folder, root)` canonicalizes both paths, refuses a folder outside
+the root, and lists entries with `list_entries_lossy` (non-UTF-8 names are
+skipped and counted). Directories and images are separate, name-sorted lists.
+The navigator row mapping is pure model arithmetic: parent row when the folder is
+not the root, then directories, then images. `Tab` switches to the viewer and
+locks the reveal with `RevealLock.browse`; the viewer counts and mosaic cache are
+unchanged.
+
+Browsing decodes no pixels. The only image work is the viewer's tiny mosaics. The
+navigator shows directory names and breadcrumbs (root/parent labels are
+clickable), while image rows stay `index extension`; image filenames are never
+shown. Folder names are metadata and are visible to a shoulder-surfer or screen
+share. `--root` is a navigation bound, not a sandbox: the target is canonicalized
+before `path.is_within_root`, so a symlink that resolves outside is refused.
+
+Folder names use one TTF loaded after `InitWindow` (InterVariable, the user's
+static Inter, or DejaVu). A candidate is accepted only when the loaded
+`baseSize` matches the request, because raylib silently substitutes the default
+font for an unsupported file (notably `.ttc`) and `is_font_valid` still reports
+true. The rest of the UI keeps the ASCII pixel font for Raygui.
 
 ## Window geometry
 
@@ -156,8 +187,11 @@ path that creates a full texture.
 
 ## UI layout
 
-- **Top bar:** wordmark, hold/panic hint, PREV/NEXT, mosaic strength, PANIC.
-- **Left rail:** up to five mosaic thumbnails, index labels, scrollbar.
+- **Top bar:** wordmark, mode-specific hint, PREV/NEXT/M/PANIC in the viewer;
+  PANIC only in the navigator.
+- **Navigator:** full-width list under the top bar, breadcrumb, `..`, directory
+  rows, image rows, scrollbar, empty state, inline error.
+- **Left rail (viewer):** up to five mosaic thumbnails, index labels, scrollbar.
 - **Centre:** focused mosaic or the transient full image, through the focus lens
   only above 1x, with a VEILED/REVEALED badge and a decode-failure badge.
 - **Bottom:** status bar, the reveal-lease progress bar, and the lens zoom. The
@@ -181,12 +215,14 @@ OS pointer.
 - `tests/window_state_test.mt` — window-state parsing, negative positions,
   malformed and out-of-range rejection.
 - `tests/model_test.mt` — selection, navigation lock, decoy mode, mosaic cycle,
-  lens zoom clamping.
+  lens zoom clamping, navigator row mapping, mode round-trips, empty-folder start.
 - `tests/script_test.mt` — command parsing, held keys, wheel, pointer, right
   button, quit.
 - `scripts/ui-tour.sh` — hidden-window screenshots, focus-lens zoom, decoy screen
-  and both return gestures, lease, exit-while-revealed, panic, broken image, and
-  a 1,800-frame texture-lifetime soak.
+  and both return gestures, lease, exit-while-revealed, panic, broken image,
+  navigator start/open/up, empty folder, `--root` clamp, outside-root symlink,
+  double-click, navigator help/decoy, file argument, navigator panic, and a
+  1,800-frame texture-lifetime soak.
 
 The pure tests never open a window. The tour is the only test that touches the
 GPU, and it uses `FLAG_WINDOW_HIDDEN`.
@@ -196,7 +232,10 @@ GPU, and it uses `FLAG_WINDOW_HIDDEN`.
 | Failure | Response |
 |---|---|
 | Folder unreadable | CLI message, exit 3, no window |
-| No supported images | CLI message, exit 3, no window |
+| No supported images | Navigator opens on the folder; no error |
+| Empty folder | Navigator shows `EMPTY FOLDER`; Backspace goes up |
+| Target outside `--root` | Inline `OUTSIDE ROOT`; old folder stays |
+| Target unreadable in the navigator | Inline `CANNOT READ FOLDER`; old folder stays |
 | One image will not decode | `NO PREVIEW` placeholder; reveal stays veiled |
 | Reveal texture upload fails | veil + lock + `DECODE FAILED` badge |
 | Lens shader or blur unavailable | fall back to the sharp full image; zoom still clamped |
