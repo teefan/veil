@@ -88,11 +88,12 @@ At 1x, holding the reveal shows the whole photo sharp. Raising the wheel above
 1x activates one fragment shader: the pointer becomes the centre of a feathered
 circular lens, the lens magnifies from 1.25x to 3x, and the rest of the image
 becomes a 1/8-resolution Gaussian blur. Scrolling back to 1x returns the full
-sharp image. The blur texture is derived from the same decoded image during the
-reveal (so the first zoom is immediate) and `RevealImage.veil()` unloads it with
-the full texture. A shader or blur failure falls back to the sharp full image;
-the privacy guarantee is unchanged. The wheel never navigates while the reveal is
-held.
+sharp image. A thin, low-alpha accent ring marks the 50% feather boundary; it is
+cosmetic and adds no data. The blur texture is derived from the same decoded
+image during the reveal (so the first zoom is immediate) and
+`RevealImage.veil()` unloads it with the full texture. A shader or blur failure
+falls back to the sharp full image; the privacy guarantee is unchanged. The
+wheel never navigates while the reveal is held.
 
 ## What is deliberately absent
 

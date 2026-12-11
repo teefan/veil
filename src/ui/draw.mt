@@ -42,6 +42,9 @@ const LENS_MIN_RADIUS: float = 72.0
 const LENS_MAX_RADIUS: float = 220.0
 const LENS_FEATHER_FRACTION: float = 0.35
 
+## A thin, low-alpha accent line marks the 50% feather boundary of the lens.
+const LENS_RING: rl.Color = rl.Color(r = 122, g = 217, b = 192, a = 96)
+
 ## GLSL 330 matches raylib's default vertex shader.  The built-in vertex shader
 ## supplies fragTexCoord; this fragment shader samples the sharp full texture
 ## inside the circle and the 1/8 blurred texture outside it, with a smoothstep
@@ -246,6 +249,12 @@ function draw_lens(
         rl.WHITE,
     )
     rl.end_shader_mode()
+    let ring_radius = radius - feather * 0.5
+    rl.begin_scissor_mode(
+        int<-fitted.x, int<-fitted.y, int<-fitted.width, int<-fitted.height
+    )
+    rl.draw_circle_lines_ex(center, ring_radius, 1.25, LENS_RING)
+    rl.end_scissor_mode()
     return true
 
 

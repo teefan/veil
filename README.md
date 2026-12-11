@@ -30,8 +30,9 @@ unloads the full texture and the lens blur.*
 ![Veil, focus lens zoomed](docs/zoom.png)
 
 *Once zoomed past 1x, the mouse wheel magnifies the focus lens up to 3x. The lens
-is a feathered circle around the pointer; the wheel never navigates while the
-reveal is held. Scrolling back to 1x returns the full sharp image.*
+is a feathered circle around the pointer with a thin accent ring at the boundary;
+the wheel never navigates while the reveal is held. Scrolling back to 1x returns
+the full sharp image.*
 
 ![Veil help](docs/help.png)
 
@@ -62,8 +63,9 @@ The consequences shape the whole app:
   trusted session.
 - **The focus lens is a viewport, not a second image.** At 1x the whole revealed
   photo is sharp. Above 1x the wheel magnifies a feathered circular lens around
-  the pointer; the sharp pixels come from the one full texture, and the
-  background is a 1/8-resolution blur unloaded with it.
+  the pointer, with a subtle accent ring at the feather boundary; the sharp
+  pixels come from the one full texture, and the background is a 1/8-resolution
+  blur unloaded with it.
 - **Tone-mapped, not just downscaled.** Every mosaic pixel is quantized onto a
   fixed five-tone teal/cream ramp. Colour, skin tone, text edges, and smooth
   gradients do not survive; composition still reads.
