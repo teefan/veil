@@ -1,6 +1,6 @@
 # Milk Tea dogfooding - Veil
 
-**Date:** 2026-12-11 · **Toolchain:** `mtc 0.29.6` (`mt-lang` commit `0eb697d7`)
+**Date:** 2026-12-11 · **Toolchain:** `mtc 0.29.6` (`mt-lang` commit `52525c0a`)
 **Context:** a privacy-first image viewer using `std.app`, `std.raylib`,
 `std.raygui`, `std.fs`, `std.path`, `std.string`, and `std.input`.
 

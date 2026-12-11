@@ -36,6 +36,34 @@ const WARNING_LINE: rl.Color = rl.Color(r = 126, g = 48, b = 54, a = 255)
 ## "SPACE / R-CLICK" at the 20-pixel help size.
 const HELP_DESCRIPTION_OFFSET: int = 260
 
+## The focus lens: a feathered circular hole in a blurred copy of the reveal.
+const LENS_RADIUS_FRACTION: float = 0.32
+const LENS_MIN_RADIUS: float = 72.0
+const LENS_MAX_RADIUS: float = 220.0
+const LENS_FEATHER_FRACTION: float = 0.35
+
+## GLSL 330 matches raylib's default vertex shader.  The built-in vertex shader
+## supplies fragTexCoord; this fragment shader samples the sharp full texture
+## inside the circle and the 1/8 blurred texture outside it, with a smoothstep
+## feather.  The full texture is bound to texture0 by the draw call.
+# lint: ignore(line-too-long)
+const LENS_FRAGMENT_SHADER: cstr = c"#version 330\nin vec2 fragTexCoord;\nout vec4 finalColor;\nuniform sampler2D texture0;\nuniform sampler2D blurTexture;\nuniform vec2 lensOrigin;\nuniform vec2 lensSize;\nuniform vec2 lensCenter;\nuniform float lensRadius;\nuniform float lensFeather;\nuniform float lensZoom;\nvoid main(){\nvec2 uv = fragTexCoord;\nvec2 screen = lensOrigin + uv * lensSize;\nvec2 center = (lensCenter - lensOrigin) / lensSize;\nvec2 lens = clamp(center + (uv - center) / lensZoom, vec2(0.0), vec2(1.0));\nvec3 sharp = texture(texture0, lens).rgb;\nvec3 blurred = texture(blurTexture, uv).rgb;\nfloat mask = smoothstep(lensRadius - lensFeather, lensRadius, distance(screen, lensCenter));\nfinalColor = vec4(mix(sharp, blurred, mask), 1.0);\n}\n"
+
+
+struct LensShader:
+    shader: rl.Shader
+    ready: bool
+    valid: bool
+    origin_location: int
+    size_location: int
+    center_location: int
+    radius_location: int
+    feather_location: int
+    zoom_location: int
+    blur_location: int
+
+var lens: LensShader
+
 
 ## Install the dark Raygui theme once, before the window loop.
 function configure_styles() -> void:
@@ -97,6 +125,130 @@ function configure_styles() -> void:
 var styles_ready: bool = false
 
 
+## Compile the lens shader on the first reveal.  A failure is cosmetic: the
+## caller falls back to the sharp full-image draw, never to a veiled state.
+function ensure_lens_shader() -> bool:
+    if lens.ready:
+        return lens.valid
+    lens.ready = true
+    lens.shader = rl.load_shader_from_memory(null, LENS_FRAGMENT_SHADER)
+    lens.valid = rl.is_shader_valid(lens.shader)
+    if not lens.valid:
+        return false
+    lens.origin_location = rl.get_shader_location(lens.shader, "lensOrigin")
+    lens.size_location = rl.get_shader_location(lens.shader, "lensSize")
+    lens.center_location = rl.get_shader_location(lens.shader, "lensCenter")
+    lens.radius_location = rl.get_shader_location(lens.shader, "lensRadius")
+    lens.feather_location = rl.get_shader_location(lens.shader, "lensFeather")
+    lens.zoom_location = rl.get_shader_location(lens.shader, "lensZoom")
+    lens.blur_location = rl.get_shader_location(lens.shader, "blurTexture")
+    return true
+
+
+## Unload the lens shader at shutdown.  Called from `app.finish` so the GPU
+## program does not outlive the window.
+public function release() -> void:
+    if lens.ready and lens.valid:
+        rl.unload_shader(lens.shader)
+    lens = LensShader()
+
+
+## Draw the revealed image through the focus lens.  The circle follows the
+## pointer, clamped to the fitted image; the sharp texture is magnified around
+## the circle centre and the blurred texture fills the rest.  Returns false when
+## the shader or the blur texture is unavailable, so the caller can fall back.
+function draw_lens(
+    full_image: ref[reveal_image.RevealImage],
+    fitted: rl.Rectangle,
+    pointer: vec2,
+    zoom: float,
+) -> bool:
+    if not full_image.blurred_loaded or not ensure_lens_shader():
+        return false
+
+    var center_x = pointer.x
+    var center_y = pointer.y
+    if center_x < fitted.x:
+        center_x = fitted.x
+    if center_x > fitted.x + fitted.width:
+        center_x = fitted.x + fitted.width
+    if center_y < fitted.y:
+        center_y = fitted.y
+    if center_y > fitted.y + fitted.height:
+        center_y = fitted.y + fitted.height
+
+    var radius = fitted.width
+    if fitted.height < radius:
+        radius = fitted.height
+    radius = radius * LENS_RADIUS_FRACTION
+    if radius < LENS_MIN_RADIUS:
+        radius = LENS_MIN_RADIUS
+    if radius > LENS_MAX_RADIUS:
+        radius = LENS_MAX_RADIUS
+    let feather = radius * LENS_FEATHER_FRACTION
+    let zoom_value = zoom
+
+    let origin = rl.Vector2(x = fitted.x, y = fitted.y)
+    let size = rl.Vector2(x = fitted.width, y = fitted.height)
+    let center = rl.Vector2(x = center_x, y = center_y)
+    rl.begin_shader_mode(lens.shader)
+    rl.set_shader_value(
+        lens.shader,
+        lens.origin_location,
+        origin,
+        int<-rl.ShaderUniformDataType.SHADER_UNIFORM_VEC2,
+    )
+    rl.set_shader_value(
+        lens.shader,
+        lens.size_location,
+        size,
+        int<-rl.ShaderUniformDataType.SHADER_UNIFORM_VEC2,
+    )
+    rl.set_shader_value(
+        lens.shader,
+        lens.center_location,
+        center,
+        int<-rl.ShaderUniformDataType.SHADER_UNIFORM_VEC2,
+    )
+    rl.set_shader_value(
+        lens.shader,
+        lens.radius_location,
+        radius,
+        int<-rl.ShaderUniformDataType.SHADER_UNIFORM_FLOAT,
+    )
+    rl.set_shader_value(
+        lens.shader,
+        lens.feather_location,
+        feather,
+        int<-rl.ShaderUniformDataType.SHADER_UNIFORM_FLOAT,
+    )
+    rl.set_shader_value(
+        lens.shader,
+        lens.zoom_location,
+        zoom_value,
+        int<-rl.ShaderUniformDataType.SHADER_UNIFORM_FLOAT,
+    )
+    rl.set_shader_value_texture(
+        lens.shader, lens.blur_location, full_image.blurred_texture
+    )
+    let source = rl.Rectangle(
+        x = 0.0,
+        y = 0.0,
+        width = float<-full_image.texture.width,
+        height = float<-full_image.texture.height,
+    )
+    rl.draw_texture_pro(
+        full_image.texture,
+        source,
+        fitted,
+        rl.Vector2(x = 0.0, y = 0.0),
+        0.0,
+        rl.WHITE,
+    )
+    rl.end_shader_mode()
+    return true
+
+
 public function draw_frame(
     viewer: ref[Viewer],
     cache: ref[mosaics.MosaicCache],
@@ -131,7 +283,7 @@ public function draw_frame(
         rl.end_drawing()
         return
     draw_rail(ref_of(viewer), ref_of(cache), screen, pointer, ui_click)
-    draw_pane(ref_of(viewer), ref_of(cache), ref_of(full_image), screen)
+    draw_pane(ref_of(viewer), ref_of(cache), ref_of(full_image), screen, pointer)
     draw_bottom(ref_of(viewer), screen)
     if viewer.help_open and clicked:
         viewer.toggle_help()
@@ -180,7 +332,7 @@ function draw_top(
     var hint = "HOLD SPACE / RIGHT-CLICK TO REVEAL | ESC PANIC"
     var hint_color = MUTED
     if viewer.reveal.revealed:
-        hint = "REVEALED | RELEASE TO VEIL"
+        hint = "REVEALED | SCROLL TO ZOOM | RELEASE TO VEIL"
         hint_color = ACCENT
     else if viewer.reveal.locked and reveal_held:
         hint = match viewer.reveal.lock_reason:
@@ -356,6 +508,7 @@ function draw_pane(
     cache: ref[mosaics.MosaicCache],
     full_image: ref[reveal_image.RevealImage],
     screen: layout.Layout,
+    pointer: vec2,
 ) -> void:
     gui.panel(screen.pane, "")
     let inner_rect = rl.Rectangle(
@@ -367,14 +520,31 @@ function draw_pane(
     rl.draw_rectangle_rec(inner_rect, BACKGROUND)
     let revealed = viewer.reveal.revealed and full_image.loaded
     if revealed:
-        draw_fit(
-            full_image.texture,
+        let fitted_rect = mosaic.fit_rect(
             full_image.source_width,
             full_image.source_height,
-            inner_rect,
-            0.0,
-            rl.WHITE,
+            inner_rect.x,
+            inner_rect.y,
+            inner_rect.width,
+            inner_rect.height,
         )
+        let fitted = rl.Rectangle(
+            x = fitted_rect.x,
+            y = fitted_rect.y,
+            width = fitted_rect.width,
+            height = fitted_rect.height,
+        )
+        if not draw_lens(
+            ref_of(full_image), fitted, pointer, viewer.reveal_zoom
+        ):
+            draw_fit(
+                full_image.texture,
+                full_image.source_width,
+                full_image.source_height,
+                inner_rect,
+                0.0,
+                rl.WHITE,
+            )
     else:
         match cache.texture_for(viewer.selected):
             Option.some as texture:
@@ -456,6 +626,7 @@ function draw_bottom(viewer: ref[Viewer], screen: layout.Layout) -> void:
             status.append_format(f"#{viewer.reveal.remaining_ticks() / 60.0:.1f}s")
         else:
             status.append_format("  |  NO LEASE CAP")
+        status.append_format(f"  |  zoom #{viewer.reveal_zoom:.1f}x")
     else:
         status.append_format("  |  VEILED  |  mosaic ")
         status.append_format(f"#{viewer.mosaic_dim}")
@@ -500,7 +671,7 @@ function draw_help(screen: layout.Layout) -> void:
         rl.Color(r = 0, g = 0, b = 0, a = 220),
     )
     var panel_width = 720.0
-    var panel_height = 470.0
+    var panel_height = 510.0
     if panel_width > screen.width - 40.0:
         panel_width = screen.width - 40.0
     if panel_height > screen.height - 40.0:
@@ -527,6 +698,8 @@ function draw_help(screen: layout.Layout) -> void:
     draw_help_line(
         left_x, line_y, "SPACE / R-CLICK", "reveal the focused image; release to veil"
     )
+    line_y += 34
+    draw_help_line(left_x, line_y, "SCROLL (REVEALED)", "zoom the focus lens 1x - 3x")
     line_y += 34
     draw_help_line(left_x, line_y, "LEFT / RIGHT", "previous / next image")
     line_y += 34

@@ -23,7 +23,7 @@ project: the upstream defects it found were fixed in `mt-lang` and released as
 |---|---|---|
 | Core | `src/core/reveal.mt`, `mosaic.mt`, `scroll.mt`, `library.mt` | Pure reveal rules, mosaic geometry and tone mapping, scroll math, folder scan |
 | Model | `src/model.mt` | Selection, filmstrip position, session settings, panic flag |
-| Media | `src/media/mosaics.mt`, `reveal_image.mt` | The only texture owners and the only `load_image` callers |
+| Media | `src/media/mosaics.mt`, `reveal_image.mt` | The only texture owners and the only `load_image` callers; the reveal also derives the 1/8 lens blur |
 | UI | `src/ui/layout.mt`, `draw.mt`, `script.mt` | Layout, all drawing, hidden-window input and screenshots |
 | App | `src/app.mt` | Input latch, reveal transitions, lazy decode, panic, finish |
 | Entry | `src/main.mt` | CLI, folder open, window flags, `std.app` run |
@@ -49,6 +49,7 @@ model.Viewer                    selected index + Reveal state
    │
    └── reveal held ─────── media.RevealImage.load(path)
                              load_image -> full texture
+                             load_image -> 1/8 blurred texture
                              unload_image immediately
         reveal up / blur /
         lease / panic ──── media.RevealImage.veil()
@@ -77,6 +78,12 @@ The tone step matters as much as the resize. A plain downscale preserves
 low-frequency structure, which is exactly what face and scene recognition uses.
 Quantizing colour away and flattening the gradients means the tiny texture itself
 never carries the original palette or shading, not just a blurred copy of it.
+
+The reveal lens is the one shader in the app. It is allowed by the same rule: the
+full texture is already resident during a deliberate hold, and the shader only
+samples that texture and the 1/8 blurred copy. It creates no additional
+full-resolution data. A shader compile failure falls back to the sharp full
+image, so the lens is never on the privacy path.
 
 While veiled, there is no full-resolution copy anywhere in the process. The cost
 is a decode per new filmstrip item; the benefit is the guarantee.
@@ -119,10 +126,10 @@ path that creates a full texture.
 
 - **Top bar:** wordmark, hold/panic hint, PREV/NEXT, mosaic strength, PANIC.
 - **Left rail:** up to five mosaic thumbnails, index labels, scrollbar.
-- **Centre:** focused mosaic or the transient full image, with a VEILED/REVEALED
-  badge and a decode-failure badge.
-- **Bottom:** status bar and the reveal-lease progress bar. The status line never
-  contains a filename.
+- **Centre:** focused mosaic or the transient full image through the focus lens,
+  with a VEILED/REVEALED badge and a decode-failure badge.
+- **Bottom:** status bar, the reveal-lease progress bar, and the lens zoom. The
+  status line never contains a filename.
 - **Help overlay:** F1, ASCII-only, click or F1 to close.
 
 The buttons are custom hit-tested from the latched input snapshot rather than
@@ -139,11 +146,13 @@ OS pointer.
 - `tests/scroll_test.mt` — filmstrip visibility and selection clamping.
 - `tests/library_test.mt` — extension filter, hidden files, directories, sorting,
   empty and missing folders.
-- `tests/model_test.mt` — selection, navigation lock, mosaic cycle.
+- `tests/model_test.mt` — selection, navigation lock, mosaic cycle, lens zoom
+  clamping.
 - `tests/script_test.mt` — command parsing, held keys, wheel, pointer, right
   button, quit.
-- `scripts/ui-tour.sh` — hidden-window screenshots, lease, exit-while-revealed,
-  panic, broken image, and a 1,800-frame texture-lifetime soak.
+- `scripts/ui-tour.sh` — hidden-window screenshots, focus-lens zoom, lease,
+  exit-while-revealed, panic, broken image, and a 1,800-frame texture-lifetime
+  soak.
 
 The pure tests never open a window. The tour is the only test that touches the
 GPU, and it uses `FLAG_WINDOW_HIDDEN`.
@@ -156,7 +165,8 @@ GPU, and it uses `FLAG_WINDOW_HIDDEN`.
 | No supported images | CLI message, exit 3, no window |
 | One image will not decode | `NO PREVIEW` placeholder; reveal stays veiled |
 | Reveal texture upload fails | veil + lock + `DECODE FAILED` badge |
-| Window loses focus | unload full image, lock until release |
-| Lease expires | unload full image, lock until release |
-| Panic | hide window, drop all textures, exit 0 |
-| Window closed by the WM | `finish` unloads all textures before close |
+| Lens shader or blur unavailable | fall back to the sharp full image; zoom still clamped |
+| Window loses focus | unload full image and lens blur, lock until release |
+| Lease expires | unload full image and lens blur, lock until release |
+| Panic | hide window, drop all textures and the lens shader, exit 0 |
+| Window closed by the WM | `finish` unloads all textures and the lens shader before close |

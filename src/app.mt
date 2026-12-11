@@ -115,6 +115,12 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
     apply_reveal_change(ref_of(app), change)
 
     if app.viewer.reveal.revealed:
+        # The wheel is an event: consume it once per displayed frame.  While
+        # revealed it drives the focus lens; navigation is intentionally dead.
+        if new_frame:
+            let wheel = input.wheel_delta().y
+            if wheel != 0.0:
+                app.viewer.adjust_reveal_zoom(wheel)
         ensure_mosaics(ref_of(app), ref_of(app.viewer))
         return
     if app.viewer.help_open:
@@ -151,6 +157,7 @@ function apply_reveal_change(app: ref[App], change: core_reveal.RevealChange) ->
                 let _ = app.viewer.reveal.abort()
         core_reveal.RevealChange.hide:
             app.full_image.veil()
+            app.viewer.reset_reveal_zoom()
         core_reveal.RevealChange.none:
             pass
 
@@ -252,21 +259,24 @@ public function finish(app: ref[App], headless_frames: int) -> int:
     let load_count = app.full_image.load_count
     let mosaic_live_count = app.mosaic_cache.live_count()
     let full_live_count = app.full_image.live_count()
+    let blur_live_count = app.full_image.blur_live_count()
     app.full_image.release()
     app.mosaic_cache.release()
     app.viewer.release()
+    ui.release()
     # Read after release: closing the window while Space is held unloads here,
     # and the smoke must count that final unload rather than report a leak.
     let unload_count = app.full_image.unload_count
     if headless_frames > 0:
         io.print_format(
-            "veil smoke: frames=%d full_loads=%d full_unloads=%d failures=%d mosaics_before_release=%d full_before_release=%d\n",
+            "veil smoke: frames=%d full_loads=%d full_unloads=%d failures=%d mosaics_before_release=%d full_before_release=%d blur_before_release=%d\n",
             headless_frames,
             load_count,
             unload_count,
             app.full_image.failure_count,
             mosaic_live_count,
             full_live_count,
+            blur_live_count,
         )
         if load_count != unload_count:
             return 1

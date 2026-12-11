@@ -22,13 +22,20 @@ filename or the folder path.*
 ![Veil, revealed while the reveal is held](docs/revealed.png)
 
 *Hold Space or the right mouse button: the focused image only is decoded to a full
-texture. The filmstrip stays mosaicked. Releasing the hold, losing focus, or
-spending the reveal lease unloads it.*
+texture. The filmstrip stays mosaicked. The sharp focus lens follows the pointer;
+the rest of the image stays blurred. Releasing the hold, losing focus, or spending
+the reveal lease unloads the full texture and the lens blur.*
+
+![Veil, focus lens zoomed](docs/zoom.png)
+
+*While revealed, the mouse wheel magnifies the focus lens from 1x to 3x. The lens
+is a feathered circle around the pointer; the wheel never navigates while the
+reveal is held.*
 
 ![Veil help](docs/help.png)
 
-*F1 shows the whole contract: hold behaviour, panic, mosaic strength, and the
-honest limit of a mosaic.*
+*F1 shows the whole contract: hold behaviour, the focus lens, panic, mosaic
+strength, and the honest limit of a mosaic.*
 
 ## Why this design
 
@@ -49,9 +56,13 @@ The consequences shape the whole app:
   arrow key cannot walk the folder revealing images without a fresh press.
 - **Focus loss re-veils and locks.** Alt-tabbing drops the full texture in the
   same fixed step and requires a new press.
-- **The reveal lease is capped** (default 10 seconds). An interruption cannot
+- **The reveal lease is capped** (default 3 minutes). An interruption cannot
   leave the image up indefinitely. `--reveal-seconds 0` disables the cap for a
   trusted session.
+- **The focus lens is a viewport, not a second image.** While revealed, the
+  wheel zooms a feathered circular lens from 1x to 3x. The sharp pixels come from
+  the one full texture; the background is a 1/8-resolution blur that is unloaded
+  with it.
 - **Tone-mapped, not just downscaled.** Every mosaic pixel is quantized onto a
   fixed five-tone teal/cream ramp. Colour, skin tone, text edges, and smooth
   gradients do not survive; composition still reads.
@@ -105,7 +116,7 @@ subdirectories are skipped in v0.1. A file that fails to decode shows
 | **Up / Down** | Jump 5 images. |
 | **Home / End** | First / last image. |
 | **Page Up / Page Down** | Jump 10 images. |
-| **Mouse wheel** | Previous / next. |
+| **Mouse wheel** | Previous / next. While revealed: zoom the focus lens 1x - 3x. |
 | **Click a filmstrip item** | Focus it. |
 | **M** | Cycle mosaic strength: 8 / 16 / 24 / 32 / 48. |
 | **F1** | Toggle help. Click anywhere to close. |
@@ -121,7 +132,7 @@ in every state.
 veil [options] <folder>
 
   --mosaic N           mosaic long-edge size (default 16)
-  --reveal-seconds N   reveal lease per press, 0 disables (default 10)
+  --reveal-seconds N   reveal lease per press, 0 disables (default 180)
   --fullscreen         start fullscreen
   -h, --help           show help
   -V, --version        show the version
@@ -142,11 +153,11 @@ recent list, and it never changes the window title from `Veil`.
 | `src/core/scroll.mt` | Filmstrip visibility and selection clamping |
 | `src/core/library.mt` | Top-level folder scan, extension filter, sort |
 | `src/media/mosaics.mt` | Bounded LRU of tiny mosaic textures |
-| `src/media/reveal_image.mt` | The one transient full-resolution texture |
+| `src/media/reveal_image.mt` | The transient full image, lens blur, and their lifetimes |
 | `src/ui/layout.mt` | Top bar, rail, pane, footer geometry |
-| `src/ui/draw.mt` | All drawing, Raygui theme, help overlay, screenshots |
+| `src/ui/draw.mt` | All drawing, focus lens, Raygui theme, help overlay, screenshots |
 | `src/ui/script.mt` | Hidden-window scripted input and screenshot driver |
-| `tests/` | 6 files / 40 pure and in-language tests |
+| `tests/` | 6 files / 41 pure and in-language tests |
 | `design/privacy-model.md` | Threat model, guarantees, non-goals, texture audit |
 | `design/architecture.md` | Layers, data flow, why no shader cache, testing |
 | `design/mt-dogfooding.md` | The upstream defects Veil found and their fixes |
@@ -179,16 +190,17 @@ pointer is never read. It covers:
 
 1. veiled, revealed, re-veiled, next, and help screenshots;
 2. a right-mouse-button reveal hold;
-3. a lease expiry while Space is still held;
-4. leaving the window while Space is held (the final unload in `finish`);
-5. panic with a texture wipe;
-6. a broken image that stays veiled;
-7. a 1,800-frame reveal/navigation soak.
+3. a focus-lens zoom and reset with the wheel;
+4. a lease expiry while Space is still held;
+5. leaving the window while Space is held (the final unload in `finish`);
+6. panic with a texture wipe;
+7. a broken image that stays veiled;
+8. a 1,800-frame reveal/navigation soak.
 
 A headless run prints one line and exits 0:
 
 ```text
-veil smoke: frames=1800 full_loads=... full_unloads=... failures=... mosaics_before_release=... full_before_release=...
+veil smoke: frames=1800 full_loads=... full_unloads=... failures=... mosaics_before_release=... full_before_release=... blur_before_release=...
 ```
 
 The tour fails if `full_loads != full_unloads` or a full texture survives a

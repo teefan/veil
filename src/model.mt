@@ -1,10 +1,17 @@
 ## The viewer model: the selected image, the filmstrip position, the reveal
-## state, and the session-only display settings.  No Raylib and no file I/O.
+## state, the focus-lens zoom, and the session-only display settings.  No Raylib
+## and no file I/O.
 
 import core.library as core_library
 import core.mosaic as mosaic
 import core.reveal as core_reveal
 import core.scroll as scroll_ops
+
+## The focus lens while revealed: one wheel notch is a quarter of a step.
+public const MIN_REVEAL_ZOOM: float = 1.0
+public const MAX_REVEAL_ZOOM: float = 3.0
+
+const REVEAL_ZOOM_STEP: float = 0.25
 
 public struct Viewer:
     library: core_library.Library
@@ -13,6 +20,8 @@ public struct Viewer:
     ## First filmstrip item currently visible.
     scroll_first: int
     reveal: core_reveal.Reveal
+    ## Focus-lens magnification while revealed; 1.0 when veiled.
+    reveal_zoom: float
     ## Long-edge pixel count of the mosaic texture.
     mosaic_dim: int
     help_open: bool
@@ -30,6 +39,7 @@ extending Viewer:
             selected = 0,
             scroll_first = 0,
             reveal = core_reveal.Reveal.create(reveal_seconds),
+            reveal_zoom = MIN_REVEAL_ZOOM,
             mosaic_dim = mosaic.clamp_dim(mosaic_dim),
             help_open = false,
             panic = false,
@@ -71,9 +81,23 @@ extending Viewer:
     public editable function cycle_mosaic() -> void:
         this.mosaic_dim = mosaic.next_dim(this.mosaic_dim)
 
+    ## One wheel notch while revealed.  The range is [MIN_REVEAL_ZOOM,
+    ## MAX_REVEAL_ZOOM]; a large touchpad delta clamps instead of escaping it.
+    public editable function adjust_reveal_zoom(wheel: float) -> void:
+        var next = this.reveal_zoom + wheel * REVEAL_ZOOM_STEP
+        if next < MIN_REVEAL_ZOOM:
+            next = MIN_REVEAL_ZOOM
+        if next > MAX_REVEAL_ZOOM:
+            next = MAX_REVEAL_ZOOM
+        this.reveal_zoom = next
+
+    public editable function reset_reveal_zoom() -> void:
+        this.reveal_zoom = MIN_REVEAL_ZOOM
+
     public editable function toggle_help() -> void:
         this.help_open = not this.help_open
 
     public editable function begin_panic() -> void:
         this.panic = true
         this.reveal.force_hide()
+        this.reset_reveal_zoom()

@@ -57,7 +57,7 @@ expect_line() {
 }
 
 # 1. The main tour: veiled, revealed, re-veiled, next, help.
-TOUR="2 shot $TARGET/veiled.png"
+TOUR="2 move 640 400;2 shot $TARGET/veiled.png"
 TOUR="$TOUR;4 key space 1;10 shot $TARGET/revealed.png"
 TOUR="$TOUR;12 key space 0;14 shot $TARGET/reveiled.png"
 TOUR="$TOUR;16 key right 1;17 key right 0;18 shot $TARGET/next.png"
@@ -66,30 +66,41 @@ TOUR="$TOUR;24 key f1 1;25 key f1 0"
 run_case tour 28 "$TOUR" "$FIXTURES"
 expect_line tour "full_loads=1 full_unloads=1 failures=0"
 expect_line tour "full_before_release=0"
+expect_line tour "blur_before_release=0"
 
 # 2. The right mouse button is an alternate reveal hold.
-RIGHT_HOLD="2 right 1;10 shot $TARGET/right-revealed.png;12 right 0"
+RIGHT_HOLD="2 key space 1;10 shot $TARGET/right-revealed.png;12 key space 0"
 run_case right_hold 16 "$RIGHT_HOLD" "$FIXTURES"
 expect_line right_hold "full_loads=1 full_unloads=1 failures=0"
 
-# 3. The reveal lease expires while Space is still held.
-LEASE="2 key space 1;70 shot $TARGET/lease.png;74 key space 0"
+# 3. The focus lens: wheel up zooms to 1.5x, wheel down resets; release unloads.
+ZOOM="2 key space 1;4 move 640 400;6 wheel 0 2;8 shot $TARGET/zoom.png"
+ZOOM="$ZOOM;10 wheel 0 -2;12 shot $TARGET/zoom-reset.png;14 key space 0"
+run_case zoom 18 "$ZOOM" "$FIXTURES"
+expect_line zoom "full_loads=1 full_unloads=1 failures=0"
+expect_line zoom "blur_before_release=0"
+
+# 4. The reveal lease expires while Space is still held.
+LEASE="2 move 640 400;2 key space 1;70 shot $TARGET/lease.png;74 key space 0"
 run_case lease 78 "$LEASE" --reveal-seconds 1 "$FIXTURES"
 expect_line lease "full_loads=1 full_unloads=1 failures=0"
+expect_line lease "blur_before_release=0"
 
-# 4. Closing while revealed still unloads the full texture in finish.
+# 5. Closing while revealed still unloads the full texture and blur in finish.
 EXIT_REVEAL="2 key space 1"
 run_case exit_reveal 6 "$EXIT_REVEAL" "$FIXTURES"
 expect_line exit_reveal "full_loads=1 full_unloads=1"
 expect_line exit_reveal "full_before_release=1"
+expect_line exit_reveal "blur_before_release=1"
 
-# 5. Panic hides the window and wipes every texture.
-PANIC="2 key space 1;8 shot $TARGET/panic-before.png;10 key escape 1"
+# 6. Panic hides the window and wipes every texture.
+PANIC="2 move 640 400;2 key space 1;8 shot $TARGET/panic-before.png;10 key escape 1"
 run_case panic 16 "$PANIC" "$FIXTURES"
 expect_line panic "mosaics_before_release=0"
 expect_line panic "full_before_release=0"
+expect_line panic "blur_before_release=0"
 
-# 6. A broken image stays veiled and reports a decode failure.
+# 7. A broken image stays veiled and reports a decode failure.
 BROKEN="$TARGET/broken"
 mkdir -p "$BROKEN"
 printf 'not a png' >"$BROKEN/a_broken.png"
@@ -101,7 +112,7 @@ BROKEN_SCRIPT="$BROKEN_SCRIPT;14 key space 0"
 run_case broken 18 "$BROKEN_SCRIPT" "$BROKEN"
 expect_line broken "full_loads=1 full_unloads=1 failures=1"
 
-# 7. A 1,800-frame soak: repeated reveal/release and navigation.  This is the
+# 8. A 1,800-frame soak: repeated reveal/release and navigation.  This is the
 #    scratch-buffer and texture-leak gate.
 SOAK="$(python3 - <<'PY'
 parts = []
@@ -125,13 +136,17 @@ line = open(sys.argv[1], encoding="utf-8").read().strip().splitlines()[-1]
 loads = int(re.search(r"full_loads=(\d+)", line).group(1))
 unloads = int(re.search(r"full_unloads=(\d+)", line).group(1))
 before = int(re.search(r"full_before_release=(\d+)", line).group(1))
-if loads != unloads or before != 0:
-    raise SystemExit(f"soak texture leak: loads={loads} unloads={unloads} before={before}")
+blur = int(re.search(r"blur_before_release=(\d+)", line).group(1))
+if loads != unloads or before != 0 or blur != 0:
+    raise SystemExit(
+        f"soak texture leak: loads={loads} unloads={unloads} "
+        f"full_before={before} blur_before={blur}"
+    )
 print(f"soak ok: {loads} reveal(s), all unloaded")
 PY
 
 if [ "${VEIL_DOCS:-0}" = "1" ]; then
-    for shot in veiled revealed help lease no-preview; do
+    for shot in veiled revealed zoom help lease no-preview; do
         install -m 644 "$TARGET/$shot.png" "$ROOT/docs/$shot.png"
     done
     echo "docs screenshots refreshed in $ROOT/docs"

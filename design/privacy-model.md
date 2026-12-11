@@ -8,7 +8,8 @@ states the guarantee, the threat model, and the places where the guarantee stops
 > While browsing, Veil's long-lived state contains only tiny mosaic textures.
 > A full-resolution image is decoded into a texture only while the reveal input
 > (Space or the right mouse button) is held, and that texture is unloaded on
-> release, focus loss, lease expiry, or panic.
+> release, focus loss, lease expiry, or panic. The reveal's 1/8-resolution lens
+> blur is unloaded with it.
 
 The guarantee is architectural, not a setting. There is no "show all" mode and
 no thumbnail cache on disk.
@@ -71,7 +72,7 @@ Rules:
   an arrow key reveals a second image without a fresh, deliberate press.
 - **Focus loss re-veils and locks.** The next press must be deliberate, not the
   tail of a key or button that was held while alt-tabbing.
-- **The lease caps a single reveal** (default 10 seconds). If the user is
+- **The lease caps a single reveal** (default 3 minutes). If the user is
   interrupted while holding the reveal input, the image re-veils on its own and
   requires a release and a new press. `--reveal-seconds 0` disables the cap for a
   trusted viewing session; the default remains capped.
@@ -80,6 +81,17 @@ Rules:
   says `NO PREVIEW`.
 - **Panic is unconditional.** Esc or F12 hides the window, drops every texture,
   and exits. There is no confirmation dialog; a confirmation is a delay.
+
+## The focus lens
+
+While revealed, the full image is drawn through one fragment shader. The pointer
+is the centre of a feathered circular lens; inside the lens the image is sharp
+and the wheel magnifies it from 1x to 3x. Outside the lens the image is a
+1/8-resolution Gaussian blur. The blur texture is derived from the same decoded
+image during the reveal, and `RevealImage.veil()` unloads it with the full
+texture. A shader or blur failure falls back to the sharp full image; the
+privacy guarantee is unchanged. The wheel never navigates while the reveal is
+held.
 
 ## What is deliberately absent
 
@@ -116,16 +128,17 @@ a 16-pixel duotone mosaic, do not open that folder in Veil.
 
 ## Texture lifetime audit
 
-| State | Mosaic textures | Full-resolution textures |
-|---|---|---|
-| Browsing | up to 48 tiny textures (LRU) | 0 |
-| Reveal held | same | 1 (the focused image) |
-| Reveal released | same | 0, unloaded before the frame is drawn |
-| Focus lost | same | 0, unloaded in the same fixed step |
-| Lease expired | same | 0, unloaded and locked |
-| Panic | 0 (dropped) | 0 |
-| Exit | 0 | 0 |
+| State | Mosaic textures | Full-resolution textures | Lens blur |
+|---|---|---|---|
+| Browsing | up to 48 tiny textures (LRU) | 0 | 0 |
+| Reveal held | same | 1 (the focused image) | 1 (1/8 resolution) |
+| Reveal released | same | 0, unloaded before the frame is drawn | 0, unloaded with the full image |
+| Focus lost | same | 0, unloaded in the same fixed step | 0 |
+| Lease expired | same | 0, unloaded and locked | 0 |
+| Panic | 0 (dropped) | 0 | 0 |
+| Exit | 0 | 0 | 0 |
 
 The hidden-window smoke prints `full_loads`, `full_unloads`,
-`mosaics_before_release`, and `full_before_release`; the UI tour fails if the
-numbers do not balance.
+`mosaics_before_release`, `full_before_release`, and `blur_before_release`; the
+UI tour fails if the full loads and unloads do not balance or a full or blurred
+texture survives a panic.

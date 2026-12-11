@@ -96,3 +96,25 @@ function test_mosaic_cycle() -> void:
     expect_eq(viewer.mosaic_dim, 8)
     viewer.cycle_mosaic()
     expect_eq(viewer.mosaic_dim, 16)
+
+
+@[test]
+function test_reveal_zoom_clamps_and_resets() -> void:
+    var dir = make_folder()  # lint: ignore(prefer-let)
+    defer: cleanup(ref_of(dir))
+    let opened = library.Library.open(dir.as_str()) else:
+        fatal(c"model_test: library open failed")
+    var viewer = model.Viewer.create(opened, 16, 10)
+    defer: viewer.release()
+    expect_eq(viewer.reveal_zoom, model.MIN_REVEAL_ZOOM)
+    viewer.adjust_reveal_zoom(1.0)
+    expect_eq(viewer.reveal_zoom, 1.25)
+    viewer.adjust_reveal_zoom(1.0)
+    expect_eq(viewer.reveal_zoom, 1.5)
+    viewer.adjust_reveal_zoom(100.0)
+    expect_eq(viewer.reveal_zoom, model.MAX_REVEAL_ZOOM)
+    viewer.adjust_reveal_zoom(-100.0)
+    expect_eq(viewer.reveal_zoom, model.MIN_REVEAL_ZOOM)
+    viewer.adjust_reveal_zoom(1.0)
+    viewer.reset_reveal_zoom()
+    expect_eq(viewer.reveal_zoom, model.MIN_REVEAL_ZOOM)

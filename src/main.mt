@@ -7,7 +7,7 @@
 ##
 ## Usage: veil [options] <folder>
 ##   --mosaic N           mosaic long-edge size (default 16)
-##   --reveal-seconds N   reveal lease per press, 0 disables (default 10)
+##   --reveal-seconds N   reveal lease per press, 0 disables (default 180)
 ##   --fullscreen         start fullscreen
 ##   -h, --help           show help
 ##
@@ -27,7 +27,7 @@ public const WINDOW_W: int = 1280
 public const WINDOW_H: int = 800
 public const VERSION: str = "0.1.0"
 
-const DEFAULT_REVEAL_SECONDS: int = 10
+const DEFAULT_REVEAL_SECONDS: int = 180
 const MOSAIC_CACHE_CAPACITY: int = 48
 
 
@@ -44,7 +44,7 @@ function print_usage() -> void:
     io.print_line("Options:")
     io.print_line("  --mosaic N           mosaic long-edge size (default 16)")
     io.print_line("  --reveal-seconds N   reveal lease per press,")
-    io.print_line("                       0 disables (default 10)")
+    io.print_line("                       0 disables (default 180)")
     io.print_line("  --fullscreen         start fullscreen")
     io.print_line("  -h, --help           show this help")
     io.print_line("  -V, --version        show the version")
