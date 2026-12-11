@@ -143,10 +143,14 @@ share. `--root` is a navigation bound, not a sandbox: the target is canonicalize
 before `path.is_within_root`, so a symlink that resolves outside is refused.
 
 Folder names use one TTF loaded after `InitWindow` (InterVariable, the user's
-static Inter, or DejaVu). A candidate is accepted only when the loaded
-`baseSize` matches the request, because raylib silently substitutes the default
-font for an unsupported file (notably `.ttc`) and `is_font_valid` still reports
-true. The rest of the UI keeps the ASCII pixel font for Raygui.
+static Inter, or DejaVu) at the exact 20-pixel row size, with a point texture
+filter. A candidate is accepted only when the loaded `baseSize` matches the
+request, because raylib silently substitutes the default font for an unsupported
+file (notably `.ttc`) and `is_font_valid` still reports true. The font is also
+registered with Raygui (`GuiSetFont`) and `DEFAULT/TEXT_SIZE` is 20, so the
+status bar draws the same TTF at 1:1 instead of Raygui's 10-pixel bitmap font
+scaled to 20. The remaining chrome (top bar, filmstrip labels, help) keeps the
+pixel font.
 
 ## Window geometry
 

@@ -8,12 +8,14 @@
 ## loaded base size matches the request.
 
 import std.env as env
+import std.raygui as gui
 import std.raylib as rl
 import std.string as string
 import std.str as text
 
-## The atlas is built at 32 pixels and scaled down for 20-pixel rows.
-const FONT_ATLAS_SIZE: int = 32
+## The atlas is built at the exact 20-pixel row size.  Drawing a 32-pixel
+## atlas at 20 pixels scales by 0.625 and does not stay pixel-perfect.
+const FONT_ATLAS_SIZE: int = 20
 const CODEPOINT_CAPACITY: int = 512
 
 ## Prefer the user's Inter install, then the system variable Inter, then DejaVu.
@@ -69,8 +71,14 @@ function try_load(path: str, codepoints: ptr[int], count: int) -> bool:
     let candidate = rl.load_font_ex(path, FONT_ATLAS_SIZE, codepoints, count)
     if candidate.baseSize != FONT_ATLAS_SIZE or candidate.glyphCount <= 0:
         return false
+    rl.set_texture_filter(
+        candidate.texture, rl.TextureFilter.TEXTURE_FILTER_POINT
+    )
     ui_font.font = candidate
     ui_font.valid = true
+    # Let Raygui use the same 20-pixel TTF for the status bar instead of its
+    # 10-pixel bitmap font scaled to the 20-pixel TEXT_SIZE.
+    gui.set_font(candidate)
     return true
 
 
@@ -118,6 +126,7 @@ public function loaded() -> bool:
 ## Unload at shutdown, after the window has no more frames to draw.
 public function release() -> void:
     if ui_font.valid:
+        gui.set_font(rl.get_font_default())
         rl.unload_font(ui_font.font)
     ui_font = UiFont()
 

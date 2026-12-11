@@ -334,9 +334,11 @@ Six upstream defects found here are fixed in **0.29.5**, **0.29.6**, and
    hard `ref cannot be indexed directly; use read(ref)[index]` error; the valid
    `read(values)[index]` spelling is pinned by a test.
 
-Two Raygui lifecycle quirks are documented, not patched upstream: style setup
-must happen after `InitWindow`, and the default font is ASCII-only. See
-[`design/mt-dogfooding.md`](design/mt-dogfooding.md) for repros and regressions.
+One Raygui lifecycle quirk is documented, not patched upstream: style setup must
+happen after `InitWindow`. The navigator now loads a 20-pixel Inter/DejaVu atlas
+and registers it with Raygui, so the status bar uses a real TTF instead of the
+10-pixel ASCII bitmap. See [`design/mt-dogfooding.md`](design/mt-dogfooding.md)
+for repros and regressions.
 
 ## Status and next steps
 

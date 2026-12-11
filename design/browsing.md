@@ -210,26 +210,30 @@ folder change.
 
 ## Unicode folder names
 
-This is the one non-obvious requirement. The viewer UI keeps every label ASCII
-because Raygui's default font is ASCII and can crash on non-ASCII input; the
-navigator is the one place that renders names in a real TTF.
+This is the one non-obvious requirement. The viewer labels keep ASCII because
+Raygui's default bitmap font is ASCII; the navigator is the one place that
+renders names in a real TTF and also registers it with Raygui.
 
-- After `InitWindow`, load a TTF with `rl.load_font_ex`. Verified candidates on
-  this machine: `/usr/share/fonts/inter/InterVariable.ttf`,
+- After `InitWindow`, load a TTF with `rl.load_font_ex` at the **exact 20-pixel
+  row size** and set `TEXTURE_FILTER_POINT`; loading a 32-pixel atlas and drawing
+  it at 20 scales by 0.625 and does not stay pixel-perfect. Verified candidates
+  on this machine: `/usr/share/fonts/inter/InterVariable.ttf`,
   `~/.local/share/fonts/Inter/Inter-Regular.ttf`, then
   `/usr/share/fonts/TTF/DejaVuSans.ttf` (Debian path as a second DejaVu
   fallback). `VEIL_FONT` overrides the path for tests.
 - **Do not use `Inter.ttc`.** Raylib cannot open a font collection; it logs a
   warning and silently returns the *default* font, and `is_font_valid` still
   reports true. Accept a candidate only when its `baseSize` equals the requested
-  size and its `glyphCount` is close to the requested codepoint count; otherwise
-  try the next path. This was verified with a hidden-window probe.
+  size and its `glyphCount` is nonzero; otherwise try the next path. This was
+  verified with a hidden-window probe.
 - The codepoint set covers ASCII, Latin-1, Latin Extended-A, Vietnamese
-  (`U+1EA0..U+1EF9`), and common typographic punctuation. At 20-24 pixels this
-  is a small atlas (429 glyphs at 32 pixels produced a 1024x512 texture).
+  (`U+1EA0..U+1EF9`), and common typographic punctuation. The full set at 20
+  pixels is a small atlas.
 - Folder names, the breadcrumb, and the inline errors use `draw_text_ex` with
-  this font. The rest of the UI keeps the current pixel font, so screenshots and
-  the visual language do not change.
+  this font. Register it with Raygui (`GuiSetFont`) as well; Raygui's default
+  `TEXT_SIZE` is 10, and Veil's `configure_styles` raises it to 20, so the same
+  20-pixel TTF draws the status bar at 1:1. The top bar, filmstrip labels, and
+  help keep the pixel font.
 - Missing or unsupported glyphs fall back to ASCII: non-ASCII bytes become `?`.
   The row stays selectable even when the font is unavailable.
 - Display-sanitize control bytes (newline, tab, and the rest of `0x00..0x1F`)
