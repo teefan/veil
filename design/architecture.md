@@ -9,7 +9,8 @@ general image framework.
 - **Milk Tea 0.29.8** (`mtc`), emitting C.
 - `std.app` for the window, fixed timestep, input latch, and smoke harness.
 - `std.raylib` for window, textures, drawing, and screenshots.
-- `std.raygui` for the panel, status bar, and reveal-lease progress bar.
+- `std.raygui` for the status bar and reveal-lease progress bar; the plain panel
+  frames are drawn from the shared palette.
 - `std.fs` / `std.path` for the immediate and recursive folder scans.
 - No Python at runtime. The design and demo-image scripts are dev tools only.
 
@@ -24,7 +25,7 @@ project: the upstream defects it found were fixed in `mt-lang` and released as
 | Core | `src/core/reveal.mt`, `mosaic.mt`, `scroll.mt`, `library.mt`, `window_state.mt` | Pure reveal rules, mosaic geometry and tone mapping, scroll math, folder listing (images, directories, canonical root, opt-in recursive scan), window-state parser |
 | Model | `src/model.mt` | Selection, filmstrip position, viewer/navigator mode, navigator rows, session settings, panic flag |
 | Media | `src/media/mosaics.mt`, `reveal_image.mt` | The only texture owners and the only `load_image` callers; one transient full texture |
-| UI | `src/ui/layout.mt`, `draw.mt`, `browse.mt`, `font.mt`, `theme.mt`, `decoy.mt`, `script.mt` | Layout, frame composition, navigator list/breadcrumb, Unicode names, shared palette, decoy screen, hidden-window input and screenshots |
+| UI | `src/ui/layout.mt`, `draw.mt`, `browse.mt`, `font.mt`, `theme.mt`, `decoy.mt`, `script.mt` | Layout, frame composition, navigator list/breadcrumb, Unicode names, shared palette and plain panel frame, decoy screen, hidden-window input and screenshots |
 | App | `src/app.mt` | Input latch, reveal/decoy transitions, folder changes, lazy decode, panic, finish, window placement and persistence |
 | Entry | `src/main.mt` | CLI, folder open, window flags, state path, `std.app` run |
 
@@ -223,9 +224,9 @@ path that creates a full texture.
 - **Help overlay:** F1, ASCII-only, click or F1 to close.
 
 The buttons are custom hit-tested from the latched input snapshot rather than
-Raygui's own button widgets. Raygui still owns the panel, status bar, and lease
-bar. This keeps the hidden-window tour able to click buttons without moving the
-OS pointer.
+Raygui's own button widgets. Raygui still owns the status bar and lease bar;
+the plain panel frames come from `ui/theme.mt`. This keeps the hidden-window
+tour able to click buttons without moving the OS pointer.
 
 ## Testing
 

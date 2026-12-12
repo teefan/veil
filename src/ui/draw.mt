@@ -1,9 +1,10 @@
 ## The whole Veil frame: top command bar, viewer rail/pane or the full-width
 ## navigator, status bar, help overlay, and scripted screenshots.
 ##
-## Raygui supplies the panels, the status bar, and the reveal-lease progress bar.
-## The small command buttons are custom hit-tested from the latched snapshot so
-## the hidden-window tour drives them without touching the OS pointer.
+## Raygui supplies the status bar and the reveal-lease progress bar; the plain
+## panel frames are drawn from the shared palette.  The small command buttons
+## are custom hit-tested from the latched snapshot so the hidden-window tour
+## drives them without touching the OS pointer.
 
 import core.mosaic as mosaic
 import core.reveal as core_reveal
@@ -516,7 +517,7 @@ function draw_rail(
     pointer: vec2,
     clicked: bool,
 ) -> void:
-    gui.panel(screen.rail, "")
+    theme.panel(screen.rail)
     let first_index = screen.first_visible(
         viewer.image_count(), viewer.selected, viewer.scroll_first
     )
@@ -611,7 +612,7 @@ function draw_pane(
     screen: layout.Layout,
     pointer: vec2,
 ) -> void:
-    gui.panel(screen.pane, "")
+    theme.panel(screen.pane)
     let inner_rect = rl.Rectangle(
         x = screen.pane.x + 8.0,
         y = screen.pane.y + 8.0,

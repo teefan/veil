@@ -14,3 +14,12 @@ public const ACCENT: rl.Color = rl.Color(r = 122, g = 217, b = 192, a = 255)
 public const WARNING: rl.Color = rl.Color(r = 224, g = 107, b = 107, a = 255)
 public const WARNING_BG: rl.Color = rl.Color(r = 58, g = 24, b = 28, a = 255)
 public const WARNING_LINE: rl.Color = rl.Color(r = 126, g = 48, b = 54, a = 255)
+
+
+## Draw a plain panel frame.  Raygui's `GuiPanel` reserves a 24-pixel header bar
+## whenever its text pointer is non-NULL, so `gui.panel(rect, "")` drew a
+## separator through the navigator breadcrumb (and a hidden header on the rail
+## and pane).  Drawing the frame directly keeps the palette without that bar.
+public function panel(rect: rl.Rectangle) -> void:
+    rl.draw_rectangle_rec(rect, PANEL)
+    rl.draw_rectangle_lines_ex(rect, 1.0, LINE)

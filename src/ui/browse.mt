@@ -4,7 +4,6 @@
 
 import model
 import std.path as path
-import std.raygui as gui
 import std.raylib as rl
 import std.str as text
 import ui.font as font
@@ -185,7 +184,7 @@ function point_in(x: float, y: float, width: float, pointer: vec2) -> bool:
 
 
 public function draw(viewer: ref[model.Viewer], screen: layout.Layout) -> void:
-    gui.panel(screen.browse, "")
+    theme.panel(screen.browse)
     draw_header(ref_of(viewer), screen)
     let row_count = viewer.browse_row_count()
     var row: int = 0

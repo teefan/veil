@@ -253,7 +253,7 @@ memory matters.
 | `src/ui/draw.mt` | Frame composition, focus lens, top/bottom bars, help, screenshots |
 | `src/ui/browse.mt` | Navigator list, breadcrumb, empty state, inline errors |
 | `src/ui/font.mt` | Unicode font loading, measured names, and the Raygui font |
-| `src/ui/theme.mt` | Shared palette |
+| `src/ui/theme.mt` | Shared palette and plain panel frame |
 | `src/ui/decoy.mt` | The fake terminal screen and its animation |
 | `src/ui/script.mt` | Hidden-window scripted input and screenshot driver |
 | `tests/` | 7 files / 54 pure and in-language tests |
@@ -358,7 +358,9 @@ Seven upstream defects found here are fixed in **0.29.5**, **0.29.6**,
    the receiver; regressions cover all five families.
 
 One Raygui lifecycle quirk is documented, not patched upstream: style setup must
-happen after `InitWindow`. The navigator now loads a 20-pixel Inter/DejaVu atlas
+happen after `InitWindow`. Raygui also treats an empty string as a real
+`GuiPanel` header, so Veil draws its plain panel frames itself instead of
+passing `""`. The navigator loads a 20-pixel Inter/DejaVu atlas
 and registers it with Raygui, so the status bar uses a real TTF instead of the
 10-pixel ASCII bitmap. See [`design/mt-dogfooding.md`](design/mt-dogfooding.md)
 for repros and regressions.
@@ -375,7 +377,7 @@ for repros and regressions.
 - [x] Folder navigator: free navigation, `--root`, Tab folder list, Unicode names
 - [x] Optional recursive folder mode behind `--recursive`
 - [x] Navigator chrome pass: long breadcrumbs, skip/error lines, centered empty
-      state, drawn row icons, and a 640x480 help layout
+      state, drawn row icons, plain panel frames, and a 640x480 help layout
 - [ ] Manual usability pass on a real photo library
 - [ ] Optional per-image "safe" marker that never reveals (e.g. skip on hold)
 - [ ] A real Raygui font if non-ASCII labels beyond the navigator are needed
