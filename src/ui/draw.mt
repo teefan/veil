@@ -738,12 +738,6 @@ function draw_bottom(
         status.append_format(f"  |  #{viewer.folder.image_count()} images")
         if viewer.folder.recursive:
             status.append("  |  RECURSIVE")
-        if viewer.folder.skipped_non_utf8 > 0:
-            status.append_format(f"  |  #{int<-viewer.folder.skipped_non_utf8} skipped")
-        if viewer.folder.skipped_unreadable > 0:
-            status.append_format(
-                f"  |  #{int<-viewer.folder.skipped_unreadable} unreadable"
-            )
     else:
         status.assign_format(f"#{viewer.selected + 1}/#{viewer.image_count()}")
         if viewer.folder.recursive:
@@ -827,111 +821,227 @@ function draw_help(screen: layout.Layout, browse_mode: bool) -> void:
         theme.MUTED,
     )
 
+    # The fixed 20-pixel help overflows a 640x480 window; at small sizes the
+    # whole body drops to the 10-pixel font, the description column narrows,
+    # and the rows tighten so the whole contract still fits the panel.
+    let compact = screen.width < 900 or screen.height < 720
+    let body_size = if compact: 10 else: 20
+    let description_offset = if compact: 200 else: HELP_DESCRIPTION_OFFSET
+    let row_step = if compact: 22 else: 34
+    let footer_gap = if compact: 30 else: 50
+    let footer_step = if compact: 16 else: 26
+
     let left_x = int<-panel.x + 32
     var line_y = int<-panel.y + 100
     if browse_mode:
-        draw_help_line(left_x, line_y, "UP / DOWN", "move one row")
-        line_y += 34
         draw_help_line(
-            left_x, line_y, "ENTER / RIGHT", "open the folder or image"
+            left_x,
+            line_y,
+            "UP / DOWN",
+            "move one row",
+            body_size,
+            description_offset,
         )
-        line_y += 34
+        line_y += row_step
         draw_help_line(
-            left_x, line_y, "BACKSPACE / LEFT", "up one folder"
+            left_x,
+            line_y,
+            "ENTER / RIGHT",
+            "open the folder or image",
+            body_size,
+            description_offset,
         )
-        line_y += 34
-        draw_help_line(left_x, line_y, "TAB", "return to the viewer")
-        line_y += 34
+        line_y += row_step
         draw_help_line(
-            left_x, line_y, "D", "decoy screen; 2x Space/R-click returns"
+            left_x,
+            line_y,
+            "BACKSPACE / LEFT",
+            "up one folder",
+            body_size,
+            description_offset,
         )
-        line_y += 34
-        draw_help_line(left_x, line_y, "F1", "hide this help")
-        line_y += 34
+        line_y += row_step
         draw_help_line(
-            left_x, line_y, "ESC / F12", "PANIC: hide the window and quit now"
+            left_x,
+            line_y,
+            "TAB",
+            "return to the viewer",
+            body_size,
+            description_offset,
         )
-        line_y += 50
+        line_y += row_step
+        draw_help_line(
+            left_x,
+            line_y,
+            "D",
+            "decoy screen; 2x Space/R-click returns",
+            body_size,
+            description_offset,
+        )
+        line_y += row_step
+        draw_help_line(
+            left_x, line_y, "F1", "hide this help", body_size, description_offset
+        )
+        line_y += row_step
+        draw_help_line(
+            left_x,
+            line_y,
+            "ESC / F12",
+            "PANIC: hide the window and quit now",
+            body_size,
+            description_offset,
+        )
+        line_y += footer_gap
         rl.draw_text(
             "Folder names are shown. Image filenames are not.",
             left_x,
             line_y,
-            20,
+            body_size,
             theme.MUTED,
         )
-        line_y += 26
+        line_y += footer_step
         rl.draw_text(
             "Only window geometry is written. No history or recent list.",
             left_x,
             line_y,
-            20,
+            body_size,
             theme.MUTED,
         )
-        line_y += 26
+        line_y += footer_step
         rl.draw_text(
             "Mosaic is a glance deterrent, not encryption.",
             left_x,
             line_y,
-            20,
+            body_size,
             theme.MUTED,
         )
     else:
         draw_help_line(
-            left_x, line_y, "SPACE / R-CLICK", "reveal the focused image; release to veil"
+            left_x,
+            line_y,
+            "SPACE / R-CLICK",
+            "reveal the focused image; release to veil",
+            body_size,
+            description_offset,
         )
-        line_y += 34
+        line_y += row_step
         draw_help_line(
-            left_x, line_y, "CLICK PANE", "decoy screen; 2x R-click/Space returns"
+            left_x,
+            line_y,
+            "CLICK PANE",
+            "decoy screen; 2x R-click/Space returns",
+            body_size,
+            description_offset,
         )
-        line_y += 34
+        line_y += row_step
         draw_help_line(
-            left_x, line_y, "SCROLL (REVEALED)", "zoom the lens; 1x is the full image"
+            left_x,
+            line_y,
+            "SCROLL (REVEALED)",
+            "zoom the lens; 1x is the full image",
+            body_size,
+            description_offset,
         )
-        line_y += 34
-        draw_help_line(left_x, line_y, "LEFT / RIGHT", "previous / next image")
-        line_y += 34
-        draw_help_line(left_x, line_y, "UP / DOWN", "jump 5 images")
-        line_y += 34
-        draw_help_line(left_x, line_y, "HOME / END", "first / last image")
-        line_y += 34
-        draw_help_line(left_x, line_y, "M", "cycle 8 / 16 / 24 / 32 / 48")
-        line_y += 34
-        draw_help_line(left_x, line_y, "TAB", "open the folder navigator")
-        line_y += 34
-        draw_help_line(left_x, line_y, "F1", "hide this help")
-        line_y += 34
+        line_y += row_step
         draw_help_line(
-            left_x, line_y, "ESC / F12", "PANIC: hide the window and quit now"
+            left_x,
+            line_y,
+            "LEFT / RIGHT",
+            "previous / next image",
+            body_size,
+            description_offset,
         )
-        line_y += 50
+        line_y += row_step
+        draw_help_line(
+            left_x,
+            line_y,
+            "UP / DOWN",
+            "jump 5 images",
+            body_size,
+            description_offset,
+        )
+        line_y += row_step
+        draw_help_line(
+            left_x,
+            line_y,
+            "HOME / END",
+            "first / last image",
+            body_size,
+            description_offset,
+        )
+        line_y += row_step
+        draw_help_line(
+            left_x,
+            line_y,
+            "M",
+            "cycle 8 / 16 / 24 / 32 / 48",
+            body_size,
+            description_offset,
+        )
+        line_y += row_step
+        draw_help_line(
+            left_x,
+            line_y,
+            "TAB",
+            "open the folder navigator",
+            body_size,
+            description_offset,
+        )
+        line_y += row_step
+        draw_help_line(
+            left_x, line_y, "F1", "hide this help", body_size, description_offset
+        )
+        line_y += row_step
+        draw_help_line(
+            left_x,
+            line_y,
+            "ESC / F12",
+            "PANIC: hide the window and quit now",
+            body_size,
+            description_offset,
+        )
+        line_y += footer_gap
         rl.draw_text(
             "Only window geometry is written. No history or recent list.",
             left_x,
             line_y,
-            20,
+            body_size,
             theme.MUTED,
         )
-        line_y += 26
+        line_y += footer_step
         rl.draw_text(
             "Mosaic is a glance deterrent, not encryption. Use disk encryption",
             left_x,
             line_y,
-            20,
+            body_size,
             theme.MUTED,
         )
-        line_y += 24
+        line_y += footer_step
         rl.draw_text(
             "and a locked screen for a real adversary.",
             left_x,
             line_y,
-            20,
+            body_size,
             theme.MUTED,
         )
 
 
-function draw_help_line(x: int, y: int, shortcut: str, description: str) -> void:
-    rl.draw_text(shortcut, x, y, 20, theme.ACCENT)
-    rl.draw_text(description, x + HELP_DESCRIPTION_OFFSET, y, 20, theme.TEXT)
+function draw_help_line(
+    x: int,
+    y: int,
+    shortcut: str,
+    description: str,
+    body_size: int,
+    description_offset: int,
+) -> void:
+    rl.draw_text(shortcut, x, y, body_size, theme.ACCENT)
+    rl.draw_text(
+        description,
+        x + description_offset,
+        y,
+        body_size,
+        theme.TEXT,
+    )
 
 
 function draw_fit(

@@ -211,8 +211,9 @@ path that creates a full texture.
 
 - **Top bar:** wordmark, mode-specific hint, PREV/NEXT/M/PANIC in the viewer;
   PANIC only in the navigator.
-- **Navigator:** full-width list under the top bar, breadcrumb, `..`, directory
-  rows, image rows, scrollbar, empty state, inline error.
+- **Navigator:** full-width list under the top bar, breadcrumb, counts/skip
+  line, inline error, `..`, directory rows with drawn folder icons, image rows
+  with drawn picture icons, scrollbar, and empty state.
 - **Left rail (viewer):** as many mosaic thumbnails as fit (five at the default
   800-pixel height), index labels, scrollbar.
 - **Centre:** focused mosaic or the transient full image, through the focus lens

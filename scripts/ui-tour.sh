@@ -168,7 +168,7 @@ run_case browse_root 12 "$BROWSE_ROOT" --browse --root "$NAV/root" "$NAV/root/al
 expect_line browse_root "full_loads=0 full_unloads=0 failures=0"
 
 # 13. Double-click opens a folder.
-BROWSE_CLICK="2 move 640 165;2 left 1;3 left 0;4 left 1;5 left 0;8 shot $TARGET/browse-click.png"
+BROWSE_CLICK="2 move 640 185;2 left 1;3 left 0;4 left 1;5 left 0;8 shot $TARGET/browse-click.png"
 run_case browse_click 10 "$BROWSE_CLICK" "$NAV/root"
 expect_line browse_click "full_loads=0 full_unloads=0 failures=0"
 

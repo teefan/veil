@@ -170,10 +170,13 @@ of browse mode:
   by `--root`) or `SYSTEM` (free). The root and parent labels are clickable; the
   current label and the `...` marker are display-only. No absolute path is drawn,
   and the window title never changes from `Veil` except on the decoy screen.
+  Counts and the skip summary sit on a second header line, so a long breadcrumb
+  cannot collide with them; an inline error uses the left side of that line.
 - **Rows:** `..` (except at the root), directories, then images. Image rows are
-  `#index EXT`; no filenames. A small folder/row glyph is drawn from primitives;
-  the right edge carries `DIR` or `IMG`. Long folder names are clipped at a
-  UTF-8 boundary with an ellipsis.
+  `#index EXT`; no filenames. The row type is drawn from primitives: an up
+  chevron for the parent, a folder for directories, and a small picture frame
+  for images. The right edge carries `DIR` or `IMG`. Long folder names are
+  clipped at a UTF-8 boundary with an ellipsis.
 - **Selection:** a click selects; a second click on the selected row within the
   double-click window opens it. Enter and Right always open. Backspace and Left
   go up. Up/Down and the wheel move one row; PageUp/PageDown move ten; Home/End
@@ -189,8 +192,10 @@ of browse mode:
 - **Decoy:** `D` enters the decoy from either mode; the pane click remains the
   viewer gesture. Entering drops every texture as today. Returning restores the
   current mode; `ensure_mosaics` runs only in the viewer.
-- **Help:** F1 is mode-aware so the overlay still fits at the default 800-pixel
-  height. Both pages keep panic, decoy, and Tab lines.
+- **Help:** F1 is mode-aware so the overlay fits the window. At small sizes the
+  whole body drops to the 10-pixel font and a 200-pixel description column, so
+  the full contract still fits 640x480 instead of clipping. Both pages keep
+  panic, decoy, and Tab lines.
 
 Viewer controls are unchanged. Folder navigation is ignored while a reveal is
 held, exactly like image navigation today. Space and right-click are inert in
@@ -376,8 +381,8 @@ model unchanged and only widens each folder's image list:
   or points back into the visited tree is skipped. Hidden entries are skipped at
   every level.
 - An unreadable subdirectory is counted in `skipped_unreadable` and does not fail
-  the parent listing. The navigator header and the status bar show the count, and
-  the status bar shows `RECURSIVE` so the larger image count is explained.
+  the parent listing. The navigator header shows both skip counts, and the
+  status bar shows `RECURSIVE` so the larger image count is explained.
 - `app.change_folder` passes the current folder's flag to the new scan, so
   entering a child or going up keeps the mode. The texture rule is unchanged:
   no pixels are decoded while scanning or browsing, and a folder change drops

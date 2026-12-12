@@ -374,6 +374,8 @@ for repros and regressions.
 - [x] Seven upstream fixes, released as 0.29.5 through 0.29.8
 - [x] Folder navigator: free navigation, `--root`, Tab folder list, Unicode names
 - [x] Optional recursive folder mode behind `--recursive`
+- [x] Navigator chrome pass: long breadcrumbs, skip/error lines, centered empty
+      state, drawn row icons, and a 640x480 help layout
 - [ ] Manual usability pass on a real photo library
 - [ ] Optional per-image "safe" marker that never reveals (e.g. skip on hold)
 - [ ] A real Raygui font if non-ASCII labels beyond the navigator are needed

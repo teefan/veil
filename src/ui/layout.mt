@@ -12,8 +12,9 @@ const GAP: int = 12
 const THUMB_WIDTH: int = 196
 const THUMB_HEIGHT: int = 112
 
-## The navigator is a full-width list under the top bar.
-const BROWSE_HEADER_HEIGHT: int = 48
+## The navigator is a full-width list under the top bar.  The header is two
+## text lines (breadcrumb, then counts/errors), so it is taller than one row.
+const BROWSE_HEADER_HEIGHT: int = 64
 const BROWSE_ROW_HEIGHT: int = 34
 
 public struct Layout:
