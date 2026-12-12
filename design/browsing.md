@@ -1,7 +1,7 @@
 # Veil browsing design
 
 **Status:** implemented in Veil 0.2.0; recursive mode added in 0.3.0; current in
-0.5.0 · **Date:** 2026-12-12 · **Verified on:** Milk Tea 0.29.9
+0.5.1 · **Date:** 2026-12-12 · **Verified on:** Milk Tea 0.29.9
 
 Before 0.2.0, `veil <folder>` exited 3 before creating a window when the folder
 had no supported images. This design removed that startup dead end and added a

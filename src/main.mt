@@ -37,17 +37,17 @@ import std.raylib as rl
 import std.stdio as io
 import std.string as string
 import ui.script as script
+import version
 
 public const WINDOW_W: int = 1280
 public const WINDOW_H: int = 800
-public const VERSION: str = "0.5.0"
 
 const DEFAULT_REVEAL_SECONDS: int = 180
 const MOSAIC_CACHE_CAPACITY: int = 48
 
 
 function print_usage() -> void:
-    io.print_line("Veil - privacy-first image viewer")
+    io.print_line(f"Veil #{version.VALUE} - privacy-first image viewer")
     io.print_line("")
     io.print_line("Usage: veil [options] [folder|image]")
     io.print_line("")
@@ -175,7 +175,7 @@ function main(args: span[str]) -> int:
             print_usage()
             return 0
         else if not end_of_options and (arg.equal("-V") or arg.equal("--version")):
-            io.print_line(f"veil #{VERSION}")
+            io.print_line(f"veil #{version.VALUE}")
             return 0
         else if not end_of_options and arg.equal("--fullscreen"):
             fullscreen = true

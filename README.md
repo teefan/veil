@@ -19,6 +19,9 @@ Written in **Milk Tea 0.29.9**, using `std.raylib`, `std.raygui`, and `std.app`.
 The compiler emits C; there is no hand-written C in the app. The upstream fixes
 are tagged `v0.29.5` through `v0.29.9`.
 
+The running version is shown as `v0.5.1` next to the top-bar wordmark, in the
+help overlay, and by `veil --version`.
+
 ![Veil, veiled](docs/veiled.png)
 
 *The default state. The filmstrip and the focused pane are 16-pixel duotone
@@ -153,8 +156,11 @@ veil ~/Pictures/some-folder
 
 `install-local.sh` builds a release binary at
 `~/.local/opt/veil/<version>/veil` and points `~/.local/bin/veil` at it. Bump
-the version in `package.toml` to keep multiple builds side by side; the symlink
-is repointed on each install. Then any folder works from any directory:
+the version in `package.toml` and `src/version.mt` to keep multiple builds side
+by side; the symlink is repointed on each install. Run `veil --version` to check
+the active build; the same number is drawn in the top bar and help.
+
+Then any folder works from any directory:
 
 ```bash
 cd /tmp
@@ -262,6 +268,7 @@ memory matters.
 | Path | Purpose |
 |---|---|
 | `src/main.mt` | CLI, window flags, state path, `std.app` entry |
+| `src/version.mt` | The single app version used by the CLI, top bar, and help |
 | `src/app.mt` | Input latch, reveal/decoy/folder transitions, lazy decode, panic, finish, window placement |
 | `src/model.mt` | Selection, filmstrip position, viewer/navigator mode, settings, decoy/panic flags |
 | `src/core/reveal.mt` | The double-press/hold/release/focus/lease/decoy/browse state machine |

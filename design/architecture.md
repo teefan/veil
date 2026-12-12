@@ -28,7 +28,7 @@ worked around in the app.
 | Media | `src/media/mosaics.mt`, `reveal_image.mt` | The only texture owners and the only `load_image` callers; one transient full texture |
 | UI | `src/ui/layout.mt`, `draw.mt`, `browse.mt`, `font.mt`, `theme.mt`, `decoy.mt`, `script.mt` | Layout, frame composition, navigator list/breadcrumb, Unicode names, shared palette and plain panel frame, decoy screen, hidden-window input and screenshots |
 | App | `src/app.mt` | Input latch, reveal/decoy transitions, folder changes, lazy decode, panic, finish, window placement and persistence |
-| Entry | `src/main.mt` | CLI, folder open, window flags, state path, `std.app` run |
+| Entry | `src/main.mt`, `src/version.mt` | CLI, folder open, window flags, state path, the shared app version, `std.app` run |
 
 The dependency direction is one-way: `main -> app -> ui/media -> model -> core`.
 `ui/draw.mt` imports the model and media types but not `app`, so the app can call

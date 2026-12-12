@@ -21,6 +21,7 @@ import ui.font as font
 import ui.layout as layout
 import ui.script as script
 import ui.theme as theme
+import version
 
 
 type Viewer = model.Viewer
@@ -630,19 +631,25 @@ function draw_top(
     )
     rl.draw_text("VEIL", 20, 13, 30, theme.ACCENT)
     let word_width = rl.measure_text("VEIL", 30)
+    var version_text: str_buffer[16]
+    version_text.assign_format(f"v#{version.VALUE}")
+    let version_x = 20 + word_width + 8
+    let version_width = rl.measure_text(version_text.as_str(), 10)
+    rl.draw_text(version_text.as_str(), version_x, 26, 10, theme.MUTED)
     # On a narrow top bar the decorative subtitle yields its space to the mode
-    # button, keeping EXPLORE/VIEWER clear of PREV.
+    # button, keeping EXPLORE/VIEWER clear of PREV.  The version stays visible.
     let compact_top = screen.width < 900
-    var mode_x = 20 + word_width + 14
+    var mode_x = version_x + version_width + 14
     if not compact_top:
+        let subtitle_x = version_x + version_width + 12
         rl.draw_text(
             "PRIVACY IMAGE VIEWER",
-            20 + word_width + 14,
+            subtitle_x,
             26,
             10,
             theme.MUTED,
         )
-        mode_x += rl.measure_text("PRIVACY IMAGE VIEWER", 10) + 14
+        mode_x = subtitle_x + rl.measure_text("PRIVACY IMAGE VIEWER", 10) + 14
     let mode_rect = rl.Rectangle(
         x = float<-mode_x,
         y = 12.0,
@@ -1074,8 +1081,15 @@ function draw_help(screen: layout.Layout, browse_mode: bool) -> void:
     rl.draw_rectangle_rounded(panel, 0.02, 8, theme.PANEL)
     rl.draw_rectangle_rounded_lines_ex(panel, 0.02, 8, 1.0, theme.LINE)
     rl.draw_text("VEIL", int<-panel.x + 32, int<-panel.y + 24, 30, theme.ACCENT)
+    var subtitle: str_buffer[128]
+    if browse_mode:
+        subtitle.assign("FOLDER NAVIGATOR | FOLDER NAMES ONLY")
+    else:
+        subtitle.assign("DOUBLE-PRESS + HOLD | NOTHING PERSISTS")
+    subtitle.append(" | v")
+    subtitle.append(version.VALUE)
     rl.draw_text(
-        if browse_mode: "FOLDER NAVIGATOR | FOLDER NAMES ONLY" else: "DOUBLE-PRESS + HOLD | NOTHING PERSISTS",
+        subtitle.as_str(),
         int<-panel.x + 32,
         int<-panel.y + 60,
         10,

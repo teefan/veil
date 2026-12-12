@@ -13,6 +13,12 @@ fail() {
 
 [ -x "$MTC_BIN" ] || fail "compiler not executable: $MTC_BIN (install mtc $MT_LANG_VERSION)"
 
+PACKAGE_VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/package.toml" | head -n1)"
+SOURCE_VERSION="$(sed -n 's/^public const VALUE: str = "\(.*\)"/\1/p' "$ROOT/src/version.mt" | head -n1)"
+[ -n "$PACKAGE_VERSION" ] || fail "cannot read the version from package.toml"
+[ "$PACKAGE_VERSION" = "$SOURCE_VERSION" ] || fail \
+    "package.toml says $PACKAGE_VERSION but src/version.mt says $SOURCE_VERSION"
+
 REPORTED="$("$MTC_BIN" version)"
 [ "$REPORTED" = "mtc $MT_LANG_VERSION" ] || fail "expected 'mtc $MT_LANG_VERSION', got '$REPORTED'"
 
