@@ -13,9 +13,9 @@ subfolders into the same filmstrip, while the navigator still walks one folder a
 a time. **Esc** (or **F12**) is a panic quit: it hides the window, drops every
 texture, and exits.
 
-Written in **Milk Tea 0.29.8**, using `std.raylib`, `std.raygui`, and `std.app`.
+Written in **Milk Tea 0.29.9**, using `std.raylib`, `std.raygui`, and `std.app`.
 The compiler emits C; there is no hand-written C in the app. The upstream fixes
-are tagged `v0.29.5` through `v0.29.8`.
+are tagged `v0.29.5` through `v0.29.9`.
 
 ![Veil, veiled](docs/veiled.png)
 
@@ -267,7 +267,7 @@ memory matters.
 | `scripts/install-local.sh` | Release build + versioned `~/.local/bin/veil` link |
 | `scripts/make-demo-images.py` | Reproducible abstract demo folder |
 | `scripts/ui-tour.sh` | Hidden-window screenshots, navigator, recursive, lease, panic, broken, soak |
-| `toolchain.env` | Pinned Milk Tea 0.29.8 |
+| `toolchain.env` | Pinned Milk Tea 0.29.9 |
 
 ## Development
 
@@ -360,6 +360,11 @@ Seven upstream defects found here are fixed in **0.29.5**, **0.29.6**,
    dispatch predicates now unwrap `ref`/`own` and each lowering dereferences
    the receiver; regressions cover all five families.
 
+**0.29.9** is the compiler repository's format/lint hygiene release
+(917-file formatter baseline, checked-in `.mt-lint.yml`, safe fixes, and the
+`format_lint` gate).  It does not change Veil's API; the pin moved to keep the
+dogfooding toolchain current.
+
 One Raygui lifecycle quirk is documented, not patched upstream: style setup must
 happen after `InitWindow`. Raygui also treats an empty string as a real
 `GuiPanel` header, so Veil draws its plain panel frames itself instead of
@@ -376,7 +381,7 @@ for repros and regressions.
 - [x] Mosaic cache and transient full texture
 - [x] Raylib/Raygui UI, hold-to-reveal, lease, help, panic
 - [x] Hidden-window UI tour, screenshots, leak soak
-- [x] Seven upstream fixes, released as 0.29.5 through 0.29.8
+- [x] Seven upstream fixes, released as 0.29.5 through 0.29.8; 0.29.9 hygiene pin
 - [x] Folder navigator: free navigation, `--root`, Tab folder list, Unicode names
 - [x] Optional recursive folder mode behind `--recursive`
 - [x] Navigator chrome pass: long breadcrumbs, skip/error lines, centered empty

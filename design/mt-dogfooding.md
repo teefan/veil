@@ -1,6 +1,6 @@
 # Milk Tea dogfooding - Veil
 
-**Date:** 2026-12-12 · **Toolchain:** `mtc 0.29.8` (`mt-lang` commit `f9ae7990`)
+**Date:** 2026-12-12 · **Toolchain:** `mtc 0.29.9` (`mt-lang` commit `be12a50b`)
 **Context:** a privacy-first image viewer using `std.app`, `std.raylib`,
 `std.raygui`, `std.fs`, `std.path`, `std.string`, and `std.input`.
 
@@ -206,6 +206,14 @@ and the C compiler reported implicit declarations. The same shape failed for
 dispatch was checking the literal receiver type only.
 
 ## Resolutions
+
+### 0.29.9
+
+Compiler-repository format/lint hygiene release; no Veil defect. The compiler
+tree now has a 917-file formatter baseline, a checked-in `.mt-lint.yml` default,
+safe lint fixes, config-isolated linter tests, and the `format_lint` gate. The
+toolchain pin moved to exercise the release; Veil's checks and UI tour pass
+unchanged.
 
 ### 0.29.8
 
