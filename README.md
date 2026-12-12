@@ -165,7 +165,7 @@ parent folder with that image focused. A file that fails to decode shows
 |---|---|
 | **Hold Space / right mouse** | Reveal the focused image. Release to veil. |
 | **Left / Right** | Previous / next image. Hold to repeat. |
-| **Up / Down** | Jump 5 images. |
+| **Up / Down** | Previous / next image. Hold to repeat. |
 | **Home / End** | First / last image. |
 | **Page Up / Page Down** | Jump 10 images. |
 | **Mouse wheel** | Previous / next. While revealed: zoom the lens (1x = full image). |
@@ -183,7 +183,7 @@ parent folder with that image focused. A file that fails to decode shows
 
 | Input | Action |
 |---|---|
-| **Up / Down** | Move one row. |
+| **Up / Down** | Move one row. Hold to repeat. |
 | **Page Up / Page Down** | Move ten rows. |
 | **Home / End** | First / last row. |
 | **Enter / Right** | Open the selected folder or image. |
@@ -299,8 +299,8 @@ pointer is never read. It covers:
 9. a folder with no images opening in the navigator, opening/going up, Tab to the
    viewer, and revealing from there;
 10. an empty folder, `--root` clamping, a symlink outside the root, a
-    double-click open, the navigator help and decoy, a file argument, and
-    panic from the navigator;
+    double-click open, held Up/Down repeat, the navigator help and decoy, a file
+    argument, and panic from the navigator;
 11. a recursive filmstrip that skips a hidden image, an outside-root symlink,
     and a symlink loop, plus a recursive folder change that keeps the flag;
 12. a 1,800-frame reveal/navigation soak.
@@ -311,12 +311,13 @@ write the window-state file, so the tour is deterministic.
 A headless run prints one line and exits 0:
 
 ```text
-veil smoke: frames=1800 full_loads=... full_unloads=... failures=... mosaics_before_release=... full_before_release=... images=... lens=...
+veil smoke: frames=1800 full_loads=... full_unloads=... failures=... mosaics_before_release=... full_before_release=... images=... lens=... browse_row=...
 ```
 
 The tour fails if `full_loads != full_unloads` or a full texture survives a
-panic. The recursive cases also pin the final `images=` count, and the zoom case
-pins `lens=1`, so a shader compile failure cannot pass silently.
+panic. The recursive cases also pin the final `images=` count, the zoom case
+pins `lens=1`, so a shader compile failure cannot pass silently, and the held
+navigator case pins `browse_row=4`.
 
 ## Dogfooding Milk Tea
 
@@ -377,7 +378,8 @@ for repros and regressions.
 - [x] Folder navigator: free navigation, `--root`, Tab folder list, Unicode names
 - [x] Optional recursive folder mode behind `--recursive`
 - [x] Navigator chrome pass: long breadcrumbs, skip/error lines, centered empty
-      state, drawn row icons, plain panel frames, and a 640x480 help layout
+      state, drawn row icons, plain panel frames, held-key repeat, and a 640x480
+      help layout
 - [ ] Manual usability pass on a real photo library
 - [ ] Optional per-image "safe" marker that never reveals (e.g. skip on hold)
 - [ ] A real Raygui font if non-ASCII labels beyond the navigator are needed

@@ -179,8 +179,9 @@ of browse mode:
   clipped at a UTF-8 boundary with an ellipsis.
 - **Selection:** a click selects; a second click on the selected row within the
   double-click window opens it. Enter and Right always open. Backspace and Left
-  go up. Up/Down and the wheel move one row; PageUp/PageDown move ten; Home/End
-  jump to the ends. The scrollbar matches the filmstrip style.
+  go up. Up/Down and the wheel move one row; a held Up/Down repeats after the
+  initial delay. PageUp/PageDown move ten; Home/End jump to the ends. The
+  scrollbar matches the filmstrip style.
 - **Empty folder:** centered `EMPTY FOLDER` and `BACKSPACE: UP` (unless the
   folder is the root). At the root with no entries: `NO SUBFOLDERS OR IMAGES`.
 - **Read failure:** an inline `CANNOT READ FOLDER` row; the app stays on the
@@ -330,6 +331,8 @@ Pure tests:
 7. Reveal held + Tab/Enter/Backspace is ignored.
 8. Reveal an image, go to another folder, open the viewer: full loads/unloads
    balance, and no old mosaic survives.
+8b. A held Up/Down repeats the navigator selection; the smoke pins
+    `browse_row=4` after the hold.
 9. A `Ảnh Việt` folder renders and produces a screenshot without a crash.
 10. Decoy and panic from the navigator.
 11. Extend the soak to alternate viewer/navigator/folder changes.

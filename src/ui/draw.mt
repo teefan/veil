@@ -839,7 +839,7 @@ function draw_help(screen: layout.Layout, browse_mode: bool) -> void:
             left_x,
             line_y,
             "UP / DOWN",
-            "move one row",
+            "move one row; hold to repeat",
             body_size,
             description_offset,
         )
@@ -957,7 +957,7 @@ function draw_help(screen: layout.Layout, browse_mode: bool) -> void:
             left_x,
             line_y,
             "UP / DOWN",
-            "jump 5 images",
+            "previous / next image",
             body_size,
             description_offset,
         )

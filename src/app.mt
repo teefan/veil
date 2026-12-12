@@ -316,8 +316,12 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
         return
 
     if app.viewer.is_browsing():
-        if new_frame and not app.viewer.help_open:
-            handle_browse_input(ref_of(app), input)
+        if not app.viewer.help_open:
+            if app.nav_cooldown > 0:
+                app.nav_cooldown -= 1
+            if new_frame:
+                handle_browse_input(ref_of(app), input)
+            repeat_browse_navigation(ref_of(app), input)
         return
 
     if (
@@ -327,6 +331,7 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
         and not app.viewer.help_open
     ):
         app.viewer.enter_browse()
+        app.nav_cooldown = NAV_REPEAT_DELAY
         let screen = layout.Layout.compute(
             rl.get_screen_width(), rl.get_screen_height()
         )
@@ -388,9 +393,9 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
             app.viewer.select_delta(1)
         if input.just_pressed(rl.KeyboardKey.KEY_M) and app.viewer.can_navigate():
             app.viewer.cycle_mosaic()
-    # Held left/right repeats after the initial delay.  This runs on every
+    # Held navigation repeats after the initial delay.  This runs on every
     # fixed step, including one-step frames, so a 60 Hz display repeats too.
-    repeat_horizontal(ref_of(app), ref_of(app.viewer), input)
+    repeat_navigation(ref_of(app), ref_of(app.viewer), input)
 
     if app.viewer.mosaic_dim != app.cache_mosaic_dim:
         app.mosaic_cache.drop_all()
@@ -402,6 +407,7 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
 function handle_browse_input(app: ref[App], input: ref[inp.InputSnapshot]) -> void:
     if input.just_pressed(rl.KeyboardKey.KEY_TAB):
         let _ = app.viewer.enter_viewer()
+        app.nav_cooldown = NAV_REPEAT_DELAY
         return
     if input.just_pressed(rl.KeyboardKey.KEY_ENTER) or input.just_pressed(
         rl.KeyboardKey.KEY_RIGHT
@@ -415,8 +421,10 @@ function handle_browse_input(app: ref[App], input: ref[inp.InputSnapshot]) -> vo
         return
     if input.just_pressed(rl.KeyboardKey.KEY_UP):
         app.viewer.browse_delta(-1)
+        app.nav_cooldown = NAV_REPEAT_DELAY
     else if input.just_pressed(rl.KeyboardKey.KEY_DOWN):
         app.viewer.browse_delta(1)
+        app.nav_cooldown = NAV_REPEAT_DELAY
     else if input.just_pressed(rl.KeyboardKey.KEY_PAGE_UP):
         app.viewer.browse_delta(-10)
     else if input.just_pressed(rl.KeyboardKey.KEY_PAGE_DOWN):
@@ -447,6 +455,27 @@ function handle_browse_input(app: ref[App], input: ref[inp.InputSnapshot]) -> vo
         handle_browse_click(ref_of(app), input, screen)
 
 
+## Repeat a held Up/Down in the navigator after the initial delay.  One-shots
+## (Page/Home/End/open) still come from `handle_browse_input`; this runs every
+## fixed step so a held direction keeps moving the cursor.
+function repeat_browse_navigation(app: ref[App], input: ref[inp.InputSnapshot]) -> void:
+    if app.nav_cooldown != 0 or app.viewer.help_open:
+        return
+    let up = input.key_down(rl.KeyboardKey.KEY_UP)
+    let down = input.key_down(rl.KeyboardKey.KEY_DOWN)
+    var delta = 0
+    if up and not down:
+        delta = -1
+    else if down and not up:
+        delta = 1
+    if delta == 0:
+        return
+    app.viewer.browse_delta(delta)
+    app.nav_cooldown = NAV_REPEAT_RATE
+    let screen = layout.Layout.compute(rl.get_screen_width(), rl.get_screen_height())
+    app.viewer.browse_ensure_visible(screen.browse_rows)
+
+
 ## Open the selected navigator row.
 function open_browse_selection(app: ref[App]) -> void:
     match app.viewer.browse_selected_action():
@@ -461,6 +490,7 @@ function open_browse_selection(app: ref[App]) -> void:
             if index >= 0:
                 app.viewer.select(index)
                 let _ = app.viewer.enter_viewer()
+                app.nav_cooldown = NAV_REPEAT_DELAY
         model.BrowseAction.none:
             pass
 
@@ -488,6 +518,7 @@ function change_folder(
 ) -> void:
     app.full_image.veil()
     app.viewer.reset_reveal_zoom()
+    app.nav_cooldown = NAV_REPEAT_DELAY
     let root = app.viewer.folder.root.as_str()
     let recursive = app.viewer.folder.recursive
     match library.Library.open(target, root, recursive):
@@ -612,9 +643,11 @@ function handle_navigation(
         viewer.select_delta(1)
         app.nav_cooldown = NAV_REPEAT_DELAY
     else if input.just_pressed(rl.KeyboardKey.KEY_UP):
-        viewer.select_delta(-5)
+        viewer.select_delta(-1)
+        app.nav_cooldown = NAV_REPEAT_DELAY
     else if input.just_pressed(rl.KeyboardKey.KEY_DOWN):
-        viewer.select_delta(5)
+        viewer.select_delta(1)
+        app.nav_cooldown = NAV_REPEAT_DELAY
     else if input.just_pressed(rl.KeyboardKey.KEY_HOME):
         viewer.select_home()
     else if input.just_pressed(rl.KeyboardKey.KEY_END):
@@ -625,8 +658,10 @@ function handle_navigation(
         viewer.select_delta(10)
 
 
-## Repeat a held Left/Right after the initial delay.
-function repeat_horizontal(
+## Repeat held movement keys after the initial delay.  All four arrows move one
+## image; the Page keys keep their larger one-shot jumps.  This runs on every
+## fixed step, including one-step frames, so a 60 Hz display repeats too.
+function repeat_navigation(
     app: ref[App],
     viewer: ref[model.Viewer],
     input: ref[inp.InputSnapshot],
@@ -635,10 +670,18 @@ function repeat_horizontal(
         return
     let left = input.key_down(rl.KeyboardKey.KEY_LEFT)
     let right = input.key_down(rl.KeyboardKey.KEY_RIGHT)
+    let up = input.key_down(rl.KeyboardKey.KEY_UP)
+    let down = input.key_down(rl.KeyboardKey.KEY_DOWN)
     if left and not right:
         viewer.select_delta(-1)
         app.nav_cooldown = NAV_REPEAT_RATE
     else if right and not left:
+        viewer.select_delta(1)
+        app.nav_cooldown = NAV_REPEAT_RATE
+    else if up and not down:
+        viewer.select_delta(-1)
+        app.nav_cooldown = NAV_REPEAT_RATE
+    else if down and not up:
         viewer.select_delta(1)
         app.nav_cooldown = NAV_REPEAT_RATE
 
@@ -677,6 +720,7 @@ public function finish(app: ref[App], headless_frames: int) -> int:
     let mosaic_live_count = app.mosaic_cache.live_count()
     let full_live_count = app.full_image.live_count()
     let image_count = app.viewer.image_count()
+    let browse_row = app.viewer.browse_selected
     let lens_valid = ui.lens_valid()
     app.full_image.release()
     app.mosaic_cache.release()
@@ -688,7 +732,7 @@ public function finish(app: ref[App], headless_frames: int) -> int:
     let unload_count = app.full_image.unload_count
     if headless_frames > 0:
         io.print_format(
-            "veil smoke: frames=%d full_loads=%d full_unloads=%d failures=%d mosaics_before_release=%d full_before_release=%d images=%d lens=%d\n",
+            "veil smoke: frames=%d full_loads=%d full_unloads=%d failures=%d mosaics_before_release=%d full_before_release=%d images=%d lens=%d browse_row=%d\n",
             headless_frames,
             load_count,
             unload_count,
@@ -697,6 +741,7 @@ public function finish(app: ref[App], headless_frames: int) -> int:
             full_live_count,
             image_count,
             if lens_valid: 1 else: 0,
+            browse_row,
         )
         if load_count != unload_count:
             return 1

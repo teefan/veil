@@ -247,8 +247,9 @@ tour able to click buttons without moving the OS pointer.
 - `scripts/ui-tour.sh` — hidden-window screenshots, focus-lens zoom, decoy screen
   and both return gestures, lease, exit-while-revealed, panic, broken image,
   navigator start/open/up, empty folder, `--root` clamp, outside-root symlink,
-  double-click, navigator help/decoy, file argument, navigator panic, recursive
-  subtree/navigation, and a 1,800-frame texture-lifetime soak.
+  double-click, held Up/Down repeat, navigator help/decoy, file argument,
+  navigator panic, recursive subtree/navigation, and a 1,800-frame
+  texture-lifetime soak.
 
 The pure tests never open a window. The tour is the only test that touches the
 GPU, and it uses `FLAG_WINDOW_HIDDEN`.

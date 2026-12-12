@@ -172,6 +172,11 @@ BROWSE_CLICK="2 move 640 185;2 left 1;3 left 0;4 left 1;5 left 0;8 shot $TARGET/
 run_case browse_click 10 "$BROWSE_CLICK" "$NAV/root"
 expect_line browse_click "full_loads=0 full_unloads=0 failures=0"
 
+# 13b. A held Down repeats the navigator cursor after the initial delay.
+BROWSE_REPEAT="2 key down 1;40 key down 0;42 shot $TARGET/browse-repeat.png"
+run_case browse_repeat 44 "$BROWSE_REPEAT" --browse "$NAV/root"
+expect_line browse_repeat "browse_row=4"
+
 # 14. The navigator help page and the decoy screen.
 BROWSE_HELP="2 key f1 1;3 key f1 0;5 shot $TARGET/browse-help.png"
 BROWSE_HELP="$BROWSE_HELP;7 key f1 1;8 key f1 0;10 key d 1;11 key d 0"

@@ -216,6 +216,6 @@ a 16-pixel duotone mosaic, do not open that folder in Veil.
 | Exit | 0 | 0 |
 
 The hidden-window smoke prints `full_loads`, `full_unloads`,
-`mosaics_before_release`, `full_before_release`, and `lens`; the UI tour fails if
-the full loads and unloads do not balance, a full texture survives a panic, or
-the zoom case could not compile the lens shader.
+`mosaics_before_release`, `full_before_release`, `lens`, and `browse_row`; the UI
+tour fails if the full loads and unloads do not balance, a full texture survives
+a panic, or the zoom case could not compile the lens shader.
