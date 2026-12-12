@@ -210,7 +210,7 @@ function draw_empty_state(
     let center_x = screen.browse.x + screen.browse.width * 0.5
     let text_y = list_top + (list_bottom - list_top) * 0.5 - 36.0
     let title = "SHELF EMPTY"
-    let hint = "PRESS V IN A FOLDER TO SAVE IT"
+    let hint = "PRESS V OR SAVE IN A FOLDER"
     let promise = "THE SHELF REMEMBERS FOLDERS, NOT PHOTOS"
     font.draw(
         title,

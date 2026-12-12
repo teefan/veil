@@ -315,6 +315,13 @@ run_case shelf_empty 8 "4 shot $TARGET/shelf-empty.png;6 quit" --shelf "$NAV/roo
 expect_line shelf_empty "shelf_folders=0 shelf_writes=0"
 expect_line shelf_empty "full_loads=0 full_unloads=0 failures=0"
 
+# 22b. The visible top-bar SAVE button saves the current folder without V.
+rm -f "$SHELF_FILE"
+SHELF_BUTTON="2 move 510 28;2 left 1;3 left 0;6 shot $TARGET/shelf-save-button.png;8 quit"
+run_case shelf_button 10 "$SHELF_BUTTON" "$NAV/root/album"
+expect_line shelf_button "shelf_folders=1 shelf_writes=1"
+expect_shelf_line "f $NAV/root/album"
+
 # 23. The shelf list and the session-only undo.  X removes the selected row and
 #     U restores it; both are explicit writes, and the folder itself is untouched.
 seed_shelf <<EOF

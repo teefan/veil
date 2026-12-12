@@ -1,6 +1,6 @@
 # The shelf
 
-**Status:** implemented 0.6.0. The shelf is a list of saved **folders**, not a
+**Status:** implemented 0.6.1. The shelf is a list of saved **folders**, not a
 list of photos. It stores folder paths; the list derives a short display label and a
 parent label at runtime. It never stores image paths, image filenames,
 thumbnails, pixels, copies, or a viewing history.
@@ -49,7 +49,7 @@ bookmark outside the root is refused, not silently widened.
 
 | Key | Action |
 |---|---|
-| `V` | Save the current folder, or the selected directory row in the navigator |
+| `V` / top-bar **SAVE** | Save the current folder, or the selected directory row in the navigator |
 | `B` | Open/close the shelf; in the shelf it returns to the last folder |
 | `Enter` / `Right` | Open the selected saved folder |
 | `Backspace` / `Left` | Return to the last folder |
@@ -60,9 +60,11 @@ bookmark outside the root is refused, not silently widened.
 | `F1` | Help |
 | `Esc` / `F12` | Panic quit |
 
-The top bar shows a `SHELF` button in folder mode and a `FOLDER` button in shelf
-mode. The shelf header shows `SHELF`, the folder count, the inline error, and the
-folder rows. Row labels are the folder's final path component plus a short
+The top bar shows `SHELF` and `SAVE` buttons in folder mode and a `FOLDER` button
+in shelf mode. The bottom bar repeats `V SAVE FOLDER | B SHELF` in folder mode
+and `ENTER OPEN | X REMOVE | U UNDO` in the shelf, so the actions are visible
+without opening help. The shelf header shows `SHELF`, the folder count, the inline
+error, and the folder rows. Row labels are the folder's final path component plus a short
 parent-component label for disambiguation; the absolute path is never drawn.
 
 ## File format

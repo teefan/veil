@@ -261,3 +261,8 @@ function test_shelf_notice_ticks_and_toggle_request() -> void:
     viewer.request_shelf_toggle()
     expect_eq(viewer.take_shelf_toggle_request(), true)
     expect_eq(viewer.take_shelf_toggle_request(), false)
+
+    expect_eq(viewer.take_shelf_save_request(), false)
+    viewer.request_shelf_save()
+    expect_eq(viewer.take_shelf_save_request(), true)
+    expect_eq(viewer.take_shelf_save_request(), false)

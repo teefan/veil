@@ -358,6 +358,15 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
             toggle_shelf(ref_of(app))
         return
 
+    if app.viewer.take_shelf_save_request():
+        if (
+            not app.viewer.help_open
+            and app.viewer.can_change_folder()
+            and not app.viewer.is_shelf()
+        ):
+            add_current_folder_to_shelf(ref_of(app))
+        return
+
     if new_frame and input.just_pressed(rl.KeyboardKey.KEY_F1):
         if not app.viewer.reveal.revealed:
             app.viewer.toggle_help()

@@ -12,8 +12,9 @@ single press does nothing. A folder with no images, or **Tab** / the
 returns. Empty folders are a real screen, not an
 error. **`--recursive`** folds supported images from
 subfolders into the same filmstrip, while the navigator still walks one folder at
-a time. **V** saves the current folder to the **shelf**, a persistent list of
-folder bookmarks; **B** opens the shelf and **Enter** reopens a saved folder.
+a time. **V** (or the top-bar **SAVE** button) saves the current folder to the
+**shelf**, a persistent list of folder bookmarks; **B** opens the shelf and
+**Enter** reopens a saved folder.
 **Esc** (or **F12**) is a panic quit: it hides the window, drops every texture,
 and exits.
 
@@ -21,7 +22,7 @@ Written in **Milk Tea 0.29.9**, using `std.raylib`, `std.raygui`, and `std.app`.
 The compiler emits C; there is no hand-written C in the app. The upstream fixes
 are tagged `v0.29.5` through `v0.29.9`.
 
-The running version is shown as `v0.6.0` next to the top-bar wordmark, in the
+The running version is shown as `v0.6.1` next to the top-bar wordmark, in the
 help overlay, and by `veil --version`.
 
 ![Veil, veiled](docs/veiled.png)
@@ -218,12 +219,12 @@ parent folder with that image focused. A file that fails to decode shows
 | **D** | Show the decoy from any viewer state. |
 | **Double right-click / double Space** | Return from the decoy screen. |
 | **TAB** | Open the folder navigator. |
-| **V** | Save the current folder to the shelf. |
+| **V** / top-bar **SAVE** | Save the current folder to the shelf. |
 | **B** | Open/close the shelf. |
 | **M** | Cycle mosaic strength: 8 / 16 / 24 / 32 / 48. |
 | **F1** | Toggle help. Click anywhere to close. |
 | **Esc / F12** | **PANIC**: hide the window, wipe textures, quit. |
-| Top bar **EXPLORE / SHELF / PREV / NEXT / M / PANIC** | Same actions with the mouse; EXPLORE opens the navigator, SHELF opens the shelf. |
+| Top bar **EXPLORE / SHELF / SAVE / PREV / NEXT / M / PANIC** | Same actions with the mouse; EXPLORE opens the navigator, SHELF opens the shelf, SAVE saves the current/selected folder. |
 
 ### Navigator
 
@@ -237,7 +238,7 @@ parent folder with that image focused. A file that fails to decode shows
 | **Mouse wheel** | Move one row. |
 | **Click a row** | Select it. A second click within 0.4 s opens it. |
 | **TAB** | Return to the viewer (the reveal requires a fresh double press). |
-| **V** | Save the selected directory row; on an image row, save the current folder. |
+| **V** / top-bar **SAVE** | Save the selected directory row; on an image row, save the current folder. |
 | **B** | Open/close the shelf. |
 | Top bar **VIEWER / SHELF / PANIC** | Return to the viewer / open the shelf / panic quit. |
 | **D** | Show the decoy screen. |
@@ -390,8 +391,8 @@ covers:
     navigator help and decoy, a file argument, and panic from the navigator;
 12. a recursive filmstrip that skips a hidden image, an outside-root symlink,
     and a symlink loop, plus a recursive folder change that keeps the flag;
-13. shelf save/list/open/reveal/return, X/U undo, a missing folder, a damaged
-    index, `--no-shelf`, the top-bar button, a double-click open, the `--root`
+13. shelf save/list/open/reveal/return, the top-bar SAVE button, X/U undo, a
+    missing folder, a damaged index, `--no-shelf`, the top-bar button, a double-click open, the `--root`
     bound, the decoy, and the shelf help;
 14. a 1,800-frame reveal/navigation soak.
 

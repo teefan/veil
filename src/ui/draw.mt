@@ -693,15 +693,22 @@ function draw_top(
         height = 32.0,
     )
     let source_label = if shelf_mode: "FOLDER" else: "SHELF"
+    let show_save = viewer.shelf_enabled and not shelf_mode and not compact_top
+    let save_rect = rl.Rectangle(
+        x = source_rect.x + 88.0 + 6.0,
+        y = 12.0,
+        width = 68.0,
+        height = 32.0,
+    )
 
-    var hint = "SPACE/R-CLICK 2x + HOLD | ESC PANIC"
+    var hint = "SPACE/R-CLICK 2x + HOLD"
     var hint_color = theme.MUTED
     if shelf_mode:
         hint = "UP/DOWN SELECT | ENTER OPEN | B FOLDER"
     else if browse_mode:
         hint = "UP/DOWN SELECT | ENTER OPEN"
         if viewer.image_count() > 0:
-            hint = "UP/DOWN SELECT | ENTER OPEN | TAB VIEWER"
+            hint = "UP/DOWN | ENTER OPEN | TAB VIEWER"
     else if viewer.reveal.revealed:
         if viewer.reveal.reveal_progress() < 1.0:
             hint = "REVEALING | RELEASE TO VEIL"
@@ -748,6 +755,8 @@ function draw_top(
         hint_left = int<-mode_rect.x + 96 + 6
     if show_source:
         hint_left = int<-source_rect.x + 88 + 6
+    if show_save:
+        hint_left = int<-save_rect.x + 68 + 6
     # Center the hint in the free span instead of the whole bar, so the source
     # button does not push it under the PREV/PANIC cluster.
     let available_width = hint_right - hint_left
@@ -766,6 +775,9 @@ function draw_top(
         source_rect, source_label, pointer, clicked, false
     ):
         viewer.request_shelf_toggle()
+
+    if show_save and command_button(save_rect, "SAVE", pointer, clicked, false):
+        viewer.request_shelf_save()
 
     if not browse_mode and not shelf_mode:
         if (
@@ -1135,6 +1147,29 @@ function draw_bottom(
             height = 32.0,
         )
         gui.progress_bar(lease_rect, "", "", lease_fraction, 0.0, 1.0)
+
+    # A persistent discoverability hint in the empty space beside the status
+    # bar.  It disappears while the lease bar is in use and at narrow widths.
+    var action_hint: str
+    if shelf_mode:
+        action_hint = "ENTER OPEN  |  X REMOVE  |  U UNDO"
+    else if viewer.shelf_enabled:
+        action_hint = "V SAVE FOLDER  |  B SHELF"
+    if (
+        not revealed
+        and action_hint.len > 0
+        and screen.bottom_bar.width >= 900
+    ):
+        let action_width = rl.measure_text(action_hint, 10)
+        let action_x = int<-status_rect.x + int<-status_rect.width + 16
+        if action_x + action_width < int<-screen.bottom_bar.width - 148 - 12:
+            rl.draw_text(
+                action_hint,
+                action_x,
+                int<-screen.bottom_bar.y + 24,
+                10,
+                theme.DIM,
+            )
     let panic_text_x = int<-screen.bottom_bar.width - 148
     rl.draw_text(
         "ESC / F12", panic_text_x, int<-screen.bottom_bar.y + 10, 10, theme.MUTED

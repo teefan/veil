@@ -183,6 +183,8 @@ public struct Viewer:
     shelf_enabled: bool
     ## A top-bar source button asks the app for a source switch on the next step.
     shelf_toggle_requested: bool
+    ## A top-bar SAVE button asks the app to add the current/selected folder.
+    shelf_save_requested: bool
     shelf_notice: ShelfNotice
     shelf_notice_ticks: int
 
@@ -214,6 +216,7 @@ extending Viewer:
             shelf = ShelfState.create(),
             shelf_enabled = true,
             shelf_toggle_requested = false,
+            shelf_save_requested = false,
             shelf_notice = ShelfNotice.none,
             shelf_notice_ticks = 0,
         )
@@ -334,6 +337,16 @@ extending Viewer:
         if not this.shelf_toggle_requested:
             return false
         this.shelf_toggle_requested = false
+        return true
+
+    public editable function request_shelf_save() -> void:
+        this.shelf_save_requested = true
+
+    ## Consume the top-bar SAVE request.  Returns true exactly once per click.
+    public editable function take_shelf_save_request() -> bool:
+        if not this.shelf_save_requested:
+            return false
+        this.shelf_save_requested = false
         return true
 
     public editable function set_shelf_notice(notice: ShelfNotice) -> void:
