@@ -97,12 +97,13 @@ Rules:
 
 At 1x, holding the reveal shows the whole photo sharp. Raising the wheel above
 1x activates one fragment shader: the pointer becomes the centre of a circular
-magnifier, the lens magnifies from 1.25x to 3x with a subtle barrel warp, and the
-photo outside the lens stays sharp. Scrolling back to 1x returns the full sharp
-image. An embossed metallic rim (dark outer edge, light face, top-left highlight
-and bottom-right shadow) marks the lens boundary; it is cosmetic and adds no
-data. The lens samples the one full texture and creates no derived blur copy, so
-there is no extra image data to unload. A shader failure falls back to the sharp
+magnifier, the lens magnifies from just above 1x up to 3x (a wheel notch is
+0.25x) with a subtle barrel warp, and the photo outside the lens stays sharp.
+Scrolling back to 1x returns the full sharp image. An embossed metallic rim
+(dark outer edge, light face, top-left highlight and bottom-right shadow) marks
+the lens boundary; it is cosmetic and adds no data. The lens samples the one
+full texture and creates no derived blur copy, so there is no extra image data
+to unload. A shader failure falls back to the sharp
 full image; the privacy guarantee is unchanged. The wheel never navigates while
 the reveal is held. Where the lens magnifies past the source's native pixel
 density it uses Lanczos3 interpolation by default (bicubic is a compile-time

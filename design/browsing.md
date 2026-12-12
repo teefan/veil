@@ -1,18 +1,18 @@
 # Veil browsing design
 
-**Status:** implemented in Veil 0.2.0; recursive mode added in 0.3.0 ·
-**Date:** 2026-12-11 · **Target:** Veil 0.3.0
+**Status:** implemented in Veil 0.2.0; recursive mode added in 0.3.0; current in
+0.3.1 · **Date:** 2026-12-12 · **Verified on:** Milk Tea 0.29.8
 
 Before 0.2.0, `veil <folder>` exited 3 before creating a window when the folder
-had no supported images (`core/library.mt:91`, `main.mt:238`). This design
-removed that startup dead end and adds a keyboard-first navigator: a full-window list of
-folders and images that lets the user walk the filesystem, open a folder, and
-switch back to the existing mosaic viewer.
+had no supported images. This design removed that startup dead end and added a
+keyboard-first navigator: a full-window list of folders and images that lets the
+user walk the filesystem, open a folder, and switch back to the existing mosaic
+viewer.
 
 The viewer, the hold-to-reveal contract, the decoy, panic, and the window-state
 file stay as they are.
 
-## Implementation status (0.2.0)
+## Implementation status (navigator 0.2.0, recursive 0.3.0)
 
 - `core.library.Library` now owns `folder`, `root`, sorted `directories` and
   `images`, `recursive`, `skipped_non_utf8`, and `skipped_unreadable`;
@@ -41,7 +41,7 @@ file stay as they are.
 
 | Decision | Choice | Rationale |
 |---|---|---|
-| Navigation scope | **Free by default; `--root PATH` sandboxes** | Matches a normal file explorer and avoids a dead end in an empty start folder. `--root` restores the old "one tree" scope for a trusted session. |
+| Navigation scope | **Free by default; `--root PATH` bounds it** | Matches a normal file explorer and avoids a dead end in an empty start folder. `--root` restores the old "one tree" scope for a trusted session. |
 | Visible names | **Folder names only** | The navigator must name directories to work. Image rows stay `index EXT`; image filenames remain private, as the viewer already promises. |
 | Presentation | **`Tab` full-window navigator** | No mixed row heights, no rewrite of the filmstrip, scroll math, or mosaic cache. The list starts open when the start folder has no images. |
 | No argument | **Current directory** | Predictable from a shell. Viewer if the cwd has images, navigator otherwise. |
@@ -157,8 +157,8 @@ of browse mode:
 | ROOT / Pictures / 2024                                       |
 |  [D] albums                                         DIR      |
 |  [D] trips                                          DIR      |
-|  1 PNG                                              IMG      |
-|  2 JPG                                              IMG      |
+|  #1 PNG                                             IMG      |
+|  #2 JPG                                             IMG      |
 |                                                              |
 +--------------------------------------------------------------+
 | 12 folders | 340 images | ROOT                               |
@@ -166,12 +166,12 @@ of browse mode:
 ```
 
 - **Breadcrumb:** folder names only, the boundary label plus the last two
-  directory names with a leading `...`. The boundary is labelled `ROOT`
-  (sandboxed) or `SYSTEM` (free). The root and parent labels are clickable; the
+  directory names with a leading `...`. The boundary is labelled `ROOT` (bounded
+  by `--root`) or `SYSTEM` (free). The root and parent labels are clickable; the
   current label and the `...` marker are display-only. No absolute path is drawn,
   and the window title never changes from `Veil` except on the decoy screen.
 - **Rows:** `..` (except at the root), directories, then images. Image rows are
-  `index EXT`; no filenames. A small folder/row glyph is drawn from primitives;
+  `#index EXT`; no filenames. A small folder/row glyph is drawn from primitives;
   the right edge carries `DIR` or `IMG`. Long folder names are clipped at a
   UTF-8 boundary with an ellipsis.
 - **Selection:** a click selects; a second click on the selected row within the
@@ -251,8 +251,9 @@ renders names in a real TTF and also registers it with Raygui.
   offsets with `std.str.utf8_continuation_byte` (or decode codepoints) and never
   slice at an arbitrary byte.
 - When filling the codepoint array through a `ref[array[int, N]]` helper, write
-  `read(values)[index] = codepoint`. Direct `values[index]` passes `mtc check`
-  with a warning and then fails in the C compiler (see the upstream table).
+  `read(values)[index] = codepoint`. Direct `values[index]` has been a hard
+  error since 0.29.7 (`ref cannot be indexed directly; use read(ref)[index]`),
+  so the old warning-then-C-failure path cannot recur.
 
 
 ## Upstream verification (pinned 0.29.8)
@@ -274,11 +275,11 @@ installed compiler, not just read from the signatures.
 | UTF-8 slicing | `str.slice` enforces codepoint boundaries and traps on a mid-codepoint bound; `get_codepoint_count` counts UTF-8 codepoints correctly. Walk with `utf8_continuation_byte` before slicing. |
 | `ref[array]` indexing | **Fixed in 0.29.7:** direct `values[0]` on a `ref[array[T, N]]` is now a hard `ref cannot be indexed directly; use read(ref)[index]` error. `read(values)[0]` works and is the idiom to use. |
 | `ref[str_buffer]` methods | **Fixed in 0.29.8:** builtin methods on a `ref[T]` receiver now follow the documented auto-dereference. `label.assign(...)`, `atomic.add(...)`, `array.as_span()`, `simd.with()`, and struct `.with()` work through a ref instead of emitting undeclared `*_ref_*` calls. |
-| `ref[str_buffer[N]]` methods | **Open candidate:** calling `label.assign`/`append` through a `ref[str_buffer[N]]` parameter emits undeclared `*_ref_assign`/`*_ref_append` helpers. The app fills buffers in the caller instead; this should become a clear diagnostic or a working projection in a later compiler release. |
+| `ref[str_buffer[N]]` methods | **Fixed in 0.29.8:** calling `label.assign`/`append` (and the other builtin methods) through a `ref[str_buffer[N]]` parameter follows the documented auto-dereference instead of emitting undeclared `*_ref_*` helpers. The app's caller-side formatting is now a style choice, not a workaround. |
 | Non-UTF-8 names | **Fixed in 0.29.7:** one `0xFF` byte no longer fails the directory. Use `list_entries_lossy`; `Entries.skipped_non_utf8` carries the count. Strict `list_entries` still rejects the batch. |
 
-Both upstream gaps found by this design are fixed in 0.29.7: the lossy listing
-and the `ref[array]` diagnostic. The later builtin-receiver gap is fixed in
+All three upstream gaps found by this design are fixed: the lossy listing and
+the `ref[array]` diagnostic in 0.29.7, and the builtin-receiver projection in
 0.29.8. The remaining traps are library behavior the app handles directly:
 raylib's silent default-font fallback for an unsupported TTF (including `.ttc`)
 and `str.slice`'s hard boundary check (now documented).

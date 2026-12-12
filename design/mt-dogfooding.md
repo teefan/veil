@@ -1,12 +1,13 @@
 # Milk Tea dogfooding - Veil
 
-**Date:** 2026-12-11 · **Toolchain:** `mtc 0.29.8` (`mt-lang` commit `f9ae7990`)
+**Date:** 2026-12-12 · **Toolchain:** `mtc 0.29.8` (`mt-lang` commit `f9ae7990`)
 **Context:** a privacy-first image viewer using `std.app`, `std.raylib`,
 `std.raygui`, `std.fs`, `std.path`, `std.string`, and `std.input`.
 
-Veil found seven upstream defects and two library lifecycle quirks. The defects
-were fixed in `mt-lang` with regressions, released as 0.29.5 through 0.29.8, and
-pinned here. Nothing is forked or vendored into the app.
+Veil found seven upstream defects; the other findings are library/API behavior
+the app handles directly and one app bug. The defects were fixed in `mt-lang`
+with regressions, released as 0.29.5 through 0.29.8, and pinned here. Nothing is
+forked or vendored into the app.
 
 ## Findings
 
@@ -18,7 +19,7 @@ pinned here. Nothing is forked or vendored into the app.
 | 4 | `GuiSetStyle` before `InitWindow` lazily loads the default style with `GetFontDefault()`, which is empty before the GL context. The first `GuiStatusBar` then dereferences a null glyph table and segfaults. | **Crash.** The viewer configured its dark theme before `std.app.run`. | **Raygui lifecycle quirk, not an mtc defect.** Workaround: configure styles on the first draw, after the window exists. Documented in `ui/draw.mt`. |
 | 5 | Raygui's default font is ASCII. A non-ASCII byte in `GuiStatusBar` (`·`, `—`) indexes past the glyph table and segfaults. | **Crash.** The first status line used typographic punctuation. | **Raygui/raylib font limitation, mitigated in 0.2.0.** The navigator loads a 20-pixel Inter/DejaVu atlas with Vietnamese coverage and registers it with `GuiSetFont`; the status bar no longer uses the 10-pixel ASCII bitmap. The remaining labels stay ASCII. |
 | 6 | `std.app.latch_input` latches a fixed movement set; the viewer also needs Home/End/Page, F1, F12, and M. | Low. The module documents the latch as game-specific. | **By design.** The viewer's `latch` calls `std.app.latch_input` and adds its keys. |
-| 7 | `std.path.extension` returns the leading dot (`".png"`), while the function name and the module summary do not say so. The first extension filter compared `"png"` and silently found no images. | Low; a one-line discoverability trap. | **Docs gap, no code change.** The viewer strips the dot before matching. |
+| 7 | `std.path.extension` returns the leading dot (`".png"`), while the function name and the module summary do not say so. The first extension filter compared `"png"` and silently found no images. | Low; a one-line discoverability trap. | **Docs gap, fixed in 0.29.8.** `std.path.extension` now documents the leading dot; the viewer strips the dot before matching. |
 | 8 | The vendored raylib build defined only `PLATFORM_DESKTOP_GLFW` and `GRAPHICS_API_OPENGL_43`, so raylib's `config.h` kept JPEG, TGA, PSD, HDR, KTX, ASTC, PKM, and PVR disabled by default. `std.raylib.load_image` returned a 0x0 image for every JPEG. | **Blocking for real photo folders.** Veil advertised JPEG support and showed NO PREVIEW for every ordinary photo. | **Fixed in 0.29.6.** `prepare_vendored_raylib` defines `SUPPORT_FILEFORMAT_{TGA,JPG,PSD,HDR,KTX,ASTC,PKM,PVR}=1`. Regression: `test/mt/raylib_image_test.mt` loads an embedded JPEG. |
 | 9 | `fs.list_entries` validated every name and failed the whole directory on the first non-UTF-8 name. A single `0xFF` byte in a filename made a folder unreadable. | **Blocking for free folder navigation.** A system browser would refuse a folder because of one file it cannot represent as text. | **Fixed in 0.29.7.** `list_entries_lossy` skips such names and counts them in `Entries.skipped_non_utf8`; strict `list_entries` keeps its contract. Regression: `test/mt/fs_test.mt` creates a raw `0xFF` name through C stdio and checks both modes. |
 | 10 | `values[i]` on a `ref[array[T, N]]` typed as the whole array, emitted only a strict-types warning in `mtc check`, and failed in C with `memcpy(values[0], ...)`. | **Silent miscompile trap.** The natural spelling passed the front-end gate and produced invalid C. | **Fixed in 0.29.7.** The semantic analyzer reports `ref cannot be indexed directly; use read(ref)[index]`. Regression: `test/mt/diagnostics/ref_array_index.mt` plus the positive `test/mt/ref_array_test.mt`. |
@@ -26,8 +27,8 @@ pinned here. Nothing is forked or vendored into the app.
 
 ### Browsing pass
 
-The navigator implementation found one more compiler diagnostic gap, two
-library traps, and one app bug:
+The navigator implementation sharpened finding 11 and exposed two more library
+traps and one app bug:
 
 - **Resolved in 0.29.8: `ref[str_buffer[N]]` methods.** Calling `label.assign`
   or `label.append` through a `ref[str_buffer[N]]` parameter used to emit
@@ -45,6 +46,9 @@ library traps, and one app bug:
   bug, not an mtc defect.
 
 ## Repros
+
+The seven fixed defects have reproductions below; the remaining workarounds are
+listed at the end.
 
 ### 1. `std.fs` on an installed compiler
 
@@ -102,7 +106,7 @@ The build failed in the C compiler with
 `implicit declaration of function 'std_fmt_append_int'`.
 `mtc test` failed the same way on any test that used the sink.
 
-### 4. JPEG on the vendored raylib build
+### 8. JPEG on the vendored raylib build
 
 ```milk-tea
 import std.raylib as rl

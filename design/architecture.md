@@ -10,7 +10,7 @@ general image framework.
 - `std.app` for the window, fixed timestep, input latch, and smoke harness.
 - `std.raylib` for window, textures, drawing, and screenshots.
 - `std.raygui` for the panel, status bar, and reveal-lease progress bar.
-- `std.fs` / `std.path` for the top-level folder scan.
+- `std.fs` / `std.path` for the immediate and recursive folder scans.
 - No Python at runtime. The design and demo-image scripts are dev tools only.
 
 The compiler pin lives in `toolchain.env`. Veil is a first-party dogfooding
@@ -114,9 +114,9 @@ showing a stale texture. Both weaken the model. Veil stays synchronous:
 - a reveal decodes on the reveal-down step, so the first revealed frame is correct;
 - a slow decode stalls one frame rather than showing the wrong pixels.
 
-The trade-off is a visible hitch on very large images. v0.2 accepts it; a future
-version could use a worker that returns only the **mosaic** and never exposes the
-full image to the UI process.
+The trade-off is a visible hitch on very large images. Veil accepts it; a
+future version could use a worker that returns only the **mosaic** and never
+exposes the full image to the UI process.
 
 ## Why no disk cache
 
@@ -213,7 +213,8 @@ path that creates a full texture.
   PANIC only in the navigator.
 - **Navigator:** full-width list under the top bar, breadcrumb, `..`, directory
   rows, image rows, scrollbar, empty state, inline error.
-- **Left rail (viewer):** up to five mosaic thumbnails, index labels, scrollbar.
+- **Left rail (viewer):** as many mosaic thumbnails as fit (five at the default
+  800-pixel height), index labels, scrollbar.
 - **Centre:** focused mosaic or the transient full image, through the focus lens
   only above 1x, with a VEILED/REVEALED badge and a decode-failure badge.
 - **Bottom:** status bar, the reveal-lease progress bar, and the lens zoom. The
