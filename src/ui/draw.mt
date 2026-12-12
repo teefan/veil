@@ -415,18 +415,34 @@ function draw_top(
     )
     rl.draw_text("VEIL", 20, 13, 30, theme.ACCENT)
     let word_width = rl.measure_text("VEIL", 30)
-    rl.draw_text(
-        "PRIVACY IMAGE VIEWER",
-        20 + word_width + 14,
-        26,
-        10,
-        theme.MUTED,
+    # On a narrow top bar the decorative subtitle yields its space to the mode
+    # button, keeping EXPLORE/VIEWER clear of PREV.
+    let compact_top = screen.width < 900
+    var mode_x = 20 + word_width + 14
+    if not compact_top:
+        rl.draw_text(
+            "PRIVACY IMAGE VIEWER",
+            20 + word_width + 14,
+            26,
+            10,
+            theme.MUTED,
+        )
+        mode_x += rl.measure_text("PRIVACY IMAGE VIEWER", 10) + 14
+    let mode_rect = rl.Rectangle(
+        x = float<-mode_x,
+        y = 12.0,
+        width = 96.0,
+        height = 32.0,
     )
+    let show_mode = not browse_mode or viewer.image_count() > 0
+    let mode_label = if browse_mode: "VIEWER" else: "EXPLORE"
 
     var hint = "HOLD SPACE / RIGHT-CLICK TO REVEAL | ESC PANIC"
     var hint_color = theme.MUTED
     if browse_mode:
-        hint = "UP/DOWN SELECT | ENTER OPEN | BACKSPACE UP | TAB VIEWER"
+        hint = "UP/DOWN SELECT | ENTER OPEN"
+        if viewer.image_count() > 0:
+            hint = "UP/DOWN SELECT | ENTER OPEN | TAB VIEWER"
     else if viewer.reveal.revealed:
         hint = "REVEALED | SCROLL TO ZOOM | RELEASE TO VEIL"
         hint_color = theme.ACCENT
@@ -457,8 +473,16 @@ function draw_top(
     )
 
     let hint_right = if browse_mode: int<-panic_rect.x - 12 else: int<-prev_rect.x - 12
-    if hint_x > 270 and hint_x + hint_width < hint_right:
+    let hint_left = if show_mode: int<-mode_rect.x + 96 + 6 else: 270
+    if hint_x > hint_left and hint_x + hint_width < hint_right:
         rl.draw_text(hint, hint_x, 18, 20, hint_color)
+
+    if show_mode and command_button(mode_rect, mode_label, pointer, clicked, false):
+        if browse_mode:
+            let _ = viewer.enter_viewer()
+        else if viewer.can_change_folder():
+            viewer.enter_browse()
+            viewer.browse_ensure_visible(screen.browse_rows)
 
     if not browse_mode:
         if (

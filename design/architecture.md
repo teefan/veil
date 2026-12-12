@@ -210,8 +210,9 @@ path that creates a full texture.
 
 ## UI layout
 
-- **Top bar:** wordmark, mode-specific hint, PREV/NEXT/M/PANIC in the viewer;
-  PANIC only in the navigator.
+- **Top bar:** wordmark, mode-specific hint, EXPLORE/PREV/NEXT/M/PANIC in the
+  viewer; VIEWER and PANIC in the navigator, with VIEWER hidden when the folder
+  has no images.
 - **Navigator:** full-width list under the top bar, breadcrumb, counts/skip
   line, inline error, `..`, directory rows with drawn folder icons, image rows
   with drawn picture icons, scrollbar, and empty state.
@@ -247,8 +248,8 @@ tour able to click buttons without moving the OS pointer.
 - `scripts/ui-tour.sh` — hidden-window screenshots, focus-lens zoom, decoy screen
   and both return gestures, lease, exit-while-revealed, panic, broken image,
   navigator start/open/up, empty folder, `--root` clamp, outside-root symlink,
-  double-click, held Up/Down repeat, navigator help/decoy, file argument,
-  navigator panic, recursive subtree/navigation, and a 1,800-frame
+  double-click, held Up/Down repeat, top-bar mode toggle, navigator help/decoy,
+  file argument, navigator panic, recursive subtree/navigation, and a 1,800-frame
   texture-lifetime soak.
 
 The pure tests never open a window. The tour is the only test that touches the

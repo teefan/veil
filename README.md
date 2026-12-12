@@ -6,8 +6,9 @@ Space or the right mouse button.**
 Veil opens a folder from the command line (or the current directory) and shows its
 images as low-resolution duotone mosaics. Hold **Space** or the **right mouse
 button** to reveal the focused image; release and it is unloaded again. A folder
-with no images, or **Tab**, opens the full-window folder navigator; empty folders
-are a real screen, not an error. **`--recursive`** folds supported images from
+with no images, or **Tab** / the **EXPLORE** button, opens the full-window folder
+navigator; **Tab** / **VIEWER** returns. Empty folders are a real screen, not an
+error. **`--recursive`** folds supported images from
 subfolders into the same filmstrip, while the navigator still walks one folder at
 a time. **Esc** (or **F12**) is a panic quit: it hides the window, drops every
 texture, and exits.
@@ -177,7 +178,7 @@ parent folder with that image focused. A file that fails to decode shows
 | **M** | Cycle mosaic strength: 8 / 16 / 24 / 32 / 48. |
 | **F1** | Toggle help. Click anywhere to close. |
 | **Esc / F12** | **PANIC**: hide the window, wipe textures, quit. |
-| Top bar **PREV / NEXT / M / PANIC** | Same actions with the mouse. |
+| Top bar **EXPLORE / PREV / NEXT / M / PANIC** | Same actions with the mouse; EXPLORE opens the folder navigator. |
 
 ### Navigator
 
@@ -191,6 +192,7 @@ parent folder with that image focused. A file that fails to decode shows
 | **Mouse wheel** | Move one row. |
 | **Click a row** | Select it. A second click within 0.4 s opens it. |
 | **TAB** | Return to the viewer (the reveal requires a fresh press). |
+| Top bar **VIEWER / PANIC** | Return to the viewer / panic quit. |
 | **D** | Show the decoy screen. |
 | **F1 / Esc / F12** | Help / panic / panic. |
 
@@ -299,8 +301,8 @@ pointer is never read. It covers:
 9. a folder with no images opening in the navigator, opening/going up, Tab to the
    viewer, and revealing from there;
 10. an empty folder, `--root` clamping, a symlink outside the root, a
-    double-click open, held Up/Down repeat, the navigator help and decoy, a file
-    argument, and panic from the navigator;
+    double-click open, held Up/Down repeat, the top-bar mode toggle, the
+    navigator help and decoy, a file argument, and panic from the navigator;
 11. a recursive filmstrip that skips a hidden image, an outside-root symlink,
     and a symlink loop, plus a recursive folder change that keeps the flag;
 12. a 1,800-frame reveal/navigation soak.
@@ -378,8 +380,8 @@ for repros and regressions.
 - [x] Folder navigator: free navigation, `--root`, Tab folder list, Unicode names
 - [x] Optional recursive folder mode behind `--recursive`
 - [x] Navigator chrome pass: long breadcrumbs, skip/error lines, centered empty
-      state, drawn row icons, plain panel frames, held-key repeat, and a 640x480
-      help layout
+      state, drawn row icons, plain panel frames, held-key repeat, top-bar mode
+      toggle, and a 640x480 help layout
 - [ ] Manual usability pass on a real photo library
 - [ ] Optional per-image "safe" marker that never reveals (e.g. skip on hold)
 - [ ] A real Raygui font if non-ASCII labels beyond the navigator are needed

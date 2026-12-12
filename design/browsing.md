@@ -189,7 +189,9 @@ of browse mode:
 - **No image thumbnails in the navigator v1.** Rows stay text-only so browsing
   decodes no pixels at all. A mosaic column is a later option.
 - **Top bar:** the viewer's PREV/NEXT/M buttons are hidden in browse mode. The
-  PANIC button remains, and the hint changes to the navigator keys.
+  VIEWER and PANIC buttons remain, and the hint changes to the navigator keys.
+  VIEWER is hidden when the folder has no images; the viewer side gets an
+  EXPLORE button in the same position.
 - **Decoy:** `D` enters the decoy from either mode; the pane click remains the
   viewer gesture. Entering drops every texture as today. Returning restores the
   current mode; `ensure_mosaics` runs only in the viewer.
@@ -333,6 +335,7 @@ Pure tests:
    balance, and no old mosaic survives.
 8b. A held Up/Down repeats the navigator selection; the smoke pins
     `browse_row=4` after the hold.
+8c. The top-bar EXPLORE/VIEWER button round-trips between the two modes.
 9. A `Ảnh Việt` folder renders and produces a screenshot without a crash.
 10. Decoy and panic from the navigator.
 11. Extend the soak to alternate viewer/navigator/folder changes.

@@ -177,6 +177,12 @@ BROWSE_REPEAT="2 key down 1;40 key down 0;42 shot $TARGET/browse-repeat.png"
 run_case browse_repeat 44 "$BROWSE_REPEAT" --browse "$NAV/root"
 expect_line browse_repeat "browse_row=4"
 
+# 13c. The top-bar mode button toggles viewer -> navigator -> viewer.
+MODE_TOGGLE="2 move 300 28;2 left 1;3 left 0;6 shot $TARGET/mode-browse.png"
+MODE_TOGGLE="$MODE_TOGGLE;8 move 300 28;8 left 1;9 left 0;12 shot $TARGET/mode-viewer.png"
+run_case mode_toggle 14 "$MODE_TOGGLE" "$FIXTURES"
+expect_line mode_toggle "browse_row=1"
+
 # 14. The navigator help page and the decoy screen.
 BROWSE_HELP="2 key f1 1;3 key f1 0;5 shot $TARGET/browse-help.png"
 BROWSE_HELP="$BROWSE_HELP;7 key f1 1;8 key f1 0;10 key d 1;11 key d 0"
