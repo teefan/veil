@@ -5,9 +5,10 @@ Space or the right mouse button.**
 
 Veil opens a folder from the command line (or the current directory) and shows its
 images as low-resolution duotone mosaics. Hold **Space** or the **right mouse
-button** to reveal the focused image; release and it is unloaded again. A folder
-with no images, or **Tab** / the **EXPLORE** button, opens the full-window folder
-navigator; **Tab** / **VIEWER** returns. Empty folders are a real screen, not an
+button** to resolve the focused image from its mosaic to full sharpness over 1.5
+seconds; releasing veils it instantly. A folder with no images, or **Tab** / the
+**EXPLORE** button, opens the full-window folder navigator; **Tab** / **VIEWER**
+returns. Empty folders are a real screen, not an
 error. **`--recursive`** folds supported images from
 subfolders into the same filmstrip, while the navigator still walks one folder at
 a time. **Esc** (or **F12**) is a panic quit: it hides the window, drops every
@@ -38,7 +39,16 @@ carried over when the folder changes.*
 texture. The filmstrip stays mosaicked. At 1x the whole photo is sharp; scrolling
 raises a magnifier lens around the pointer, and the photo outside the lens stays
 sharp. Releasing the hold, losing focus, or spending the reveal lease unloads the
-full texture.*
+full texture immediately.*
+
+![Veil, mid-reveal dissolve](docs/reveal-mid.png)
+
+*The reveal is a 1.5-second dissolve, not a pop. The exact duotone mosaic breaks
+up tile by tile in a stable pseudo-random order while the full image behind it
+refines from the mosaic's block grid to one cell per screen pixel. Tiles fade in
+place rather than cross-fading all at once; once they are gone, the block grid
+keeps refining to sharp. A shader failure falls back to a plain fade to the
+sharp image.*
 
 ![Veil, focus lens zoomed](docs/zoom.png)
 
@@ -77,6 +87,10 @@ The consequences shape the whole app:
 
 - **Hold, not toggle.** A toggle stays revealed when you walk away. A hold
   collapses the instant you let go.
+- **The reveal resolves, the hide snaps.** A deliberate hold fades the mosaic
+  into the photo over 1.5 seconds, so the reveal has a readable threshold instead
+  of a jarring pop. Releasing or losing focus still unloads the full texture in
+  the same fixed step; the animation never delays the veil.
 - **Only the focused image reveals.** Revealing a whole grid at once defeats the
   browsing model and increases the blast radius of a stray key press.
 - **Navigation is ignored while revealed.** A held Space or right button plus an
@@ -86,14 +100,14 @@ The consequences shape the whole app:
 - **The reveal lease is capped** (default 3 minutes). An interruption cannot
   leave the image up indefinitely. `--reveal-seconds 0` disables the cap for a
   trusted session.
-- **The focus lens is a magnifier over the sharp photo.** At 1x the whole
-  revealed photo is sharp. Above 1x the wheel magnifies a circular lens around
-  the pointer, with a subtle barrel warp inside and an embossed metallic rim; the
-  photo outside the lens stays sharp, so the lens reads as glass rather than a
-  second image. The sharp pixels come from the one full texture. When the source
-  still has more pixels than the screen, the lens samples it directly; past
-  native density it switches to a Lanczos3 resample by default (bicubic is a
-  compile-time alternative), never an AI guess.
+- **The focus lens is a magnifier over the sharp photo.** After the 1.5-second
+  dissolve, the whole revealed photo is sharp. Above 1x the wheel magnifies a
+  circular lens around the pointer, with a subtle barrel warp inside and an
+  embossed metallic rim; the photo outside the lens stays sharp, so the lens
+  reads as glass rather than a second image. The sharp pixels come from the one
+  full texture. When the source still has more pixels than the screen, the lens
+  samples it directly; past native density it switches to a Lanczos3 resample by
+  default (bicubic is a compile-time alternative), never an AI guess.
 - **Tone-mapped, not just downscaled.** Every mosaic pixel is quantized onto a
   fixed five-tone teal/cream ramp. Colour, skin tone, text edges, and smooth
   gradients do not survive; composition still reads.
@@ -164,12 +178,12 @@ parent folder with that image focused. A file that fails to decode shows
 
 | Input | Action |
 |---|---|
-| **Hold Space / right mouse** | Reveal the focused image. Release to veil. |
+| **Hold Space / right mouse** | Resolve the focused image from mosaic to sharp over 1.5 s. Release to veil instantly. |
 | **Left / Right** | Previous / next image. Hold to repeat. |
 | **Up / Down** | Previous / next image. Hold to repeat. |
 | **Home / End** | First / last image. |
 | **Page Up / Page Down** | Jump 10 images. |
-| **Mouse wheel** | Previous / next. While revealed: zoom the lens (1x = full image). |
+| **Mouse wheel** | Previous / next. While revealed: zoom the lens after the dissolve (1x = full image). |
 | **Click a filmstrip item** | Focus it. |
 | **Click the photo pane** | Show the decoy terminal screen. |
 | **D** | Show the decoy from any viewer state. |
@@ -252,13 +266,13 @@ memory matters.
 | `src/media/mosaics.mt` | Bounded LRU of tiny mosaic textures |
 | `src/media/reveal_image.mt` | The transient full image and its lifetime |
 | `src/ui/layout.mt` | Top bar, rail, pane, footer, navigator row geometry |
-| `src/ui/draw.mt` | Frame composition, focus lens, top/bottom bars, help, screenshots |
+| `src/ui/draw.mt` | Frame composition, 1.5 s reveal dissolve, focus lens, top/bottom bars, help, screenshots |
 | `src/ui/browse.mt` | Navigator list, breadcrumb, empty state, inline errors |
 | `src/ui/font.mt` | Unicode font loading, measured names, and the Raygui font |
 | `src/ui/theme.mt` | Shared palette and plain panel frame |
 | `src/ui/decoy.mt` | The fake terminal screen and its animation |
 | `src/ui/script.mt` | Hidden-window scripted input and screenshot driver |
-| `tests/` | 7 files / 54 pure and in-language tests |
+| `tests/` | 7 files / 56 pure and in-language tests |
 | `design/privacy-model.md` | Threat model, guarantees, non-goals, texture audit |
 | `design/architecture.md` | Layers, data flow, why no shader cache, testing |
 | `design/browsing.md` | The folder-navigator design and verified upstream notes |
@@ -290,9 +304,10 @@ The tour sets `MT_VEIL_UI_SCRIPT` and `MT_VEIL_SMOKE_FRAMES`; the app sets
 `FLAG_WINDOW_HIDDEN` before `std.app.run`, so no window is mapped and the OS
 pointer is never read. It covers:
 
-1. veiled, revealed, re-veiled, next, and help screenshots;
+1. veiled, resolved, re-veiled, next, and help screenshots, plus a dissolve case
+   that captures the mosaic leaving and the block grid refining;
 2. a right-mouse-button reveal hold;
-3. a focus-lens zoom and reset with the wheel;
+3. a focus-lens zoom and reset with the wheel after the dissolve;
 4. the decoy screen and both return gestures (double right-click and double Space);
 5. a lease expiry while Space is still held;
 6. leaving the window while Space is held (the final unload in `finish`);
@@ -313,13 +328,13 @@ write the window-state file, so the tour is deterministic.
 A headless run prints one line and exits 0:
 
 ```text
-veil smoke: frames=1800 full_loads=... full_unloads=... failures=... mosaics_before_release=... full_before_release=... images=... lens=... browse_row=...
+veil smoke: frames=1800 full_loads=... full_unloads=... failures=... mosaics_before_release=... full_before_release=... images=... lens=... dissolve=... browse_row=...
 ```
 
 The tour fails if `full_loads != full_unloads` or a full texture survives a
 panic. The recursive cases also pin the final `images=` count, the zoom case
-pins `lens=1`, so a shader compile failure cannot pass silently, and the held
-navigator case pins `browse_row=4`.
+pins `lens=1`, the dissolve case pins `dissolve=1` so a shader compile failure
+cannot pass silently, and the held navigator case pins `browse_row=4`.
 
 ## Dogfooding Milk Tea
 
@@ -387,6 +402,8 @@ for repros and regressions.
 - [x] Navigator chrome pass: long breadcrumbs, skip/error lines, centered empty
       state, drawn row icons, plain panel frames, held-key repeat, top-bar mode
       toggle, and a 640x480 help layout
+- [x] 1.5 s reveal dissolve: per-tile mosaic breakup plus a block grid that
+      resolves to sharp; hiding stays immediate
 - [ ] Manual usability pass on a real photo library
 - [ ] Optional per-image "safe" marker that never reveals (e.g. skip on hold)
 - [ ] A real Raygui font if non-ASCII labels beyond the navigator are needed

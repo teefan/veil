@@ -10,7 +10,8 @@ states the guarantee, the threat model, and the places where the guarantee stops
 > into a texture only while the reveal input (Space or the right mouse button) is
 > held, and that texture is unloaded on release, focus loss, lease expiry, folder
 > change, or panic. The magnifier lens samples that one texture and creates no
-> derived copy.
+> derived copy. The reveal resolves from the mosaic over 1.5 seconds; the veil is
+> immediate.
 
 The guarantee is architectural, not a setting. There is no "show all" mode and
 no thumbnail cache on disk. The only on-disk value is the four-integer window
@@ -77,6 +78,12 @@ Rules:
   walks away. A hold is reflexive to release. Space and the right mouse button are
   equivalent holds; releasing either one releases the boolean the state machine
   sees.
+- **The reveal is a dissolve; the veil is instant.** The held image resolves from
+  the exact veiled mosaic over 1.5 seconds: the mosaic's tiles fade in a stable
+  pseudo-random order while the full texture behind them refines from the mosaic
+  grid to screen-sharp. The animation only runs while the full texture is already
+  resident for a deliberate hold; it never delays an unload. Releasing, losing
+  focus, or lease expiry veils the image in the same fixed step.
 - **Only the focused image reveals.** The filmstrip stays mosaicked. Revealing
   the whole folder would defeat the browsing model.
 - **Navigation is disabled while revealed.** Otherwise a held reveal input plus
@@ -95,7 +102,8 @@ Rules:
 
 ## The focus lens
 
-At 1x, holding the reveal shows the whole photo sharp. Raising the wheel above
+At 1x, once the 1.5-second dissolve finishes, holding the reveal shows the whole
+photo sharp. Raising the wheel above
 1x activates one fragment shader: the pointer becomes the centre of a circular
 magnifier, the lens magnifies from just above 1x up to 3x (a wheel notch is
 0.25x) with a subtle barrel warp, and the photo outside the lens stays sharp.
@@ -216,6 +224,7 @@ a 16-pixel duotone mosaic, do not open that folder in Veil.
 | Exit | 0 | 0 |
 
 The hidden-window smoke prints `full_loads`, `full_unloads`,
-`mosaics_before_release`, `full_before_release`, `lens`, and `browse_row`; the UI
+`mosaics_before_release`, `full_before_release`, `lens`, `dissolve`, and
+`browse_row`; the UI
 tour fails if the full loads and unloads do not balance, a full texture survives
-a panic, or the zoom case could not compile the lens shader.
+a panic, or the zoom/dissolve cases could not compile their shaders.

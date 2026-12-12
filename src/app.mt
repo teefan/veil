@@ -722,6 +722,7 @@ public function finish(app: ref[App], headless_frames: int) -> int:
     let image_count = app.viewer.image_count()
     let browse_row = app.viewer.browse_selected
     let lens_valid = ui.lens_valid()
+    let dissolve_valid = ui.dissolve_valid()
     app.full_image.release()
     app.mosaic_cache.release()
     app.viewer.release()
@@ -732,7 +733,7 @@ public function finish(app: ref[App], headless_frames: int) -> int:
     let unload_count = app.full_image.unload_count
     if headless_frames > 0:
         io.print_format(
-            "veil smoke: frames=%d full_loads=%d full_unloads=%d failures=%d mosaics_before_release=%d full_before_release=%d images=%d lens=%d browse_row=%d\n",
+            "veil smoke: frames=%d full_loads=%d full_unloads=%d failures=%d mosaics_before_release=%d full_before_release=%d images=%d lens=%d dissolve=%d browse_row=%d\n",
             headless_frames,
             load_count,
             unload_count,
@@ -741,6 +742,7 @@ public function finish(app: ref[App], headless_frames: int) -> int:
             full_live_count,
             image_count,
             if lens_valid: 1 else: 0,
+            if dissolve_valid: 1 else: 0,
             browse_row,
         )
         if load_count != unload_count:

@@ -58,6 +58,20 @@ const LENS_UPSCALER: int = LENS_FILTER_LANCZOS3
 # lint: ignore(line-too-long)
 const LENS_FRAGMENT_SHADER: cstr = c"#version 330\nin vec2 fragTexCoord;\nout vec4 finalColor;\nuniform sampler2D texture0;\nuniform vec2 imageSize;\nuniform vec2 lensOrigin;\nuniform vec2 lensSize;\nuniform vec2 lensCenter;\nuniform float lensRadius;\nuniform float lensFeather;\nuniform float lensZoom;\nuniform int lensFilter;\n\nconst float LENS_BARREL = 0.22;\n\nvec4 cubic(float v) {\n    vec4 n = vec4(1.0, 2.0, 3.0, 4.0) - v;\n    vec4 s = n * n * n;\n    float x = s.x;\n    float y = s.y - 4.0 * s.x;\n    float z = s.z - 4.0 * s.y + 6.0 * s.x;\n    float w = 6.0 - x - y - z;\n    return vec4(x, y, z, w) * (1.0 / 6.0);\n}\n\nvec3 textureBicubic(sampler2D tex, vec2 uv, vec2 texSize) {\n    vec2 texel = 1.0 / texSize;\n    uv = uv * texSize - 0.5;\n    vec2 f = fract(uv);\n    uv -= f;\n    vec4 xc = cubic(f.x);\n    vec4 yc = cubic(f.y);\n    vec4 c = uv.xxyy + vec4(-0.5, 1.5, -0.5, 1.5);\n    vec4 s = vec4(xc.xz + xc.yw, yc.xz + yc.yw);\n    vec4 offset = c + vec4(xc.yw, yc.yw) / s;\n    offset = clamp(offset * texel.xxyy, vec4(0.0), vec4(1.0));\n    vec4 s0 = texture(tex, offset.xz);\n    vec4 s1 = texture(tex, offset.yz);\n    vec4 s2 = texture(tex, offset.xw);\n    vec4 s3 = texture(tex, offset.yw);\n    float sx = s.x / (s.x + s.y);\n    float sy = s.z / (s.z + s.w);\n    return mix(mix(s3, s2, sx), mix(s1, s0, sx), sy).rgb;\n}\n\nfloat sinc(float x) {\n    if (abs(x) < 0.0001) {\n        return 1.0;\n    }\n    float pix = 3.14159265 * x;\n    return sin(pix) / pix;\n}\n\nfloat lanczos3(float x) {\n    float ax = abs(x);\n    if (ax >= 3.0) {\n        return 0.0;\n    }\n    return sinc(x) * sinc(x / 3.0);\n}\n\nvec3 textureLanczos3(sampler2D tex, vec2 uv, vec2 texSize) {\n    vec2 texel = 1.0 / texSize;\n    vec2 coord = uv * texSize;\n    vec2 base = floor(coord);\n    vec2 f = coord - base;\n    vec3 sum = vec3(0.0);\n    float total = 0.0;\n    for (int j = -3; j <= 3; ++j) {\n        float wy = lanczos3(float(j) + 0.5 - f.y);\n        for (int i = -3; i <= 3; ++i) {\n            float wx = lanczos3(float(i) + 0.5 - f.x);\n            float w = wx * wy;\n            vec2 suv = clamp((base + vec2(float(i), float(j)) + 0.5) * texel, vec2(0.0), vec2(1.0));\n            sum += texture(tex, suv).rgb * w;\n            total += w;\n        }\n    }\n    return clamp(sum / total, vec3(0.0), vec3(1.0));\n}\n\nvoid main() {\n    vec2 uv = fragTexCoord;\n    vec2 screen = lensOrigin + uv * lensSize;\n    vec2 center = (lensCenter - lensOrigin) / lensSize;\n    float radial = clamp(distance(screen, lensCenter) / lensRadius, 0.0, 1.0);\n    float bulge = 1.0 + LENS_BARREL * radial * radial;\n    vec2 lens = clamp(center + (uv - center) * bulge / lensZoom, vec2(0.0), vec2(1.0));\n    float sourcePerPixel = (imageSize.x / lensSize.x) / lensZoom;\n    vec3 magnified;\n    if (sourcePerPixel < 1.0) {\n        if (lensFilter == 1) {\n            magnified = textureLanczos3(texture0, lens, imageSize);\n        } else {\n            magnified = textureBicubic(texture0, lens, imageSize);\n        }\n    } else {\n        magnified = texture(texture0, lens).rgb;\n    }\n    vec3 plain = texture(texture0, uv).rgb;\n    float mask = smoothstep(lensRadius - lensFeather, lensRadius, distance(screen, lensCenter));\n    finalColor = vec4(mix(magnified, plain, mask), 1.0);\n}\n"
 
+## The reveal dissolve: the full texture is sampled on a cell grid that refines
+## from the mosaic's cell count to one cell per screen pixel.  Four taps per
+## cell keep the early blocks stable instead of point-sampling noise.  The exact
+## CPU mosaic is drawn over this by `draw_dissolve_tiles` and leaves tile by
+## tile, so the sharp photo is already underneath as the mosaic breaks up.
+# lint: ignore(line-too-long)
+const DISSOLVE_FRAGMENT_SHADER: cstr = c"#version 330\nin vec2 fragTexCoord;\nout vec4 finalColor;\nuniform sampler2D texture0;\nuniform vec2 mosaicCells;\nuniform vec2 sharpCells;\nuniform float progress;\n\nvec3 cellAverage(vec2 uv, vec2 cells) {\n    vec2 cell = (floor(uv * cells) + 0.5) / cells;\n    vec2 span = 0.25 / cells;\n    vec2 lo = clamp(cell - span, vec2(0.0), vec2(1.0));\n    vec2 hi = clamp(cell + span, vec2(0.0), vec2(1.0));\n    vec3 a = texture(texture0, vec2(lo.x, lo.y)).rgb;\n    vec3 b = texture(texture0, vec2(hi.x, lo.y)).rgb;\n    vec3 c = texture(texture0, vec2(lo.x, hi.y)).rgb;\n    vec3 d = texture(texture0, vec2(hi.x, hi.y)).rgb;\n    return (a + b + c + d) * 0.25;\n}\n\nvoid main() {\n    float t = clamp(progress, 0.0, 1.0);\n    vec2 startBlocks = sharpCells / mosaicCells;\n    vec2 blocks = mix(startBlocks, vec2(1.0), t);\n    vec2 cells = sharpCells / max(blocks, vec2(1.0));\n    finalColor = vec4(cellAverage(fragTexCoord, cells), 1.0);\n}\n"
+
+## Tile dissolve timing: every mosaic texel leaves in a stable pseudo-random
+## order, fading over `DISSOLVE_TILE_FADE`.  All tiles are gone by
+## `DISSOLVE_TILE_END`, leaving the refining cell grid for the final third.
+const DISSOLVE_TILE_END: float = 0.60
+const DISSOLVE_TILE_FADE: float = 0.22
+
 
 struct LensShader:
     shader: rl.Shader
@@ -73,6 +87,19 @@ struct LensShader:
     filter_location: int
 
 var lens: LensShader
+
+
+## The reveal-dissolve shader.  A compile failure is cosmetic: the pane falls
+## back to the sharp image, and the mosaic tiles still fade tile by tile.
+struct DissolveShader:
+    shader: rl.Shader
+    ready: bool
+    valid: bool
+    mosaic_cells_location: int
+    sharp_cells_location: int
+    progress_location: int
+
+var dissolve: DissolveShader
 
 
 ## Install the dark Raygui theme once, before the window loop.
@@ -156,12 +183,35 @@ function ensure_lens_shader() -> bool:
     return true
 
 
-## Unload the lens shader at shutdown.  Called from `app.finish` so the GPU
-## program does not outlive the window.
+## Compile the reveal-dissolve shader on the first reveal.  A failure is
+## cosmetic: the caller draws the sharp image and the tiles still fade.
+function ensure_dissolve_shader() -> bool:
+    if dissolve.ready:
+        return dissolve.valid
+    dissolve.ready = true
+    dissolve.shader = rl.load_shader_from_memory(null, DISSOLVE_FRAGMENT_SHADER)
+    dissolve.valid = rl.is_shader_valid(dissolve.shader)
+    if not dissolve.valid:
+        return false
+    dissolve.mosaic_cells_location = rl.get_shader_location(
+        dissolve.shader, "mosaicCells"
+    )
+    dissolve.sharp_cells_location = rl.get_shader_location(
+        dissolve.shader, "sharpCells"
+    )
+    dissolve.progress_location = rl.get_shader_location(dissolve.shader, "progress")
+    return true
+
+
+## Unload both reveal shaders at shutdown.  Called from `app.finish` so no GPU
+## program outlives the window.
 public function release() -> void:
     if lens.ready and lens.valid:
         rl.unload_shader(lens.shader)
     lens = LensShader()
+    if dissolve.ready and dissolve.valid:
+        rl.unload_shader(dissolve.shader)
+    dissolve = DissolveShader()
     font.release()
 
 
@@ -169,6 +219,12 @@ public function release() -> void:
 ## so a shader regression fails the zoom tour instead of falling back silently.
 public function lens_valid() -> bool:
     return lens.ready and lens.valid
+
+
+## True when the reveal-dissolve shader compiled successfully.  The smoke line
+## reports it so the dissolve case pins the real effect, not a silent fallback.
+public function dissolve_valid() -> bool:
+    return dissolve.ready and dissolve.valid
 
 
 ## Draw the revealed image through the focus lens.  The circle follows the
@@ -321,6 +377,165 @@ function draw_lens(
     return true
 
 
+## A stable per-tile order for the dissolve.  No frame randomness, so a scripted
+## screenshot is reproducible and a tile cannot flicker between frames.
+function tile_threshold(column: int, row: int) -> float:
+    let mixed = (
+        column * 73
+        + row * 151
+        + column * row * 29
+        + column * column * 7
+        + row * row * 13
+    ) % 251
+    return mixed / 251.0
+
+
+## Draw the full image through the refining cell grid.  Returns false when the
+## shader is unavailable, so the caller can fall back to the sharp image.
+function draw_dissolve_photo(
+    full_image: ref[reveal_image.RevealImage],
+    mosaic_cells_x: int,
+    mosaic_cells_y: int,
+    fitted: rl.Rectangle,
+    progress: float,
+) -> bool:
+    if not ensure_dissolve_shader():
+        return false
+    let source = rl.Rectangle(
+        x = 0.0,
+        y = 0.0,
+        width = float<-full_image.texture.width,
+        height = float<-full_image.texture.height,
+    )
+    let mosaic_cells = rl.Vector2(
+        x = float<-mosaic_cells_x, y = float<-mosaic_cells_y
+    )
+    let sharp_cells = rl.Vector2(x = fitted.width, y = fitted.height)
+    rl.begin_shader_mode(dissolve.shader)
+    rl.set_shader_value(
+        dissolve.shader,
+        dissolve.mosaic_cells_location,
+        mosaic_cells,
+        int<-rl.ShaderUniformDataType.SHADER_UNIFORM_VEC2,
+    )
+    rl.set_shader_value(
+        dissolve.shader,
+        dissolve.sharp_cells_location,
+        sharp_cells,
+        int<-rl.ShaderUniformDataType.SHADER_UNIFORM_VEC2,
+    )
+    rl.set_shader_value(
+        dissolve.shader,
+        dissolve.progress_location,
+        progress,
+        int<-rl.ShaderUniformDataType.SHADER_UNIFORM_FLOAT,
+    )
+    rl.draw_texture_pro(
+        full_image.texture,
+        source,
+        fitted,
+        rl.Vector2(x = 0.0, y = 0.0),
+        0.0,
+        rl.WHITE,
+    )
+    rl.end_shader_mode()
+    return true
+
+
+## Draw the veiled mosaic one texel at a time.  Each tile leaves in a stable
+## pseudo-random order, fading in place, so the resolving image appears
+## underneath as the mosaic breaks up instead of through one global cross-fade.
+function draw_dissolve_tiles(
+    texture: rl.Texture2D,
+    fitted: rl.Rectangle,
+    progress: float,
+) -> void:
+    let columns = texture.width
+    let rows = texture.height
+    if columns <= 0 or rows <= 0 or fitted.width <= 0.0 or fitted.height <= 0.0:
+        return
+    let cell_width = fitted.width / columns
+    let cell_height = fitted.height / rows
+    let latest_start = DISSOLVE_TILE_END - DISSOLVE_TILE_FADE
+    for row in 0..rows:
+        for column in 0..columns:
+            let start = tile_threshold(column, row) * latest_start
+            var local = (progress - start) / DISSOLVE_TILE_FADE
+            if local >= 1.0:
+                continue
+            if local < 0.0:
+                local = 0.0
+            let alpha = ubyte<-(255.0 * (1.0 - local))
+            if alpha == 0:
+                continue
+            # Sample the texel centre (zero-size source) so the quad's UVs
+            # cannot bleed the neighbouring mosaic texel onto the tile edge.
+            let source = rl.Rectangle(
+                x = column + 0.5,
+                y = row + 0.5,
+                width = 0.0,
+                height = 0.0,
+            )
+            let dest = rl.Rectangle(
+                x = fitted.x + column * cell_width,
+                y = fitted.y + row * cell_height,
+                width = cell_width,
+                height = cell_height,
+            )
+            rl.draw_texture_pro(
+                texture,
+                source,
+                dest,
+                rl.Vector2(x = 0.0, y = 0.0),
+                0.0,
+                rl.Color(r = 255, g = 255, b = 255, a = alpha),
+            )
+
+
+## Compose the 1.5-second reveal: the full texture refines behind the exact
+## veiled mosaic, whose tiles then leave one by one.  A missing mosaic still
+## resolves from blocky to sharp; a shader failure still dissolves to sharp.
+function draw_dissolve(
+    full_image: ref[reveal_image.RevealImage],
+    mosaic_texture: Option[rl.Texture2D],
+    mosaic_dim: int,
+    fitted: rl.Rectangle,
+    progress: float,
+) -> void:
+    var mosaic_cells_x: int = 1
+    var mosaic_cells_y: int = 1
+    match mosaic_texture:
+        Option.some as texture:
+            mosaic_cells_x = texture.value.width
+            mosaic_cells_y = texture.value.height
+        Option.none:
+            let (width, height) = mosaic.mosaic_size(
+                full_image.source_width, full_image.source_height, mosaic_dim
+            )
+            mosaic_cells_x = width
+            mosaic_cells_y = height
+    if mosaic_cells_x < 1:
+        mosaic_cells_x = 1
+    if mosaic_cells_y < 1:
+        mosaic_cells_y = 1
+    if not draw_dissolve_photo(
+        full_image, mosaic_cells_x, mosaic_cells_y, fitted, progress
+    ):
+        draw_fit(
+            full_image.texture,
+            full_image.source_width,
+            full_image.source_height,
+            fitted,
+            0.0,
+            rl.WHITE,
+        )
+    match mosaic_texture:
+        Option.some as texture:
+            draw_dissolve_tiles(texture.value, fitted, progress)
+        Option.none:
+            pass
+
+
 public function draw_frame(
     viewer: ref[Viewer],
     cache: ref[mosaics.MosaicCache],
@@ -444,7 +659,10 @@ function draw_top(
         if viewer.image_count() > 0:
             hint = "UP/DOWN SELECT | ENTER OPEN | TAB VIEWER"
     else if viewer.reveal.revealed:
-        hint = "REVEALED | SCROLL TO ZOOM | RELEASE TO VEIL"
+        if viewer.reveal.reveal_progress() < 1.0:
+            hint = "REVEALING | RELEASE TO VEIL"
+        else:
+            hint = "REVEALED | SCROLL TO ZOOM | RELEASE TO VEIL"
         hint_color = theme.ACCENT
     else if viewer.reveal.locked and reveal_held:
         hint = match viewer.reveal.lock_reason:
@@ -645,22 +863,33 @@ function draw_pane(
     )
     rl.draw_rectangle_rec(inner_rect, theme.BACKGROUND)
     let revealed = viewer.reveal.revealed and full_image.loaded
+    var resolving = false
     if revealed:
-        if viewer.lens_active():
-            let fitted_rect = mosaic.fit_rect(
-                full_image.source_width,
-                full_image.source_height,
-                inner_rect.x,
-                inner_rect.y,
-                inner_rect.width,
-                inner_rect.height,
+        let progress = viewer.reveal.reveal_progress()
+        resolving = progress < 1.0
+        let fitted_rect = mosaic.fit_rect(
+            full_image.source_width,
+            full_image.source_height,
+            inner_rect.x,
+            inner_rect.y,
+            inner_rect.width,
+            inner_rect.height,
+        )
+        let fitted = rl.Rectangle(
+            x = fitted_rect.x,
+            y = fitted_rect.y,
+            width = fitted_rect.width,
+            height = fitted_rect.height,
+        )
+        if resolving:
+            draw_dissolve(
+                ref_of(full_image),
+                cache.texture_for(viewer.selected),
+                viewer.mosaic_dim,
+                fitted,
+                progress,
             )
-            let fitted = rl.Rectangle(
-                x = fitted_rect.x,
-                y = fitted_rect.y,
-                width = fitted_rect.width,
-                height = fitted_rect.height,
-            )
+        else if viewer.lens_active():
             if not draw_lens(
                 ref_of(full_image), fitted, pointer, viewer.reveal_zoom
             ):
@@ -701,6 +930,7 @@ function draw_pane(
 
     let border = if revealed: theme.ACCENT else: theme.LINE
     rl.draw_rectangle_lines_ex(screen.pane, 1.0, border)
+    let badge_text = if resolving: "REVEALING" else: "REVEALED"
     draw_badge(
         rl.Rectangle(
             x = screen.pane.x + 18.0,
@@ -708,7 +938,7 @@ function draw_pane(
             width = 108.0,
             height = 30.0,
         ),
-        if revealed: "REVEALED" else: "VEILED",
+        if revealed: badge_text else: "VEILED",
         if revealed: theme.ACCENT else: theme.MUTED,
     )
     if (
@@ -758,6 +988,7 @@ function draw_bottom(
     )
     var status: str_buffer[256]
     let revealed = viewer.reveal.revealed and not browse_mode
+    let resolving = revealed and viewer.reveal.reveal_progress() < 1.0
     if browse_mode:
         status.assign_format(f"#{viewer.folder.directory_count()} folders")
         status.append_format(f"  |  #{viewer.folder.image_count()} images")
@@ -768,13 +999,14 @@ function draw_bottom(
         if viewer.folder.recursive:
             status.append("  |  RECURSIVE")
         if revealed:
-            status.append_format(f"  |  #{viewer.current_extension()}  |  FULL")
+            status.append_format(f"  |  #{viewer.current_extension()}")
+            status.append(if resolving: "  |  RESOLVING" else: "  |  FULL")
             if viewer.reveal.limit_ticks > 0:
                 status.append_format("  |  lease ")
                 status.append_format(f"#{viewer.reveal.remaining_ticks() / 60.0:.1f}s")
             else:
                 status.append_format("  |  NO LEASE CAP")
-            if viewer.lens_active():
+            if viewer.lens_active() and not resolving:
                 status.append_format(f"  |  LENS #{viewer.reveal_zoom:.1f}x")
         else:
             status.append_format("  |  VEILED  |  mosaic ")
@@ -945,7 +1177,7 @@ function draw_help(screen: layout.Layout, browse_mode: bool) -> void:
             left_x,
             line_y,
             "SPACE / R-CLICK",
-            "reveal the focused image; release to veil",
+            "reveal; 1.5s dissolve; release to veil",
             body_size,
             description_offset,
         )

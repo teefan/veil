@@ -6,6 +6,10 @@
 ## fresh press.  The module is free of Raylib and file I/O so the rules can be
 ## tested without a window.
 ##
+## The reveal resolves from the mosaic over `REVEAL_ANIM_MS`; hiding is immediate.
+## `reveal_progress` exposes the dissolve clock so the UI never needs a second
+## timer that could disagree with the lease or the hold.
+##
 ## The caller maps a `show` to "load the full image" and a `hide` to "unload the
 ## full image".  The state machine never holds pixels; it only decides when the
 ## caller may.
@@ -26,8 +30,18 @@ public enum RevealLock: ubyte
     browse = 5
 
 ## The longest accepted reveal lease.  A day is already far beyond a viewing
-## session; the bound keeps `seconds * 60` from overflowing on a hostile value.
+## session; the bound keeps `seconds * TICKS_PER_SECOND` from overflowing on a
+## hostile value.
 public const MAX_REVEAL_SECONDS: int = 86400
+
+## Fixed steps per second.  The lease and the reveal dissolve both count fixed
+## steps, so animation timing is independent of the display refresh rate.
+public const TICKS_PER_SECOND: int = 60
+
+## How long the mosaic takes to resolve into the sharp photo.  Hiding stays
+## immediate; only the reveal is gradual.
+public const REVEAL_ANIM_MS: int = 1500
+public const REVEAL_ANIM_TICKS: int = REVEAL_ANIM_MS * TICKS_PER_SECOND / 1000
 
 ## The reveal state.
 ##
@@ -50,7 +64,7 @@ extending Reveal:
             seconds = 0
         if seconds > MAX_REVEAL_SECONDS:
             seconds = MAX_REVEAL_SECONDS
-        let limit: int = seconds * 60
+        let limit: int = seconds * TICKS_PER_SECOND
         return Reveal(
             revealed = false,
             ticks = 0,
@@ -126,6 +140,16 @@ extending Reveal:
         this.ticks = 0
         this.locked = true
         this.lock_reason = reason
+
+    ## Progress of the mosaic-to-photo dissolve, in [0, 1].  Zero on the reveal
+    ## step, one once the 1.5-second dissolve has finished.  A veiled reveal
+    ## reports one, so a caller never draws the dissolve outside a reveal.
+    public function reveal_progress() -> float:
+        if not this.revealed:
+            return 1.0
+        if this.ticks >= REVEAL_ANIM_TICKS:
+            return 1.0
+        return float<-this.ticks / float<-REVEAL_ANIM_TICKS
 
     ## Ticks left in the current lease.  A zero limit reports 0.
     public function remaining_ticks() -> int:

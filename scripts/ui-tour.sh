@@ -75,26 +75,41 @@ expect_line() {
     fi
 }
 
-# 1. The main tour: veiled, revealed, re-veiled, next, help.
+# 1. The main tour: veiled, resolved after the 1.5 s dissolve, re-veiled, next,
+#    help.
 TOUR="2 move 640 400;2 shot $TARGET/veiled.png"
-TOUR="$TOUR;4 key space 1;10 shot $TARGET/revealed.png"
-TOUR="$TOUR;12 key space 0;14 shot $TARGET/reveiled.png"
-TOUR="$TOUR;16 key right 1;17 key right 0;18 shot $TARGET/next.png"
-TOUR="$TOUR;20 key f1 1;21 key f1 0;22 shot $TARGET/help.png"
-TOUR="$TOUR;24 key f1 1;25 key f1 0"
-run_case tour 28 "$TOUR" "$FIXTURES"
+TOUR="$TOUR;4 key space 1;100 shot $TARGET/revealed.png"
+TOUR="$TOUR;104 key space 0;106 shot $TARGET/reveiled.png"
+TOUR="$TOUR;108 key right 1;109 key right 0;110 shot $TARGET/next.png"
+TOUR="$TOUR;112 key f1 1;113 key f1 0;114 shot $TARGET/help.png"
+TOUR="$TOUR;116 key f1 1;117 key f1 0"
+run_case tour 120 "$TOUR" "$FIXTURES"
 expect_line tour "full_loads=1 full_unloads=1 failures=0"
 expect_line tour "full_before_release=0"
+expect_line tour "dissolve=1"
+
+# 1b. The reveal dissolve: early, mid, late, and resolved screenshots.  The
+#     late frame documents that the grid is still refining near the 1.5 s mark.
+DISSOLVE="2 move 640 400;2 key space 1"
+DISSOLVE="$DISSOLVE;16 shot $TARGET/reveal-early.png"
+DISSOLVE="$DISSOLVE;46 shot $TARGET/reveal-mid.png"
+DISSOLVE="$DISSOLVE;76 shot $TARGET/reveal-late.png"
+DISSOLVE="$DISSOLVE;100 shot $TARGET/reveal-sharp.png"
+DISSOLVE="$DISSOLVE;104 key space 0"
+run_case dissolve 110 "$DISSOLVE" "$FIXTURES"
+expect_line dissolve "full_loads=1 full_unloads=1 failures=0"
+expect_line dissolve "dissolve=1"
 
 # 2. The right mouse button is an alternate reveal hold.
 RIGHT_HOLD="2 right 1;10 shot $TARGET/right-revealed.png;12 right 0"
 run_case right_hold 16 "$RIGHT_HOLD" "$FIXTURES"
 expect_line right_hold "full_loads=1 full_unloads=1 failures=0"
 
-# 3. The focus lens: wheel up zooms to 1.5x, wheel down resets; release unloads.
-ZOOM="2 key space 1;4 move 640 400;6 wheel 0 2;8 shot $TARGET/zoom.png"
-ZOOM="$ZOOM;10 wheel 0 -2;12 shot $TARGET/zoom-reset.png;14 key space 0"
-run_case zoom 18 "$ZOOM" "$FIXTURES"
+# 3. The focus lens: the dissolve resolves, then wheel up zooms to 1.5x and
+#    wheel down resets; release unloads.
+ZOOM="2 key space 1;4 move 640 400;96 wheel 0 2;100 shot $TARGET/zoom.png"
+ZOOM="$ZOOM;102 wheel 0 -2;104 shot $TARGET/zoom-reset.png;106 key space 0"
+run_case zoom 110 "$ZOOM" "$FIXTURES"
 expect_line zoom "full_loads=1 full_unloads=1 failures=0"
 expect_line zoom "lens=1"
 
@@ -265,7 +280,7 @@ print(f"soak ok: {loads} reveal(s), all unloaded")
 PY
 
 if [ "${VEIL_DOCS:-0}" = "1" ]; then
-    for shot in veiled revealed zoom decoy help lease no-preview browse browse-empty; do
+    for shot in veiled revealed reveal-mid zoom decoy help lease no-preview browse browse-empty; do
         install -m 644 "$TARGET/$shot.png" "$ROOT/docs/$shot.png"
     done
     echo "docs screenshots refreshed in $ROOT/docs"

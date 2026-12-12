@@ -114,6 +114,28 @@ function test_reveal_seconds_are_clamped() -> void:
 
 
 @[test]
+function test_reveal_dissolve_is_1500ms() -> void:
+    expect_eq(reveal.REVEAL_ANIM_MS, 1500)
+    expect_eq(reveal.REVEAL_ANIM_TICKS, 90)
+
+
+@[test]
+function test_reveal_progress_resolves_then_resets() -> void:
+    var state = reveal.Reveal.create(10)
+    # A veiled reveal is not mid-dissolve.
+    expect_eq(state.reveal_progress(), 1.0)
+    expect_eq(state.update(true, true), reveal.RevealChange.show)
+    expect_eq(state.reveal_progress(), 0.0)
+    state.ticks = reveal.REVEAL_ANIM_TICKS / 2
+    expect_eq(state.reveal_progress(), 0.5)
+    state.ticks = reveal.REVEAL_ANIM_TICKS - 1
+    expect_eq(state.update(true, true), reveal.RevealChange.none)
+    expect_eq(state.reveal_progress(), 1.0)
+    expect_eq(state.update(false, true), reveal.RevealChange.hide)
+    expect_eq(state.reveal_progress(), 1.0)
+
+
+@[test]
 function test_remaining_fraction_counts_down() -> void:
     var state = reveal.Reveal.create(2)
     state.limit_ticks = 4
