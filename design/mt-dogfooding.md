@@ -1,6 +1,6 @@
 # Milk Tea dogfooding - Veil
 
-**Date:** 2026-12-12 · **Toolchain:** `mtc 0.30.2` (`mt-lang` commit `a60834d1`)
+**Date:** 2026-12-12 · **Toolchain:** `mtc 0.30.3` (`mt-lang` commit `efe64404`)
 **Context:** a privacy-first image viewer using `std.app`, `std.raylib`,
 `std.raygui`, `std.fs`, `std.path`, `std.string`, and `std.input`.
 
@@ -25,8 +25,8 @@ vendored into the app.
 | 10 | `values[i]` on a `ref[array[T, N]]` typed as the whole array, emitted only a strict-types warning in `mtc check`, and failed in C with `memcpy(values[0], ...)`. | **Silent miscompile trap.** The natural spelling passed the front-end gate and produced invalid C. | **Fixed in 0.29.7.** The semantic analyzer reports `ref cannot be indexed directly; use read(ref)[index]`. Regression: `test/mt/diagnostics/ref_array_index.mt` plus the positive `test/mt/ref_array_test.mt`. |
 | 11 | Builtin methods on a `ref[T]` receiver matched only the concrete type. `buffer.assign(...)` inside a `ref[str_buffer[N]]` helper, `value.add(...)` on `ref[atomic[T]]`, `values.as_span()` on `ref[array]`, `values.with(...)` on `simd`, and `point.with(...)` on a struct all passed `mtc check` and emitted undeclared `*_ref_*` calls in C. | **Silent miscompile trap.** The manual promises method calls auto-dereference `ref[T]`, so the natural helper form failed only in the generated C. | **Fixed in 0.29.8.** The builtin dispatch predicates unwrap `ref`/`own`, and each lowering dereferences the receiver before using its value or address. Regressions cover str_buffer, atomic, ref-array span, simd, and struct `.with`; `path.extension` and `str.slice` documentation traps are also fixed. |
 | 12 | Raygui's `GuiPanel` draws a 24-pixel header bar whenever its text pointer is non-NULL. `gui.panel(rect, "")` passes an empty string, so the panel's separator line cut through the navigator breadcrumb; the rail and pane carried the same hidden header. | Cosmetic, but it crosses text and shifts the panel body by 23 px. | **Raygui control behavior, not an mtc defect.** The app draws plain frames from `theme.PANEL`/`theme.LINE`; a `panel_plain` binding would be a future convenience. |
-| 13 | A return annotation used `Option[string.String]` without importing `std.string`. `mtc check -Werror` accepted the unresolved `string.String` and lowered it to `error`; the C backend emitted `Option_error`, and `cc` failed with incompatible types. | **Diagnostic gap / silent type substitution.** The front-end gate passed a type error that only the C compiler caught; the app had to add the missing import. | **Fixed in 0.30.2.** `resolve_named` reports `unknown module <alias> in type <name>` when a dotted type's qualifier names no import alias. Nested `Parent.Nested` types resolve before that arm; reflection meta-variables (`field.type` inside `inline for field in fields_of(T)`) stay exempt through the loop's reflection depth. Regression: `test/mt/diagnostics/unresolved_annotation_type.mt` plus a reflection fixture. |
-| 14 | A `const` array cannot form a span: `const X.as_span()` and passing `const X` to a `span[T]` parameter are rejected. Veil read its extension, font, and decoy tables through `as_span()`; 0.30.0's const-storage enforcement turned that into `cannot borrow constant X mutably`. | **Compile break on the 0.30 line.** The natural "constant lookup table read through a span" pattern has no read-only span spelling; `const_ptr_of` gives a pointer, not a `data`/`len` view. | **By design, documented.** A mutable span over read-only storage is the hole the const rule closes. Veil iterates the const tables with `for`, and the decoy renderer's four content tables are module `var` (read-only by convention) because `draw_lines` takes `span[str]`. A read-only span type would be a language feature, not a compiler patch. See *Workarounds kept in the app*. |
+| 13 | A return annotation used `Option[string.String]` without importing `std.string`. `mtc check -Werror` accepted the unresolved `string.String` and lowered it to `error`; the C backend emitted `Option_error`, and `cc` failed with incompatible types. | **Diagnostic gap / silent type substitution.** The front-end gate passed a type error that only the C compiler caught; the app had to add the missing import. | **Fixed in 0.30.2.** `resolve_named` reports `unknown module <alias> in type <name>` when a dotted type's qualifier names no import alias. Nested `Parent.Nested` types resolve before that arm; reflection meta-variables (`field.type` inside `inline for field in fields_of(T)`) stay exempt for the loop binding. Regression: `test/mt/diagnostics/unresolved_annotation_type.mt` plus a reflection fixture. |
+| 14 | A `const` array cannot form a span: `const X.as_span()` and passing `const X` to a `span[T]` parameter are rejected. Veil read its extension, font, and decoy tables through `as_span()`; 0.30.0's const-storage enforcement turned that into a borrow error. | **Compile break on the 0.30 line.** The natural "constant lookup table read through a span" pattern has no read-only span spelling; `const_ptr_of` gives a pointer, not a `data`/`len` view. | **By design; diagnostics refined in 0.30.3.** A mutable span over read-only storage is the hole the const rule closes. The `as_span`/range message now says to iterate with `for` or keep a runtime view in `var` storage, and `docs/language-design.md` records `span[const T]`/`ro_span[T]` as an open design question. Veil iterates its const tables with `for` and keeps the decoy renderer's four content tables in module `var`. See *Workarounds kept in the app*. |
 
 ### Browsing pass
 
@@ -233,6 +233,22 @@ reflection meta-variables stay exempt.  The regression is
 
 ## Resolutions
 
+### 0.30.3
+
+Diagnostic precision; no new Veil defect.
+
+- **Finding 14, diagnostics.** `const X.as_span()` and a range slice over a
+  `const` array now say to iterate with `for` or keep a runtime view in `var`
+  storage.  The language-design document records a read-only span
+  (`span[const T]` / `ro_span[T]`) as an open design question rather than an
+  implied capability.
+- **Checker precision.** The reflection exemption in the 0.30.2 annotation
+  diagnostic is now per loop binding, so an ordinary typo inside an
+  `inline for` body reports again.
+- **Check output.** `mtc check <dir>` reports a module error once across the
+  operands, and `--format json` no longer crashes on a multi-file package that
+  produces a diagnostic.
+
 ### 0.30.2
 
 - **Finding 13.** `resolve_named` now reports `unknown module <alias> in type
@@ -396,7 +412,7 @@ Validation:
 - Finding 14: `is_supported_image` and `ui/font.try_default_paths` use `for`
   over their `const` tables; `ui/decoy.mt` keeps its content tables in module
   `var` storage (read-only by convention) because `draw_lines` takes a
-  `span[str]`.
+  `span[str]`.  The 0.30.3 diagnostic names both alternatives.
 
 ## What went well
 

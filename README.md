@@ -18,9 +18,9 @@ a time. **V** (or the top-bar **SAVE** button) saves the current folder to the
 **Esc** (or **F12**) is a panic quit: it hides the window, drops every texture,
 and exits.
 
-Written in **Milk Tea 0.30.2**, using `std.raylib`, `std.raygui`, and `std.app`.
+Written in **Milk Tea 0.30.3**, using `std.raylib`, `std.raygui`, and `std.app`.
 The compiler emits C; there is no hand-written C in the app. The upstream fixes
-are tagged `v0.29.5` through `v0.30.2`.
+are tagged `v0.29.5` through `v0.30.3`.
 
 The running version is shown as `v0.6.2` next to the top-bar wordmark, in the
 help overlay, and by `veil --version`.
@@ -350,7 +350,7 @@ memory matters.
 | `scripts/install-local.sh` | Release build + versioned `~/.local/bin/veil` link |
 | `scripts/make-demo-images.py` | Reproducible abstract demo folder |
 | `scripts/ui-tour.sh` | Hidden-window screenshots, navigator, shelf, recursive, lease, panic, broken, soak |
-| `toolchain.env` | Pinned Milk Tea 0.30.2 |
+| `toolchain.env` | Pinned Milk Tea 0.30.3 |
 
 ## Development
 
@@ -467,14 +467,16 @@ Eight upstream defects found here are fixed in **0.29.5**, **0.29.6**,
 (917-file formatter baseline, checked-in `.mt-lint.yml`, safe fixes, and the
 `format_lint` gate). **0.30.0** added agent-facing docs/search and machine
 CLI surfaces, **0.30.1** made tuple identity and the strict-C self-build
-honest, and **0.30.2** closed the unresolved-annotation gap. Veil's checks and
-UI tour pass on the pinned 0.30.2.
+honest, **0.30.2** closed the unresolved-annotation gap, and **0.30.3**
+tightened the reflection and const-span diagnostics. Veil's checks and UI tour
+pass on the pinned 0.30.3.
 
 The const-storage rule is deliberate: a `const` array cannot form a span.
 Veil iterates its `const` tables with `for`; the decoy renderer's content
-tables are module `var` because `draw_lines` takes `span[str]`. A read-only
-span type would be a language feature, not a compiler patch; the app-side
-choice is recorded in [`design/mt-dogfooding.md`](design/mt-dogfooding.md).
+tables are module `var` because `draw_lines` takes `span[str]`. Since 0.30.3
+the compiler names those two alternatives in the error and records a read-only
+span as an open design question. The app-side choice is recorded in
+[`design/mt-dogfooding.md`](design/mt-dogfooding.md).
 
 One Raygui lifecycle quirk is documented, not patched upstream: style setup must
 happen after `InitWindow`. Raygui also treats an empty string as a real
@@ -492,7 +494,7 @@ for repros and regressions.
 - [x] Mosaic cache and transient full texture
 - [x] Raylib/Raygui UI, double-press-and-hold reveal, lease, help, panic
 - [x] Hidden-window UI tour, screenshots, leak soak
-- [x] Eight upstream fixes, released as 0.29.5 through 0.30.2
+- [x] Eight upstream fixes, released as 0.29.5 through 0.30.2; 0.30.3 diagnostic precision
 - [x] Folder navigator: free navigation, `--root`, Tab folder list, Unicode names
 - [x] Optional recursive folder mode behind `--recursive`
 - [x] Navigator chrome pass: long breadcrumbs, skip/error lines, centered empty
