@@ -438,9 +438,7 @@ public function is_supported_image(name: str) -> bool:
         suffix = suffix.slice(1, suffix.len - 1)
     if suffix.len == 0:
         return false
-    var index: ptr_uint = 0
-    while index < IMAGE_EXTENSIONS.as_span().len:
-        let candidate = IMAGE_EXTENSIONS[index]
+    for candidate in IMAGE_EXTENSIONS:
         if suffix.len == candidate.len:
             var same = true
             var offset: ptr_uint = 0
@@ -454,5 +452,4 @@ public function is_supported_image(name: str) -> bool:
                 offset += 1
             if same:
                 return true
-        index += 1
     return false

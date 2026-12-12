@@ -18,9 +18,9 @@ a time. **V** (or the top-bar **SAVE** button) saves the current folder to the
 **Esc** (or **F12**) is a panic quit: it hides the window, drops every texture,
 and exits.
 
-Written in **Milk Tea 0.29.9**, using `std.raylib`, `std.raygui`, and `std.app`.
+Written in **Milk Tea 0.30.2**, using `std.raylib`, `std.raygui`, and `std.app`.
 The compiler emits C; there is no hand-written C in the app. The upstream fixes
-are tagged `v0.29.5` through `v0.29.9`.
+are tagged `v0.29.5` through `v0.30.2`.
 
 The running version is shown as `v0.6.2` next to the top-bar wordmark, in the
 help overlay, and by `veil --version`.
@@ -350,7 +350,7 @@ memory matters.
 | `scripts/install-local.sh` | Release build + versioned `~/.local/bin/veil` link |
 | `scripts/make-demo-images.py` | Reproducible abstract demo folder |
 | `scripts/ui-tour.sh` | Hidden-window screenshots, navigator, shelf, recursive, lease, panic, broken, soak |
-| `toolchain.env` | Pinned Milk Tea 0.29.9 |
+| `toolchain.env` | Pinned Milk Tea 0.30.2 |
 
 ## Development
 
@@ -422,8 +422,8 @@ Veil is a first-party Milk Tea project. The language and `std/` are ours to
 change when the app exposes a real gap. The fixes land in `mt-lang` with tests,
 then `toolchain.env` moves.
 
-Seven upstream defects found here are fixed in **0.29.5**, **0.29.6**,
-**0.29.7**, and **0.29.8**:
+Eight upstream defects found here are fixed in **0.29.5**, **0.29.6**,
+**0.29.7**, **0.29.8**, and **0.30.2**:
 
 1. **`std.fs` on a release install** failed with `vendored libuv source not found`
    because the libuv source was never fetched on demand. The prepare step now
@@ -455,18 +455,26 @@ Seven upstream defects found here are fixed in **0.29.5**, **0.29.6**,
    dispatch predicates now unwrap `ref`/`own` and each lowering dereferences
    the receiver; regressions cover all five families.
 
+8. **An unresolved module qualifier in a type annotation** passed `mtc check`
+   and lowered to `error`. `Option[string.String]` without
+   `import std.string as string` emitted `Option_error`, and only `cc`
+   rejected it. `resolve_named` now reports
+   `unknown module <alias> in type <name>`; nested `Parent.Nested` types and
+   reflection meta-variables (`field.type` inside an `inline for
+   field in fields_of(T)`) stay exempt.
+
 **0.29.9** is the compiler repository's format/lint hygiene release
 (917-file formatter baseline, checked-in `.mt-lint.yml`, safe fixes, and the
-`format_lint` gate).  It does not change Veil's API; the pin moved to keep the
-dogfooding toolchain current.
+`format_lint` gate). **0.30.0** added agent-facing docs/search and machine
+CLI surfaces, **0.30.1** made tuple identity and the strict-C self-build
+honest, and **0.30.2** closed the unresolved-annotation gap. Veil's checks and
+UI tour pass on the pinned 0.30.2.
 
-An eighth finding is recorded but not yet released: a module that writes
-`Option[string.String]` without importing `std.string` passes `mtc check` and
-lowers the unknown annotation type to `error`, producing a C mismatch
-(`Option_error`) only at build time. The app now imports `std.string`; the
-checker should reject the unresolved type. The minimal repro is in
-[`design/mt-dogfooding.md`](design/mt-dogfooding.md), deferred while the compiler
-tree has unrelated in-flight work.
+The const-storage rule is deliberate: a `const` array cannot form a span.
+Veil iterates its `const` tables with `for`; the decoy renderer's content
+tables are module `var` because `draw_lines` takes `span[str]`. A read-only
+span type would be a language feature, not a compiler patch; the app-side
+choice is recorded in [`design/mt-dogfooding.md`](design/mt-dogfooding.md).
 
 One Raygui lifecycle quirk is documented, not patched upstream: style setup must
 happen after `InitWindow`. Raygui also treats an empty string as a real
@@ -484,9 +492,7 @@ for repros and regressions.
 - [x] Mosaic cache and transient full texture
 - [x] Raylib/Raygui UI, double-press-and-hold reveal, lease, help, panic
 - [x] Hidden-window UI tour, screenshots, leak soak
-- [x] Seven upstream fixes, released as 0.29.5 through 0.29.8; 0.29.9 hygiene pin
-- [ ] Finding 13: reject unresolved annotation types in `mtc check`, release
-      the compiler patch, and move the pin
+- [x] Eight upstream fixes, released as 0.29.5 through 0.30.2
 - [x] Folder navigator: free navigation, `--root`, Tab folder list, Unicode names
 - [x] Optional recursive folder mode behind `--recursive`
 - [x] Navigator chrome pass: long breadcrumbs, skip/error lines, centered empty

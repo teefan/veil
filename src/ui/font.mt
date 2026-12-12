@@ -113,11 +113,9 @@ public function ensure() -> void:
         Option.none:
             pass
 
-    var index: ptr_uint = 0
-    while index < SYSTEM_FONTS.as_span().len:
-        if try_load(SYSTEM_FONTS[index], codepoint_ptr, count):
+    for font_path in SYSTEM_FONTS:
+        if try_load(font_path, codepoint_ptr, count):
             return
-        index += 1
 
 
 public function loaded() -> bool:

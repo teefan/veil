@@ -18,7 +18,10 @@ const DECOY_DIM: rl.Color = rl.Color(r = 32, g = 96, b = 48, a = 255)
 const DECOY_AMBER: rl.Color = rl.Color(r = 255, g = 200, b = 80, a = 255)
 const DECOY_RED: rl.Color = rl.Color(r = 255, g = 80, b = 80, a = 255)
 
-const NETWORK_LINES: array[str, 18] = array[str, 18](
+## Decoy content is read-only by convention.  It is module `var` storage
+## because the renderer reads these tables through `span[str]`, and safe code
+## cannot form a span over `const` storage.
+var NETWORK_LINES: array[str, 18] = array[str, 18](
     "[nmap] 22/tcp   open  ssh     OpenSSH 8.9",
     "[nmap] 80/tcp   open  http    nginx 1.24",
     "[nmap] 443/tcp  open  ssl/http",
@@ -39,7 +42,7 @@ const NETWORK_LINES: array[str, 18] = array[str, 18](
     "[!] WARNING: trace detected",
 )
 
-const ACCESS_LINES: array[str, 10] = array[str, 10](
+var ACCESS_LINES: array[str, 10] = array[str, 10](
     "ACCESS GRANTED  root   10.0.0.1",
     "ACCESS DENIED   admin  10.0.0.7",
     "ACCESS GRANTED  deploy 10.0.0.12",
@@ -52,14 +55,14 @@ const ACCESS_LINES: array[str, 10] = array[str, 10](
     "ACCESS GRANTED  root   pts/3",
 )
 
-const HEX_LINES: array[str, 4] = array[str, 4](
+var HEX_LINES: array[str, 4] = array[str, 4](
     "0x7f3a  4f 2e 11 00 9a 3c  ..O..<",
     "0x7f40  00 7e 2a ff 10 8b  .~*...",
     "0x7f48  de ad be ef 00 11  ......",
     "0x7f50  41 43 4b 21 20 20  ACK!  ",
 )
 
-const PROCESS_LINES: array[str, 6] = array[str, 6](
+var PROCESS_LINES: array[str, 6] = array[str, 6](
     "PID   USER   CPU%   COMMAND",
     "  1   root   0.3    systemd",
     "842   root  12.8    payload",
