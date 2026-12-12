@@ -8,7 +8,8 @@ states the guarantee, the threat model, and the places where the guarantee stops
 > While browsing, Veil's long-lived state contains only tiny mosaic textures (or
 > no image pixels at all in the navigator). A full-resolution image is decoded
 > into a texture only while the reveal input (Space or the right mouse button) is
-> held, and that texture is unloaded on release, focus loss, lease expiry, folder
+> double-pressed and the second press is held, and that texture is unloaded on
+> release, focus loss, lease expiry, folder
 > change, or panic. The magnifier lens samples that one texture and creates no
 > derived copy. The reveal resolves from the mosaic over 1.5 seconds; the veil is
 > immediate.
@@ -29,7 +30,9 @@ geometry, which is not image or folder data.
    re-veils.
 3. **A laptop left open on a desk.** The app starts veiled and returns to veiled
    after every reveal.
-4. **A momentary key press.** Navigation is ignored while revealed, so holding
+4. **A momentary key press.** A single Space or right click never loads the full
+   image; the gesture needs two presses within 0.4 s, and only the held second
+   press reveals. Navigation is ignored while revealed, so a held
    Space or the right mouse button cannot accidentally walk through the folder.
 5. **A sudden observer while the viewer is open.** A left-click on the photo pane
    (or `D` in either mode) replaces the screen with fake terminal text and drops
@@ -74,10 +77,13 @@ veiled ── reveal down ──▶ load full texture ──▶ revealed
 
 Rules:
 
-- **Hold, never toggle.** A toggle leaves the image revealed after the user
-  walks away. A hold is reflexive to release. Space and the right mouse button are
-  equivalent holds; releasing either one releases the boolean the state machine
-  sees.
+- **Double-press, then hold. Never toggle.** A toggle leaves the image revealed
+  after the user walks away. A single press is too easy to trigger by accident,
+  so the first press only arms the gesture: the second press within 0.4 s starts
+  the reveal, and only while it stays down. Space and the right mouse button are
+  equivalent gestures; releasing either one releases the boolean the state
+  machine sees. A completed pair is consumed, so the next reveal needs two fresh
+  presses.
 - **The reveal is a dissolve; the veil is instant.** The held image resolves from
   the exact veiled mosaic over 1.5 seconds: the mosaic's tiles fade in a stable
   pseudo-random order while the full texture behind them refines from the mosaic
@@ -88,12 +94,14 @@ Rules:
   the whole folder would defeat the browsing model.
 - **Navigation is disabled while revealed.** Otherwise a held reveal input plus
   an arrow key reveals a second image without a fresh, deliberate press.
-- **Focus loss re-veils and locks.** The next press must be deliberate, not the
-  tail of a key or button that was held while alt-tabbing.
+- **Focus loss re-veils and locks.** The next double press must be deliberate,
+  not the tail of a key or button that was held while alt-tabbing.
 - **The lease caps a single reveal** (default 3 minutes). If the user is
   interrupted while holding the reveal input, the image re-veils on its own and
-  requires a release and a new press. `--reveal-seconds 0` disables the cap for a
-  trusted viewing session; the default remains capped.
+  requires a release and a fresh double press. The status line counts whole
+  seconds as `M:SS`, so it changes once per second rather than every frame.
+  `--reveal-seconds 0` disables the cap for a trusted viewing session; the
+  default remains capped.
 - **A decode failure never shows stale pixels.** The old texture is unloaded
   before the new decode starts. If the decode fails, the pane stays veiled and
   says `NO PREVIEW`.
@@ -158,7 +166,7 @@ require retyping a path. Its rules:
   the target, drops every mosaic on success, and adopts the new listing. If the
   target cannot be opened, the old folder stays and the header shows an inline
   error.
-- **Tab requires a fresh reveal press.** Returning from the navigator locks the
+- **Tab requires a fresh double press.** Returning from the navigator locks the
   reveal with `RevealLock.browse`; a Space or right button held through the
   switch cannot reveal the first frame.
 - **`--root` is a navigation bound.** The folder and root are canonicalized

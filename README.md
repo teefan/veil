@@ -1,12 +1,13 @@
 # Veil
 
-**A privacy-first folder image viewer. Every photo is a mosaic until you hold
-Space or the right mouse button.**
+**A privacy-first folder image viewer. Every photo is a mosaic until you
+double-press and hold Space or the right mouse button.**
 
 Veil opens a folder from the command line (or the current directory) and shows its
-images as low-resolution duotone mosaics. Hold **Space** or the **right mouse
-button** to resolve the focused image from its mosaic to full sharpness over 1.5
-seconds; releasing veils it instantly. A folder with no images, or **Tab** / the
+images as low-resolution duotone mosaics. Double-press **Space** or the **right
+mouse button**, then hold the second press: the focused image resolves from its
+mosaic to full sharpness over 1.5 seconds, and releasing veils it instantly. A
+single press does nothing. A folder with no images, or **Tab** / the
 **EXPLORE** button, opens the full-window folder navigator; **Tab** / **VIEWER**
 returns. Empty folders are a real screen, not an
 error. **`--recursive`** folds supported images from
@@ -35,7 +36,8 @@ carried over when the folder changes.*
 
 ![Veil, revealed while the reveal is held](docs/revealed.png)
 
-*Hold Space or the right mouse button: the focused image only is decoded to a full
+*Double-press and hold Space or the right mouse button: the focused image only
+is decoded to a full
 texture. The filmstrip stays mosaicked. At 1x the whole photo is sharp; scrolling
 raises a magnifier lens around the pointer, and the photo outside the lens stays
 sharp. Releasing the hold, losing focus, or spending the reveal lease unloads the
@@ -62,9 +64,9 @@ directly. Scrolling back to 1x returns the whole sharp photo.*
 
 ![Veil help](docs/help.png)
 
-*F1 shows the whole contract: hold behaviour, the focus lens, panic, mosaic
-strength, the navigator keys, and the honest limit of a mosaic. The help page is
-mode-aware.*
+*F1 shows the whole contract: double-press behaviour, the focus lens, panic,
+mosaic strength, the navigator keys, and the honest limit of a mosaic. The help
+page is mode-aware.*
 
 ![Veil decoy screen](docs/decoy.png)
 
@@ -85,8 +87,11 @@ opposite rule:
 
 The consequences shape the whole app:
 
-- **Hold, not toggle.** A toggle stays revealed when you walk away. A hold
-  collapses the instant you let go.
+- **Double-press, then hold.** A single Space or right click does nothing, so a
+  stray key press or click cannot reveal a photo. Two presses within 0.4 seconds
+  arm the gesture; only the second press, held down, resolves the image. A toggle
+  would stay revealed when you walk away, and a single hold is too easy to
+  trigger by accident. Releasing the second press collapses the reveal at once.
 - **The reveal resolves, the hide snaps.** A deliberate hold fades the mosaic
   into the photo over 1.5 seconds, so the reveal has a readable threshold instead
   of a jarring pop. Releasing or losing focus still unloads the full texture in
@@ -94,11 +99,12 @@ The consequences shape the whole app:
 - **Only the focused image reveals.** Revealing a whole grid at once defeats the
   browsing model and increases the blast radius of a stray key press.
 - **Navigation is ignored while revealed.** A held Space or right button plus an
-  arrow key cannot walk the folder revealing images without a fresh press.
+  arrow key cannot walk the folder revealing images without a fresh double press.
 - **Focus loss re-veils and locks.** Alt-tabbing drops the full texture in the
   same fixed step and requires a new press.
 - **The reveal lease is capped** (default 3 minutes). An interruption cannot
-  leave the image up indefinitely. `--reveal-seconds 0` disables the cap for a
+  leave the image up indefinitely; the status line counts down in whole seconds
+  as `M:SS`, updating once per second. `--reveal-seconds 0` disables the cap for a
   trusted session.
 - **The focus lens is a magnifier over the sharp photo.** After the 1.5-second
   dissolve, the whole revealed photo is sharp. Above 1x the wheel magnifies a
@@ -178,7 +184,7 @@ parent folder with that image focused. A file that fails to decode shows
 
 | Input | Action |
 |---|---|
-| **Hold Space / right mouse** | Resolve the focused image from mosaic to sharp over 1.5 s. Release to veil instantly. |
+| **Double-press Space / right mouse, then hold** | Resolve the focused image from mosaic to sharp over 1.5 s. Release to veil instantly. A single press does nothing. |
 | **Left / Right** | Previous / next image. Hold to repeat. |
 | **Up / Down** | Previous / next image. Hold to repeat. |
 | **Home / End** | First / last image. |
@@ -205,7 +211,7 @@ parent folder with that image focused. A file that fails to decode shows
 | **Backspace / Left** | Go up one folder (stops at the root). |
 | **Mouse wheel** | Move one row. |
 | **Click a row** | Select it. A second click within 0.4 s opens it. |
-| **TAB** | Return to the viewer (the reveal requires a fresh press). |
+| **TAB** | Return to the viewer (the reveal requires a fresh double press). |
 | Top bar **VIEWER / PANIC** | Return to the viewer / panic quit. |
 | **D** | Show the decoy screen. |
 | **F1 / Esc / F12** | Help / panic / panic. |
@@ -223,7 +229,7 @@ veil [options] [folder|image]
   --browse             start in the navigator even when images exist
   --recursive          include images from subfolders
   --mosaic N           mosaic long-edge size (default 16)
-  --reveal-seconds N   reveal lease per press, 0 disables (default 180)
+  --reveal-seconds N   reveal lease per hold, 0 disables (default 180)
   --fullscreen         start fullscreen
   --no-window-state    do not remember window size or position
   --x11                force X11/XWayland (position memory on Wayland)
@@ -258,7 +264,7 @@ memory matters.
 | `src/main.mt` | CLI, window flags, state path, `std.app` entry |
 | `src/app.mt` | Input latch, reveal/decoy/folder transitions, lazy decode, panic, finish, window placement |
 | `src/model.mt` | Selection, filmstrip position, viewer/navigator mode, settings, decoy/panic flags |
-| `src/core/reveal.mt` | The hold/release/focus/lease/decoy/browse state machine |
+| `src/core/reveal.mt` | The double-press/hold/release/focus/lease/decoy/browse state machine |
 | `src/core/mosaic.mt` | Mosaic target size, duotone tone mapping, aspect-fit geometry |
 | `src/core/window_state.mt` | Window-geometry state parser |
 | `src/core/scroll.mt` | Filmstrip/navigator visibility and selection clamping |
@@ -272,7 +278,7 @@ memory matters.
 | `src/ui/theme.mt` | Shared palette and plain panel frame |
 | `src/ui/decoy.mt` | The fake terminal screen and its animation |
 | `src/ui/script.mt` | Hidden-window scripted input and screenshot driver |
-| `tests/` | 7 files / 56 pure and in-language tests |
+| `tests/` | 7 files / 59 pure and in-language tests |
 | `design/privacy-model.md` | Threat model, guarantees, non-goals, texture audit |
 | `design/architecture.md` | Layers, data flow, why no shader cache, testing |
 | `design/browsing.md` | The folder-navigator design and verified upstream notes |
@@ -306,21 +312,22 @@ pointer is never read. It covers:
 
 1. veiled, resolved, re-veiled, next, and help screenshots, plus a dissolve case
    that captures the mosaic leaving and the block grid refining;
-2. a right-mouse-button reveal hold;
-3. a focus-lens zoom and reset with the wheel after the dissolve;
-4. the decoy screen and both return gestures (double right-click and double Space);
-5. a lease expiry while Space is still held;
-6. leaving the window while Space is held (the final unload in `finish`);
-7. panic with a texture wipe;
-8. a broken image that stays veiled;
-9. a folder with no images opening in the navigator, opening/going up, Tab to the
-   viewer, and revealing from there;
-10. an empty folder, `--root` clamping, a symlink outside the root, a
+2. a single-press and slow-double case that must load no full texture;
+3. a right-mouse-button double-press reveal;
+4. a focus-lens zoom and reset with the wheel after the dissolve;
+5. the decoy screen and both return gestures (double right-click and double Space);
+6. a lease expiry while Space is still held;
+7. leaving the window while Space is held (the final unload in `finish`);
+8. panic with a texture wipe;
+9. a broken image that stays veiled;
+10. a folder with no images opening in the navigator, opening/going up, Tab to the
+    viewer, and revealing from there;
+11. an empty folder, `--root` clamping, a symlink outside the root, a
     double-click open, held Up/Down repeat, the top-bar mode toggle, the
     navigator help and decoy, a file argument, and panic from the navigator;
-11. a recursive filmstrip that skips a hidden image, an outside-root symlink,
+12. a recursive filmstrip that skips a hidden image, an outside-root symlink,
     and a symlink loop, plus a recursive folder change that keeps the flag;
-12. a 1,800-frame reveal/navigation soak.
+13. a 1,800-frame reveal/navigation soak.
 
 Scripted and headless runs use the default 1280x800 window and never read or
 write the window-state file, so the tour is deterministic.
@@ -334,7 +341,9 @@ veil smoke: frames=1800 full_loads=... full_unloads=... failures=... mosaics_bef
 The tour fails if `full_loads != full_unloads` or a full texture survives a
 panic. The recursive cases also pin the final `images=` count, the zoom case
 pins `lens=1`, the dissolve case pins `dissolve=1` so a shader compile failure
-cannot pass silently, and the held navigator case pins `browse_row=4`.
+cannot pass silently, and the held navigator case pins `browse_row=4`. The
+single-press and slow-double cases require zero full-texture loads, pinning the
+accidental-reveal guard.
 
 ## Dogfooding Milk Tea
 
@@ -394,7 +403,7 @@ for repros and regressions.
 - [x] Core reveal state machine + tests
 - [x] Folder scan, extension filter, deterministic order + tests
 - [x] Mosaic cache and transient full texture
-- [x] Raylib/Raygui UI, hold-to-reveal, lease, help, panic
+- [x] Raylib/Raygui UI, double-press-and-hold reveal, lease, help, panic
 - [x] Hidden-window UI tour, screenshots, leak soak
 - [x] Seven upstream fixes, released as 0.29.5 through 0.29.8; 0.29.9 hygiene pin
 - [x] Folder navigator: free navigation, `--root`, Tab folder list, Unicode names

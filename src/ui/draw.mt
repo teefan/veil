@@ -652,7 +652,7 @@ function draw_top(
     let show_mode = not browse_mode or viewer.image_count() > 0
     let mode_label = if browse_mode: "VIEWER" else: "EXPLORE"
 
-    var hint = "HOLD SPACE / RIGHT-CLICK TO REVEAL | ESC PANIC"
+    var hint = "DOUBLE SPACE / R-CLICK + HOLD | ESC PANIC"
     var hint_color = theme.MUTED
     if browse_mode:
         hint = "UP/DOWN SELECT | ENTER OPEN"
@@ -1002,8 +1002,12 @@ function draw_bottom(
             status.append_format(f"  |  #{viewer.current_extension()}")
             status.append(if resolving: "  |  RESOLVING" else: "  |  FULL")
             if viewer.reveal.limit_ticks > 0:
+                let seconds = viewer.reveal.remaining_seconds()
+                let remainder = seconds % 60
                 status.append_format("  |  lease ")
-                status.append_format(f"#{viewer.reveal.remaining_ticks() / 60.0:.1f}s")
+                status.append_format(f"#{seconds / 60}:")
+                status.append(if remainder < 10: "0" else: "")
+                status.append_format(f"#{remainder}")
             else:
                 status.append_format("  |  NO LEASE CAP")
             if viewer.lens_active() and not resolving:
@@ -1071,7 +1075,7 @@ function draw_help(screen: layout.Layout, browse_mode: bool) -> void:
     rl.draw_rectangle_rounded_lines_ex(panel, 0.02, 8, 1.0, theme.LINE)
     rl.draw_text("VEIL", int<-panel.x + 32, int<-panel.y + 24, 30, theme.ACCENT)
     rl.draw_text(
-        if browse_mode: "FOLDER NAVIGATOR | FOLDER NAMES ONLY" else: "HOLD-TO-REVEAL | NOTHING PERSISTS",
+        if browse_mode: "FOLDER NAVIGATOR | FOLDER NAMES ONLY" else: "DOUBLE-PRESS + HOLD | NOTHING PERSISTS",
         int<-panel.x + 32,
         int<-panel.y + 60,
         10,
@@ -1177,7 +1181,7 @@ function draw_help(screen: layout.Layout, browse_mode: bool) -> void:
             left_x,
             line_y,
             "SPACE / R-CLICK",
-            "reveal; 1.5s dissolve; release to veil",
+            "2x press, then hold; release to veil",
             body_size,
             description_offset,
         )

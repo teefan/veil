@@ -74,6 +74,10 @@ public struct App:
     last_decoy_right: int
     ## Ticks since startup, for navigator double clicks.
     browse_ticks: int
+    ## Ticks since startup, for the double-press reveal gesture.
+    reveal_ticks: int
+    space_press: core_reveal.DoublePress
+    right_press: core_reveal.DoublePress
     last_browse_click_row: int
     last_browse_click_tick: int
     ## The last displayed-frame latch consumed by `step`.  `std.app` may run
@@ -129,6 +133,9 @@ public function open(folder: str, config: Config) -> Result[App, library.Library
         last_decoy_space = -1000,
         last_decoy_right = -1000,
         browse_ticks = 0,
+        reveal_ticks = 0,
+        space_press = core_reveal.DoublePress.create(),
+        right_press = core_reveal.DoublePress.create(),
         last_browse_click_row = -1000,
         last_browse_click_tick = -1000,
         last_latch_generation = -1,
@@ -228,12 +235,20 @@ function save_window_state(app: ref[App]) -> void:
             pass
 
 
+## Drop both double-press latches, for any transition that must not carry a
+## held reveal gesture across: decoy, navigator, and folder changes.
+function reset_reveal_press(app: ref[App]) -> void:
+    app.space_press = core_reveal.DoublePress.create()
+    app.right_press = core_reveal.DoublePress.create()
+
+
 ## Replace the viewer with the fake terminal screen.  Every image texture is
 ## dropped: the decoy is a screen cover, not a second view of the folder.
 function enter_decoy(app: ref[App]) -> void:
     app.viewer.begin_decoy()
     app.full_image.veil()
     app.mosaic_cache.drop_all()
+    reset_reveal_press(ref_of(app))
     app.decoy_ticks = 0
     app.last_decoy_space = -1000
     app.last_decoy_right = -1000
@@ -246,6 +261,7 @@ function enter_decoy(app: ref[App]) -> void:
 function leave_decoy(app: ref[App]) -> void:
     app.viewer.end_decoy()
     app.viewer.reveal.lock(core_reveal.RevealLock.decoy)
+    reset_reveal_press(ref_of(app))
     app.decoy_ticks = 0
     app.last_decoy_space = -1000
     app.last_decoy_right = -1000
@@ -302,6 +318,7 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
         return
 
     app.browse_ticks += 1
+    app.reveal_ticks += 1
 
     if new_frame and input.just_pressed(rl.KeyboardKey.KEY_F1):
         if not app.viewer.reveal.revealed:
@@ -316,6 +333,7 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
         return
 
     if app.viewer.is_browsing():
+        reset_reveal_press(ref_of(app))
         if not app.viewer.help_open:
             if app.nav_cooldown > 0:
                 app.nav_cooldown -= 1
@@ -331,6 +349,7 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
         and not app.viewer.help_open
     ):
         app.viewer.enter_browse()
+        reset_reveal_press(ref_of(app))
         app.nav_cooldown = NAV_REPEAT_DELAY
         let screen = layout.Layout.compute(
             rl.get_screen_width(), rl.get_screen_height()
@@ -361,11 +380,14 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
             enter_decoy(ref_of(app))
             return
 
+    update_reveal_press(ref_of(app), input, new_frame)
     let space = input.key_down(rl.KeyboardKey.KEY_SPACE) and not app.viewer.help_open
     let right_click = input.mouse_button_down(
         int<-rl.MouseButton.MOUSE_BUTTON_RIGHT
     ) and not app.viewer.help_open
-    let reveal_held = space or right_click
+    let reveal_held = (space and app.space_press.armed) or (
+        right_click and app.right_press.armed
+    )
     let focused = rl.is_window_focused() or script.active()
     let change = app.viewer.reveal.update(reveal_held, focused)
     apply_reveal_change(ref_of(app), change)
@@ -407,6 +429,7 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
 function handle_browse_input(app: ref[App], input: ref[inp.InputSnapshot]) -> void:
     if input.just_pressed(rl.KeyboardKey.KEY_TAB):
         let _ = app.viewer.enter_viewer()
+        reset_reveal_press(ref_of(app))
         app.nav_cooldown = NAV_REPEAT_DELAY
         return
     if input.just_pressed(rl.KeyboardKey.KEY_ENTER) or input.just_pressed(
@@ -490,6 +513,7 @@ function open_browse_selection(app: ref[App]) -> void:
             if index >= 0:
                 app.viewer.select(index)
                 let _ = app.viewer.enter_viewer()
+                reset_reveal_press(ref_of(app))
                 app.nav_cooldown = NAV_REPEAT_DELAY
         model.BrowseAction.none:
             pass
@@ -519,6 +543,7 @@ function change_folder(
     app.full_image.veil()
     app.viewer.reset_reveal_zoom()
     app.nav_cooldown = NAV_REPEAT_DELAY
+    reset_reveal_press(ref_of(app))
     let root = app.viewer.folder.root.as_str()
     let recursive = app.viewer.folder.recursive
     match library.Library.open(target, root, recursive):
@@ -581,6 +606,30 @@ function handle_browse_click(
                 open_browse_selection(ref_of(app))
             return
         row += 1
+
+
+## A reveal needs a deliberate double press: the first press only records the
+## gesture, and the second press within `DOUBLE_PRESS_TICKS` arms the hold.
+## Press edges are consumed once per displayed frame; releases are checked every
+## fixed step so a hold that ends between frames disarms immediately.
+function update_reveal_press(
+    app: ref[App],
+    input: ref[inp.InputSnapshot],
+    new_frame: bool,
+) -> void:
+    let space_down = input.key_down(rl.KeyboardKey.KEY_SPACE)
+    let right_down = input.mouse_button_down(int<-rl.MouseButton.MOUSE_BUTTON_RIGHT)
+    if new_frame and not app.viewer.help_open:
+        if space_down and input.just_pressed(rl.KeyboardKey.KEY_SPACE):
+            let _ = app.space_press.press(app.reveal_ticks)
+        if right_down and input.mouse_just_pressed(
+            int<-rl.MouseButton.MOUSE_BUTTON_RIGHT
+        ):
+            let _ = app.right_press.press(app.reveal_ticks)
+    if not space_down:
+        app.space_press.disarm()
+    if not right_down:
+        app.right_press.disarm()
 
 
 ## The privacy contract: `show` loads the one full texture, every `hide`

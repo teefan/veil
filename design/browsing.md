@@ -1,7 +1,7 @@
 # Veil browsing design
 
 **Status:** implemented in Veil 0.2.0; recursive mode added in 0.3.0; current in
-0.4.0 · **Date:** 2026-12-12 · **Verified on:** Milk Tea 0.29.9
+0.5.0 · **Date:** 2026-12-12 · **Verified on:** Milk Tea 0.29.9
 
 Before 0.2.0, `veil <folder>` exited 3 before creating a window when the folder
 had no supported images. This design removed that startup dead end and added a
@@ -9,7 +9,7 @@ keyboard-first navigator: a full-window list of folders and images that lets the
 user walk the filesystem, open a folder, and switch back to the existing mosaic
 viewer.
 
-The viewer, the hold-to-reveal contract, the decoy, panic, and the window-state
+The viewer, the double-press-and-hold reveal contract, the decoy, panic, and the window-state
 file stay as they are.
 
 ## Implementation status (navigator 0.2.0, recursive 0.3.0)
@@ -29,7 +29,7 @@ file stay as they are.
 - The breadcrumb root and parent labels are clickable; the current label and
   intermediate `...` marker are display-only. The `..` row, Backspace, and Left
   are the primary navigation.
-- Tests: 56 pure/in-language tests across 7 files; the tour adds navigator
+- Tests: 59 pure/in-language tests across 7 files; the tour adds navigator
   start/open/up, empty folder, `--root` clamp, outside-root symlink,
   double-click, navigator help/decoy, file argument, navigator panic, and the
   recursive subtree cases.
@@ -58,7 +58,7 @@ veil [options] [folder|image]
   --browse             start in the navigator even when images exist
   --recursive          include images from subfolders
   --mosaic N           mosaic long-edge size (default 16)
-  --reveal-seconds N   reveal lease per press, 0 disables (default 180)
+  --reveal-seconds N   reveal lease per hold, 0 disables (default 180)
   --fullscreen         start fullscreen
   --no-window-state    do not remember window size or position
   --x11                force X11/XWayland (position memory on Wayland)
@@ -317,7 +317,7 @@ Pure tests:
 - `model_test.mt`: row mapping with and without a parent; browse selection
   clamping; open/up transitions; Tab round-trip preserves the image; empty folder
   has zero rows and no panics.
-- `reveal_test.mt`: the browse lock requires a release and a fresh press.
+- `reveal_test.mt`: the browse lock requires a release and a fresh double press.
 - `script_test.mt`: the four new keys.
 
 `scripts/ui-tour.sh` adds:

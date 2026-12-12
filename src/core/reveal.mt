@@ -1,10 +1,10 @@
-## The hold-to-reveal state machine.
+## The double-press reveal state machine.
 ##
 ## This is the privacy contract in code: a full-resolution image is visible only
 ## while the reveal input is held, and only until the reveal lease expires.  A
 ## focus loss, decode failure, decoy, or navigator round-trip also requires a
-## fresh press.  The module is free of Raylib and file I/O so the rules can be
-## tested without a window.
+## fresh double press.  The module is free of Raylib and file I/O so the rules can
+## be tested without a window.
 ##
 ## The reveal resolves from the mosaic over `REVEAL_ANIM_MS`; hiding is immediate.
 ## `reveal_progress` exposes the dissolve clock so the UI never needs a second
@@ -20,7 +20,7 @@ public enum RevealChange: ubyte
     show = 1
     hide = 2
 
-## Why a fresh press is required.
+## Why a fresh double press is required.
 public enum RevealLock: ubyte
     none = 0
     lease = 1
@@ -43,12 +43,46 @@ public const TICKS_PER_SECOND: int = 60
 public const REVEAL_ANIM_MS: int = 1500
 public const REVEAL_ANIM_TICKS: int = REVEAL_ANIM_MS * TICKS_PER_SECOND / 1000
 
+## Two presses within this many fixed steps (0.4 s at 60 Hz) arm a held reveal.
+## A single press never reveals, so a stray key or click cannot show a photo.
+public const DOUBLE_PRESS_TICKS: int = 24
+
+## A two-press latch for the reveal hold.  The first press records its tick and
+## does nothing else; the second press within `DOUBLE_PRESS_TICKS` arms the
+## gesture.  The caller keeps it armed only while the input is down and calls
+## `disarm` on the up edge, so a double-press that is not held cannot leave the
+## photo revealed.
+public struct DoublePress:
+    last_press_tick: int
+    armed: bool
+
+
+extending DoublePress:
+    public static function create() -> DoublePress:
+        return DoublePress(last_press_tick = -1000, armed = false)
+
+    ## Register a press edge.  Returns true when this press completed the double
+    ## gesture.  A completed pair is consumed, so showing another photo needs
+    ## two fresh presses.
+    public editable function press(tick: int) -> bool:
+        if tick - this.last_press_tick <= DOUBLE_PRESS_TICKS:
+            this.armed = true
+            this.last_press_tick = -1000
+            return true
+        this.armed = false
+        this.last_press_tick = tick
+        return false
+
+    ## The input went up: the hold ends.  The next reveal needs a fresh pair.
+    public editable function disarm() -> void:
+        this.armed = false
+
 ## The reveal state.
 ##
 ## `ticks` counts fixed steps while revealed.  `limit_ticks` is the reveal lease
-## (0 disables it).  `locked` requires a fresh press after the lease expires or
-## the window loses focus while revealed, so an input that is still held cannot
-## silently re-reveal the image.
+## (0 disables it).  `locked` requires a fresh double press after the lease
+## expires or the window loses focus while revealed, so an input that is still
+## held cannot silently re-reveal the image.
 public struct Reveal:
     revealed: bool
     ticks: int
@@ -115,8 +149,8 @@ extending Reveal:
         return RevealChange.none
 
     ## The full image could not be decoded or uploaded.  Stay veiled and require
-    ## a fresh press; retrying every fixed step while the input is held would stall
-    ## the loop on the same broken file.
+    ## a fresh double press; retrying every fixed step while the input is held
+    ## would stall the loop on the same broken file.
     public editable function abort() -> RevealChange:
         let was_revealed = this.revealed
         this.revealed = false
@@ -133,7 +167,7 @@ extending Reveal:
         this.revealed = false
         this.ticks = 0
 
-    ## Veil and require a fresh press, for a mode switch such as the decoy
+    ## Veil and require a fresh double press, for a mode switch such as the decoy
     ## screen.  The caller chooses the reason so the UI can explain the lock.
     public editable function lock(reason: RevealLock) -> void:
         this.revealed = false
@@ -159,6 +193,14 @@ extending Reveal:
         if left < 0:
             return 0
         return left
+
+    ## Whole seconds left in the lease, rounded up so the display stays on the
+    ## last second until the lease is actually spent.  A zero limit reports 0.
+    public function remaining_seconds() -> int:
+        let ticks = this.remaining_ticks()
+        if ticks <= 0:
+            return 0
+        return (ticks + TICKS_PER_SECOND - 1) / TICKS_PER_SECOND
 
     ## Lease fraction left, in [0, 1].  A zero limit reports 1.
     public function remaining_fraction() -> float:

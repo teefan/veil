@@ -1,17 +1,17 @@
 ## Veil - a privacy-first folder image viewer.
 ##
-## Every supported image is shown as a mosaic.  Hold Space or the right mouse
-## button to reveal the focused image; the photo resolves over 1.5 seconds.
-## Release, lose focus, or spend the reveal lease and it is unloaded again.
-## A folder with no images, or Tab, opens the folder navigator.  Esc or F12
-## hides the window and quits immediately.
+## Every supported image is shown as a mosaic.  Double-press Space or the right
+## mouse button, then hold the second press, to reveal the focused image; the
+## photo resolves over 1.5 seconds.  Release, lose focus, or spend the reveal
+## lease and it is unloaded again.  A folder with no images, or Tab, opens the
+## folder navigator.  Esc or F12 hides the window and quits immediately.
 ##
 ## Usage: veil [options] [folder|image]
 ##   --root PATH          bound navigation to PATH (default: filesystem)
 ##   --browse             start in the navigator even when images exist
 ##   --recursive          include images from subfolders
 ##   --mosaic N           mosaic long-edge size (default 16)
-##   --reveal-seconds N   reveal lease per press, 0 disables (default 180)
+##   --reveal-seconds N   reveal lease per hold, 0 disables (default 180)
 ##   --fullscreen         start fullscreen
 ##   --no-window-state    do not remember window size or position
 ##   --x11                force X11/XWayland (position memory on Wayland)
@@ -40,7 +40,7 @@ import ui.script as script
 
 public const WINDOW_W: int = 1280
 public const WINDOW_H: int = 800
-public const VERSION: str = "0.4.0"
+public const VERSION: str = "0.5.0"
 
 const DEFAULT_REVEAL_SECONDS: int = 180
 const MOSAIC_CACHE_CAPACITY: int = 48
@@ -51,10 +51,10 @@ function print_usage() -> void:
     io.print_line("")
     io.print_line("Usage: veil [options] [folder|image]")
     io.print_line("")
-    io.print_line("Every supported image in the folder is shown as a mosaic. Hold")
-    io.print_line("Space or the right mouse button to reveal the focused image;")
-    io.print_line("the mosaic resolves to the photo over 1.5 seconds. Release to")
-    io.print_line("veil it again. Esc or F12 hides the window and quits")
+    io.print_line("Every supported image in the folder is shown as a mosaic. Double-")
+    io.print_line("press Space or the right mouse button, then hold the second")
+    io.print_line("press: the mosaic resolves to the photo over 1.5 seconds. Release")
+    io.print_line("to veil it again. Esc or F12 hides the window and quits")
     io.print_line("immediately. With no path, Veil starts in the current directory;")
     io.print_line("a folder without images opens in the folder navigator.")
     io.print_line("With --recursive, the filmstrip also includes images from")
@@ -68,7 +68,7 @@ function print_usage() -> void:
     io.print_line("  --recursive          include images from subfolders")
     io.print_line("                       in the filmstrip and counts")
     io.print_line("  --mosaic N           mosaic long-edge size (default 16)")
-    io.print_line("  --reveal-seconds N   reveal lease per press,")
+    io.print_line("  --reveal-seconds N   reveal lease per hold,")
     io.print_line("                       0 disables (default 180)")
     io.print_line("  --fullscreen         start fullscreen")
     io.print_line("  --no-window-state    do not remember window size or position")

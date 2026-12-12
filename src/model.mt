@@ -112,8 +112,8 @@ extending Viewer:
 
     ## True when image navigation and settings changes are allowed.  While an
     ## image is revealed, the only accepted key is the panic key: letting the
-    ## selection move under a held Space would reveal the next image without a
-    ## fresh press.
+    ## selection move under a held reveal would reveal the next image without a
+    ## fresh double press.
     public function can_navigate() -> bool:
         return not this.reveal.revealed and not this.panic and not this.decoy
 

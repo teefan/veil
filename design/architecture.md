@@ -215,14 +215,23 @@ is a cover, not a security boundary.
 
 - `RevealChange.show` means "load the full image now";
 - `RevealChange.hide` means "unload it now";
+- `DoublePress` consumes the two press edges: the first records the tick, the
+  second within `DOUBLE_PRESS_TICKS` arms the latch, and `disarm()` ends the hold.
+  A completed pair is consumed, so one press can never load a photo and the next
+  reveal needs a fresh pair;
 - `reveal_progress()` counts the 90 fixed steps of the 1.5-second dissolve, from
   the mosaic (0) to sharp (1), and reports 1 while veiled;
-- `locked` requires a fresh press after focus loss, lease expiry, a decode
+- `remaining_seconds()` rounds the lease up to whole seconds for the `M:SS`
+  status countdown;
+- `locked` requires a fresh double press after focus loss, lease expiry, a decode
   failure, or a decoy/navigator round-trip;
 - `lock_reason` lets the UI say why.
 
-The app maps `show`/`hide` to `media.RevealImage.load`/`veil`. There is no other
-path that creates a full texture.
+`app.update_reveal_press` turns Space and right-button edges into two independent
+`DoublePress` latches, resets them on navigator/decoy/folder transitions, and
+feeds `Reveal.update` a true hold only while the matching latch is armed. The app
+maps `show`/`hide` to `media.RevealImage.load`/`veil`. There is no other path
+that creates a full texture.
 
 ## UI layout
 
@@ -239,6 +248,7 @@ path that creates a full texture.
   then the focus lens is available above 1x. The pane carries a
   VEILED/REVEALING/REVEALED badge and a decode-failure badge.
 - **Bottom:** status bar, the reveal-lease progress bar, and the lens zoom. The
+  lease counts whole seconds as `M:SS`, so the text updates once per second; the
   status line never contains a filename.
 - **Help overlay:** F1, ASCII-only, click or F1 to close.
 
@@ -249,8 +259,9 @@ tour able to click buttons without moving the OS pointer.
 
 ## Testing
 
-- `tests/reveal_test.mt` — hold, release, focus loss, lease expiry, abort,
-  decoy lock, browse lock, zero-limit, lock reasons, and dissolve progress.
+- `tests/reveal_test.mt` — double-press latch and window, hold, release, focus
+  loss, lease expiry and whole-second countdown, abort, decoy lock, browse lock,
+  zero-limit, lock reasons, and dissolve progress.
 - `tests/mosaic_test.mt` — target sizes, tone mapping, aspect fit, rect hit test,
   cycle.
 - `tests/scroll_test.mt` — filmstrip visibility and selection clamping.
@@ -263,8 +274,8 @@ tour able to click buttons without moving the OS pointer.
   lens zoom clamping, navigator row mapping, mode round-trips, empty-folder start.
 - `tests/script_test.mt` — command parsing, held keys, wheel, pointer, right
   button, navigator keys, quit.
-- `scripts/ui-tour.sh` — hidden-window screenshots, the 1.5-second dissolve,
-  focus-lens zoom, decoy screen
+- `scripts/ui-tour.sh` — hidden-window screenshots, single-press and slow-double
+  rejection, the 1.5-second dissolve, focus-lens zoom, decoy screen
   and both return gestures, lease, exit-while-revealed, panic, broken image,
   navigator start/open/up, empty folder, `--root` clamp, outside-root symlink,
   double-click, held Up/Down repeat, top-bar mode toggle, navigator help/decoy,

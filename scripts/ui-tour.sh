@@ -76,9 +76,9 @@ expect_line() {
 }
 
 # 1. The main tour: veiled, resolved after the 1.5 s dissolve, re-veiled, next,
-#    help.
+#    help.  The reveal needs a double press and the second press must be held.
 TOUR="2 move 640 400;2 shot $TARGET/veiled.png"
-TOUR="$TOUR;4 key space 1;100 shot $TARGET/revealed.png"
+TOUR="$TOUR;2 key space 1;3 key space 0;4 key space 1;100 shot $TARGET/revealed.png"
 TOUR="$TOUR;104 key space 0;106 shot $TARGET/reveiled.png"
 TOUR="$TOUR;108 key right 1;109 key right 0;110 shot $TARGET/next.png"
 TOUR="$TOUR;112 key f1 1;113 key f1 0;114 shot $TARGET/help.png"
@@ -90,7 +90,7 @@ expect_line tour "dissolve=1"
 
 # 1b. The reveal dissolve: early, mid, late, and resolved screenshots.  The
 #     late frame documents that the grid is still refining near the 1.5 s mark.
-DISSOLVE="2 move 640 400;2 key space 1"
+DISSOLVE="2 move 640 400;2 key space 1;3 key space 0;4 key space 1"
 DISSOLVE="$DISSOLVE;16 shot $TARGET/reveal-early.png"
 DISSOLVE="$DISSOLVE;46 shot $TARGET/reveal-mid.png"
 DISSOLVE="$DISSOLVE;76 shot $TARGET/reveal-late.png"
@@ -100,14 +100,27 @@ run_case dissolve 110 "$DISSOLVE" "$FIXTURES"
 expect_line dissolve "full_loads=1 full_unloads=1 failures=0"
 expect_line dissolve "dissolve=1"
 
-# 2. The right mouse button is an alternate reveal hold.
-RIGHT_HOLD="2 right 1;10 shot $TARGET/right-revealed.png;12 right 0"
-run_case right_hold 16 "$RIGHT_HOLD" "$FIXTURES"
+# 1c. A single press, and a second press outside the double-press window, never
+#     load the full texture.  This is the accidental-reveal guard.
+SINGLE="2 move 640 400;2 key space 1;24 key space 0;26 right 1;40 right 0"
+run_case single_press 44 "$SINGLE" "$FIXTURES"
+expect_line single_press "full_loads=0 full_unloads=0 failures=0"
+
+SLOW="2 key space 1;3 key space 0;40 key space 1;60 key space 0"
+run_case slow_double 64 "$SLOW" "$FIXTURES"
+expect_line slow_double "full_loads=0 full_unloads=0 failures=0"
+
+# 2. The right mouse button is an alternate reveal hold; it needs the same
+#    double press.
+RIGHT_HOLD="2 right 1;3 right 0;4 right 1;12 shot $TARGET/right-revealed.png"
+RIGHT_HOLD="$RIGHT_HOLD;14 right 0"
+run_case right_hold 18 "$RIGHT_HOLD" "$FIXTURES"
 expect_line right_hold "full_loads=1 full_unloads=1 failures=0"
 
 # 3. The focus lens: the dissolve resolves, then wheel up zooms to 1.5x and
 #    wheel down resets; release unloads.
-ZOOM="2 key space 1;4 move 640 400;96 wheel 0 2;100 shot $TARGET/zoom.png"
+ZOOM="2 key space 1;3 key space 0;4 key space 1;4 move 640 400"
+ZOOM="$ZOOM;96 wheel 0 2;100 shot $TARGET/zoom.png"
 ZOOM="$ZOOM;102 wheel 0 -2;104 shot $TARGET/zoom-reset.png;106 key space 0"
 run_case zoom 110 "$ZOOM" "$FIXTURES"
 expect_line zoom "full_loads=1 full_unloads=1 failures=0"
@@ -129,18 +142,20 @@ run_case decoy_space 18 "$DECOY_SPACE" "$FIXTURES"
 expect_line decoy_space "full_loads=0 full_unloads=0 failures=0"
 
 # 6. The reveal lease expires while Space is still held.
-LEASE="2 move 640 400;2 key space 1;70 shot $TARGET/lease.png;74 key space 0"
+LEASE="2 move 640 400;2 key space 1;3 key space 0;4 key space 1"
+LEASE="$LEASE;70 shot $TARGET/lease.png;74 key space 0"
 run_case lease 78 "$LEASE" --reveal-seconds 1 "$FIXTURES"
 expect_line lease "full_loads=1 full_unloads=1 failures=0"
 
 # 7. Closing while revealed still unloads the full texture in finish.
-EXIT_REVEAL="2 key space 1"
+EXIT_REVEAL="2 key space 1;3 key space 0;4 key space 1"
 run_case exit_reveal 6 "$EXIT_REVEAL" "$FIXTURES"
 expect_line exit_reveal "full_loads=1 full_unloads=1"
 expect_line exit_reveal "full_before_release=1"
 
 # 8. Panic hides the window and wipes every texture.
-PANIC="2 move 640 400;2 key space 1;8 shot $TARGET/panic-before.png;10 key escape 1"
+PANIC="2 move 640 400;2 key space 1;3 key space 0;4 key space 1"
+PANIC="$PANIC;8 shot $TARGET/panic-before.png;10 key escape 1"
 run_case panic 16 "$PANIC" "$FIXTURES"
 expect_line panic "mosaics_before_release=0"
 expect_line panic "full_before_release=0"
@@ -150,18 +165,20 @@ BROKEN="$TARGET/broken"
 mkdir -p "$BROKEN"
 printf 'not a png' >"$BROKEN/a_broken.png"
 cp "$FIXTURES/01_calm.png" "$BROKEN/b_good.png"
-BROKEN_SCRIPT="2 key space 1;4 shot $TARGET/no-preview.png"
-BROKEN_SCRIPT="$BROKEN_SCRIPT;6 key space 0;8 key right 1;9 key right 0"
-BROKEN_SCRIPT="$BROKEN_SCRIPT;10 key space 1;12 shot $TARGET/broken-good.png"
-BROKEN_SCRIPT="$BROKEN_SCRIPT;14 key space 0"
-run_case broken 18 "$BROKEN_SCRIPT" "$BROKEN"
+BROKEN_SCRIPT="2 key space 1;3 key space 0;4 key space 1"
+BROKEN_SCRIPT="$BROKEN_SCRIPT;6 shot $TARGET/no-preview.png;8 key space 0"
+BROKEN_SCRIPT="$BROKEN_SCRIPT;10 key right 1;11 key right 0"
+BROKEN_SCRIPT="$BROKEN_SCRIPT;12 key space 1;13 key space 0;14 key space 1"
+BROKEN_SCRIPT="$BROKEN_SCRIPT;16 shot $TARGET/broken-good.png;18 key space 0"
+run_case broken 22 "$BROKEN_SCRIPT" "$BROKEN"
 expect_line broken "full_loads=1 full_unloads=1 failures=1"
 
 # 10. Start in a folder with no images; the window opens in the navigator.
 #     Open a subfolder, Tab to the viewer, reveal, and go back up.
 BROWSE="2 shot $TARGET/browse.png;4 key down 1;5 key down 0;6 key enter 1;7 key enter 0"
 BROWSE="$BROWSE;10 shot $TARGET/browse-album.png;12 key tab 1;13 key tab 0"
-BROWSE="$BROWSE;14 shot $TARGET/browse-viewer.png;16 key space 1;18 shot $TARGET/browse-revealed.png"
+BROWSE="$BROWSE;14 shot $TARGET/browse-viewer.png;14 key space 1;15 key space 0"
+BROWSE="$BROWSE;16 key space 1;18 shot $TARGET/browse-revealed.png"
 BROWSE="$BROWSE;20 key space 0;22 key tab 1;23 key tab 0;24 key backspace 1;25 key backspace 0"
 BROWSE="$BROWSE;28 shot $TARGET/browse-up.png"
 run_case browse 30 "$BROWSE" "$NAV/root"
@@ -229,9 +246,10 @@ expect_line browse_outside "full_loads=0 full_unloads=0 failures=0"
 # 18. --recursive lists the whole subtree in one filmstrip.  The count excludes
 #     the hidden image, the outside-root symlink, and the symlink loop.
 RECURSIVE="2 shot $TARGET/recursive.png;4 key right 1;5 key right 0"
-RECURSIVE="$RECURSIVE;6 key space 1;8 shot $TARGET/recursive-revealed.png"
-RECURSIVE="$RECURSIVE;10 key space 0"
-run_case recursive 12 "$RECURSIVE" --recursive --root "$TREE" "$TREE"
+RECURSIVE="$RECURSIVE;6 key space 1;7 key space 0;8 key space 1"
+RECURSIVE="$RECURSIVE;10 shot $TARGET/recursive-revealed.png"
+RECURSIVE="$RECURSIVE;12 key space 0"
+run_case recursive 14 "$RECURSIVE" --recursive --root "$TREE" "$TREE"
 expect_line recursive "full_loads=1 full_unloads=1 failures=0"
 expect_line recursive "images=3"
 
@@ -253,6 +271,8 @@ SOAK="$(python3 - <<'PY'
 parts = []
 for base in range(0, 1740, 120):
     parts.append(f"{base + 5} key space 1")
+    parts.append(f"{base + 6} key space 0")
+    parts.append(f"{base + 7} key space 1")
     parts.append(f"{base + 35} key space 0")
     parts.append(f"{base + 45} key right 1")
     parts.append(f"{base + 46} key right 0")

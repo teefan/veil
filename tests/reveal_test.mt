@@ -120,6 +120,35 @@ function test_reveal_dissolve_is_1500ms() -> void:
 
 
 @[test]
+function test_double_press_requires_a_fresh_pair() -> void:
+    var gesture = reveal.DoublePress.create()
+    expect_eq(gesture.press(0), false)
+    expect_eq(gesture.armed, false)
+    expect_eq(gesture.press(1), true)
+    expect_eq(gesture.armed, true)
+    gesture.disarm()
+    expect_eq(gesture.armed, false)
+    # The completed pair is consumed: this press starts a new pair.
+    expect_eq(gesture.press(100), false)
+    expect_eq(gesture.armed, false)
+    expect_eq(gesture.press(101), true)
+
+
+@[test]
+function test_double_press_window_is_inclusive() -> void:
+    var inside = reveal.DoublePress.create()
+    expect_eq(inside.press(0), false)
+    expect_eq(inside.press(reveal.DOUBLE_PRESS_TICKS), true)
+
+    var outside = reveal.DoublePress.create()
+    expect_eq(outside.press(0), false)
+    expect_eq(outside.press(reveal.DOUBLE_PRESS_TICKS + 1), false)
+    expect_eq(outside.armed, false)
+    # The late press becomes the first press of a new pair.
+    expect_eq(outside.press(reveal.DOUBLE_PRESS_TICKS + 2), true)
+
+
+@[test]
 function test_reveal_progress_resolves_then_resets() -> void:
     var state = reveal.Reveal.create(10)
     # A veiled reveal is not mid-dissolve.
@@ -145,3 +174,19 @@ function test_remaining_fraction_counts_down() -> void:
     expect_eq(state.ticks, 2)
     expect_eq(state.remaining_ticks(), 2)
     expect_eq(state.remaining_fraction(), 0.5)
+
+
+@[test]
+function test_remaining_seconds_rounds_up_and_holds_the_last_second() -> void:
+    var state = reveal.Reveal.create(2)
+    expect_eq(state.remaining_seconds(), 2)
+    state.ticks = 1
+    expect_eq(state.remaining_seconds(), 2)
+    state.ticks = 60
+    expect_eq(state.remaining_seconds(), 1)
+    state.ticks = 119
+    expect_eq(state.remaining_seconds(), 1)
+    state.ticks = 120
+    expect_eq(state.remaining_seconds(), 0)
+    let disabled = reveal.Reveal.create(0)
+    expect_eq(disabled.remaining_seconds(), 0)
