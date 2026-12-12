@@ -23,6 +23,10 @@
 ##   <frame> key backspace 1
 ##   <frame> key tab 1
 ##   <frame> key d 1              decoy
+##   <frame> key v 1              save the current folder to the shelf
+##   <frame> key b 1              open/close the shelf
+##   <frame> key x 1              remove the selected shelf row
+##   <frame> key u 1              undo the last shelf removal
 ##   <frame> move <x> <y>         pointer position in window coordinates
 ##   <frame> left <0|1>           left mouse button
 ##   <frame> right <0|1>          right mouse button (the alternate reveal hold)
@@ -72,8 +76,12 @@ enum Key: ubyte
     backspace = 14
     tab = 15
     d = 16
+    v = 17
+    b = 18
+    x = 19
+    u = 20
 
-const TRACKED_KEY_COUNT: int = 17
+const TRACKED_KEY_COUNT: int = 21
 
 
 struct KeyBinding:
@@ -105,6 +113,10 @@ const KEY_BINDINGS: array[
     ),
     KeyBinding(name = "tab", key = Key.tab, code = rl.KeyboardKey.KEY_TAB),
     KeyBinding(name = "d", key = Key.d, code = rl.KeyboardKey.KEY_D),
+    KeyBinding(name = "v", key = Key.v, code = rl.KeyboardKey.KEY_V),
+    KeyBinding(name = "b", key = Key.b, code = rl.KeyboardKey.KEY_B),
+    KeyBinding(name = "x", key = Key.x, code = rl.KeyboardKey.KEY_X),
+    KeyBinding(name = "u", key = Key.u, code = rl.KeyboardKey.KEY_U),
 )
 
 

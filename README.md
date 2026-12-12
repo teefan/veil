@@ -12,14 +12,16 @@ single press does nothing. A folder with no images, or **Tab** / the
 returns. Empty folders are a real screen, not an
 error. **`--recursive`** folds supported images from
 subfolders into the same filmstrip, while the navigator still walks one folder at
-a time. **Esc** (or **F12**) is a panic quit: it hides the window, drops every
-texture, and exits.
+a time. **V** saves the current folder to the **shelf**, a persistent list of
+folder bookmarks; **B** opens the shelf and **Enter** reopens a saved folder.
+**Esc** (or **F12**) is a panic quit: it hides the window, drops every texture,
+and exits.
 
 Written in **Milk Tea 0.29.9**, using `std.raylib`, `std.raygui`, and `std.app`.
 The compiler emits C; there is no hand-written C in the app. The upstream fixes
 are tagged `v0.29.5` through `v0.29.9`.
 
-The running version is shown as `v0.5.1` next to the top-bar wordmark, in the
+The running version is shown as `v0.6.0` next to the top-bar wordmark, in the
 help overlay, and by `veil --version`.
 
 ![Veil, veiled](docs/veiled.png)
@@ -36,6 +38,14 @@ and images. Directory names are visible; image rows stay `index extension`, so
 image filenames remain private. `..`, Backspace, and Left go up; `--root PATH`
 bounds navigation to a subtree. Nothing is decoded for the list, and no texture is
 carried over when the folder changes.*
+
+![Veil shelf](docs/shelf.png)
+
+*The shelf is a list of saved folders, not photos. `V` saves the current folder,
+`B` opens the shelf, and `Enter` reopens the folder in the normal viewer. Row
+labels show the folder name and a short parent label; the absolute path and image
+filenames are never drawn. The shelf stores folder paths only, not image paths,
+pixels, or copies.*
 
 ![Veil, revealed while the reveal is held](docs/revealed.png)
 
@@ -133,11 +143,18 @@ The consequences shape the whole app:
   (or `D` in either mode) switches to fake terminal text and drops every image
   texture; a double right-click or double Space returns. It cannot undo a screenshot taken before the click, and
   it does not hide the folder from the process argv.
-- **No disk cache, history, or recent list.** The only file Veil writes is the
-  four-integer window geometry (`$XDG_STATE_HOME/veil/window`); it holds no
-  folder, filenames, or pixels, and `--no-window-state` disables it. Image
-  filenames and the absolute path are never displayed; the navigator shows
-  directory names only.
+- **No image cache, viewing history, or recent list.** Veil can write two small
+  values: the four-integer window geometry (`$XDG_STATE_HOME/veil/window`) and,
+  when the user explicitly saves folders, a versioned shelf index of folder
+  paths (`$XDG_STATE_HOME/veil/shelf`). Neither holds image data or image
+  filenames, and `--no-window-state` / `--no-shelf` disable them independently.
+  Image filenames and the absolute path are never displayed; the navigator and
+  shelf show directory names only.
+- **The shelf is a folder list, not a photo list.** `V` saves the current
+  folder; `Enter` opens it as a normal folder. A saved folder is live, not a
+  snapshot, and the shelf row shows a short parent label rather than the
+  absolute path. It is explicit curation, never a view history, and it never
+  copies or encrypts a photo.
 - **Panic is unconditional.** Esc/F12 hides the window, drops every texture, and
   exits without a confirmation dialog.
 
@@ -201,10 +218,12 @@ parent folder with that image focused. A file that fails to decode shows
 | **D** | Show the decoy from any viewer state. |
 | **Double right-click / double Space** | Return from the decoy screen. |
 | **TAB** | Open the folder navigator. |
+| **V** | Save the current folder to the shelf. |
+| **B** | Open/close the shelf. |
 | **M** | Cycle mosaic strength: 8 / 16 / 24 / 32 / 48. |
 | **F1** | Toggle help. Click anywhere to close. |
 | **Esc / F12** | **PANIC**: hide the window, wipe textures, quit. |
-| Top bar **EXPLORE / PREV / NEXT / M / PANIC** | Same actions with the mouse; EXPLORE opens the folder navigator. |
+| Top bar **EXPLORE / SHELF / PREV / NEXT / M / PANIC** | Same actions with the mouse; EXPLORE opens the navigator, SHELF opens the shelf. |
 
 ### Navigator
 
@@ -218,13 +237,32 @@ parent folder with that image focused. A file that fails to decode shows
 | **Mouse wheel** | Move one row. |
 | **Click a row** | Select it. A second click within 0.4 s opens it. |
 | **TAB** | Return to the viewer (the reveal requires a fresh double press). |
-| Top bar **VIEWER / PANIC** | Return to the viewer / panic quit. |
+| **V** | Save the selected directory row; on an image row, save the current folder. |
+| **B** | Open/close the shelf. |
+| Top bar **VIEWER / SHELF / PANIC** | Return to the viewer / open the shelf / panic quit. |
 | **D** | Show the decoy screen. |
 | **F1 / Esc / F12** | Help / panic / panic. |
 
+### Shelf
+
+| Input | Action |
+|---|---|
+| **Up / Down** | Move one saved folder. Hold to repeat. |
+| **Page Up / Page Down** | Move ten rows. |
+| **Home / End** | First / last saved folder. |
+| **Enter / Right** | Open the selected folder; a double-click does the same. |
+| **Backspace / Left** | Return to the last folder. |
+| **X** | Remove the selected folder from the shelf. |
+| **U** | Restore the last removal (session only, in RAM). |
+| **V** | In a folder: save the current folder. |
+| **B / FOLDER** | Return to the last folder. |
+| **D / F1 / Esc / F12** | Decoy / help / panic / panic. |
+
 `M` and mouse navigation are ignored while the reveal is held. The panic key works
-in every state. The navigator never decodes an image; a folder change unloads the
-full texture and every mosaic before the new folder is adopted.
+in every state. The navigator and shelf never decode an image; a folder change or
+a source switch unloads the full texture and every mosaic before the new view is
+drawn. The shelf list itself holds no image textures. A missing saved folder
+stays listed and shows an inline error when opened; it is never auto-pruned.
 
 ## CLI
 
@@ -234,6 +272,9 @@ veil [options] [folder|image]
   --root PATH          bound navigation to PATH (default: the filesystem)
   --browse             start in the navigator even when images exist
   --recursive          include images from subfolders
+  --shelf              start in the saved-folder shelf
+  --shelf-file PATH    use a specific shelf index
+  --no-shelf           disable the shelf for this session
   --mosaic N           mosaic long-edge size (default 16)
   --reveal-seconds N   reveal lease per hold, 0 disables (default 180)
   --fullscreen         start fullscreen
@@ -245,7 +286,11 @@ veil [options] [folder|image]
 
 With no path, Veil starts in the current directory. A folder with images starts
 in the viewer; a folder without images starts in the navigator. An image path
-opens its parent folder with that image focused. `--root` is a navigation bound,
+opens its parent folder with that image focused. `--shelf` starts in the saved
+folder list; a positional folder remains the folder `FOLDER` returns to.
+`--shelf-file` points at an alternate index (for example, one on an encrypted
+volume), and `--no-shelf` disables the feature for the session. `--root` is a
+navigation bound,
 not a security sandbox: every target is canonicalized and checked, so a symlink
 that resolves outside the root is refused inline. With `--recursive`, the scan
 canonicalizes each directory before descending, skips one that leaves the root
@@ -253,11 +298,16 @@ or was already visited, and counts an unreadable subfolder instead of failing
 the whole tree. The scan is synchronous, so on a very large tree start deeper or
 bound it with `--root`.
 
-The folder is read only. The only file Veil writes is the window-geometry state
-(`$XDG_STATE_HOME/veil/window`, disable with `--no-window-state`); there are no
-thumbnails, logs, or recent list. Directory names are shown only in the
-navigator; image filenames and the absolute path are never shown. The window
-title stays `Veil` except while the decoy screen is active.
+The folder and its images are read only. Veil writes the window-geometry state
+(`$XDG_STATE_HOME/veil/window`, disable with `--no-window-state`) and, when you
+save folders, a versioned shelf index (`$XDG_STATE_HOME/veil/shelf`, disable with
+`--no-shelf`). The index stores canonical folder paths only; display labels are derived. It
+contains no image paths, image filenames, thumbnails, pixels, copies, or viewing
+history, and it is written `0600`. It is not encrypted: use full-disk
+encryption, or point `--shelf-file` at an encrypted volume, if that metadata
+matters. Directory names are shown only in the navigator and shelf; image
+filenames and the absolute path are never shown. The window title stays `Veil`
+except while the decoy screen is active.
 
 On Wayland the compositor owns window placement: Veil remembers the size, but it
 cannot restore the position. Add `--x11` to run through XWayland when position
@@ -276,24 +326,28 @@ memory matters.
 | `src/core/window_state.mt` | Window-geometry state parser |
 | `src/core/scroll.mt` | Filmstrip/navigator visibility and selection clamping |
 | `src/core/library.mt` | Folder listing: images, subdirectories, root bound, lossy UTF-8 scan, opt-in recursive scan, sort |
+| `src/core/shelf.mt` | Saved-folder index: parser/renderer, percent codec, dedupe, display labels |
+| `src/core/shelf_store.mt` | Lazy shelf read, missing-folder marking, atomic `0600` save, read-only errors |
 | `src/media/mosaics.mt` | Bounded LRU of tiny mosaic textures |
 | `src/media/reveal_image.mt` | The transient full image and its lifetime |
 | `src/ui/layout.mt` | Top bar, rail, pane, footer, navigator row geometry |
 | `src/ui/draw.mt` | Frame composition, 1.5 s reveal dissolve, focus lens, top/bottom bars, help, screenshots |
 | `src/ui/browse.mt` | Navigator list, breadcrumb, empty state, inline errors |
+| `src/ui/shelf.mt` | Saved-folder list, short parent labels, missing state, inline errors |
 | `src/ui/font.mt` | Unicode font loading, measured names, and the Raygui font |
 | `src/ui/theme.mt` | Shared palette and plain panel frame |
 | `src/ui/decoy.mt` | The fake terminal screen and its animation |
 | `src/ui/script.mt` | Hidden-window scripted input and screenshot driver |
-| `tests/` | 7 files / 59 pure and in-language tests |
+| `tests/` | 9 files / 78 pure and in-language tests |
 | `design/privacy-model.md` | Threat model, guarantees, non-goals, texture audit |
 | `design/architecture.md` | Layers, data flow, why no shader cache, testing |
 | `design/browsing.md` | The folder-navigator design and verified upstream notes |
+| `design/shelf.md` | The saved-folder model, format, controls, privacy delta, and limits |
 | `design/mt-dogfooding.md` | The upstream defects Veil found and their fixes |
 | `scripts/check-toolchain.sh` | Pin, modules, check, lint, format, tests, build smoke |
 | `scripts/install-local.sh` | Release build + versioned `~/.local/bin/veil` link |
 | `scripts/make-demo-images.py` | Reproducible abstract demo folder |
-| `scripts/ui-tour.sh` | Hidden-window screenshots, navigator, recursive, lease, panic, broken, soak |
+| `scripts/ui-tour.sh` | Hidden-window screenshots, navigator, shelf, recursive, lease, panic, broken, soak |
 | `toolchain.env` | Pinned Milk Tea 0.29.9 |
 
 ## Development
@@ -315,7 +369,9 @@ VEIL_DOCS=1 ./scripts/ui-tour.sh   # also refresh docs/*.png
 
 The tour sets `MT_VEIL_UI_SCRIPT` and `MT_VEIL_SMOKE_FRAMES`; the app sets
 `FLAG_WINDOW_HIDDEN` before `std.app.run`, so no window is mapped and the OS
-pointer is never read. It covers:
+pointer is never read. It also points `XDG_STATE_HOME` at its own state
+directory, so the shelf and window geometry never touch the user's files. It
+covers:
 
 1. veiled, resolved, re-veiled, next, and help screenshots, plus a dissolve case
    that captures the mosaic leaving and the block grid refining;
@@ -334,7 +390,10 @@ pointer is never read. It covers:
     navigator help and decoy, a file argument, and panic from the navigator;
 12. a recursive filmstrip that skips a hidden image, an outside-root symlink,
     and a symlink loop, plus a recursive folder change that keeps the flag;
-13. a 1,800-frame reveal/navigation soak.
+13. shelf save/list/open/reveal/return, X/U undo, a missing folder, a damaged
+    index, `--no-shelf`, the top-bar button, a double-click open, the `--root`
+    bound, the decoy, and the shelf help;
+14. a 1,800-frame reveal/navigation soak.
 
 Scripted and headless runs use the default 1280x800 window and never read or
 write the window-state file, so the tour is deterministic.
@@ -342,7 +401,7 @@ write the window-state file, so the tour is deterministic.
 A headless run prints one line and exits 0:
 
 ```text
-veil smoke: frames=1800 full_loads=... full_unloads=... failures=... mosaics_before_release=... full_before_release=... images=... lens=... dissolve=... browse_row=...
+veil smoke: frames=1800 full_loads=... full_unloads=... failures=... mosaics_before_release=... full_before_release=... images=... lens=... dissolve=... browse_row=... shelf_folders=... shelf_writes=... shelf_error=...
 ```
 
 The tour fails if `full_loads != full_unloads` or a full texture survives a
@@ -350,7 +409,9 @@ panic. The recursive cases also pin the final `images=` count, the zoom case
 pins `lens=1`, the dissolve case pins `dissolve=1` so a shader compile failure
 cannot pass silently, and the held navigator case pins `browse_row=4`. The
 single-press and slow-double cases require zero full-texture loads, pinning the
-accidental-reveal guard.
+accidental-reveal guard. The shelf cases pin `shelf_folders`, `shelf_writes`, and
+`shelf_error`; every read-only shelf action must show zero writes, the damaged
+index must keep its exact bytes, and `--no-shelf` must not create the file.
 
 ## Dogfooding Milk Tea
 
@@ -396,6 +457,14 @@ Seven upstream defects found here are fixed in **0.29.5**, **0.29.6**,
 `format_lint` gate).  It does not change Veil's API; the pin moved to keep the
 dogfooding toolchain current.
 
+An eighth finding is recorded but not yet released: a module that writes
+`Option[string.String]` without importing `std.string` passes `mtc check` and
+lowers the unknown annotation type to `error`, producing a C mismatch
+(`Option_error`) only at build time. The app now imports `std.string`; the
+checker should reject the unresolved type. The minimal repro is in
+[`design/mt-dogfooding.md`](design/mt-dogfooding.md), deferred while the compiler
+tree has unrelated in-flight work.
+
 One Raygui lifecycle quirk is documented, not patched upstream: style setup must
 happen after `InitWindow`. Raygui also treats an empty string as a real
 `GuiPanel` header, so Veil draws its plain panel frames itself instead of
@@ -413,6 +482,8 @@ for repros and regressions.
 - [x] Raylib/Raygui UI, double-press-and-hold reveal, lease, help, panic
 - [x] Hidden-window UI tour, screenshots, leak soak
 - [x] Seven upstream fixes, released as 0.29.5 through 0.29.8; 0.29.9 hygiene pin
+- [ ] Finding 13: reject unresolved annotation types in `mtc check`, release
+      the compiler patch, and move the pin
 - [x] Folder navigator: free navigation, `--root`, Tab folder list, Unicode names
 - [x] Optional recursive folder mode behind `--recursive`
 - [x] Navigator chrome pass: long breadcrumbs, skip/error lines, centered empty
@@ -420,6 +491,8 @@ for repros and regressions.
       toggle, and a 640x480 help layout
 - [x] 1.5 s reveal dissolve: per-tile mosaic breakup plus a block grid that
       resolves to sharp; hiding stays immediate
-- [ ] Manual usability pass on a real photo library
+- [x] Saved-folder shelf: `V`/`B`/`Enter`/`X`/`U`, atomic `0600` index,
+      missing/read-only states, `--shelf`/`--shelf-file`/`--no-shelf`, tour
+- [ ] Manual usability pass on a real photo library and shelf of folders
 - [ ] Optional per-image "safe" marker that never reveals (e.g. skip on hold)
 - [ ] A real Raygui font if non-ASCII labels beyond the navigator are needed

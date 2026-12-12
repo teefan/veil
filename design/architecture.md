@@ -23,11 +23,11 @@ worked around in the app.
 
 | Layer | Files | Responsibility |
 |---|---|---|
-| Core | `src/core/reveal.mt`, `mosaic.mt`, `scroll.mt`, `library.mt`, `window_state.mt` | Pure reveal rules and dissolve progress, mosaic geometry and tone mapping, scroll math, folder listing (images, directories, canonical root, opt-in recursive scan), window-state parser |
-| Model | `src/model.mt` | Selection, filmstrip position, viewer/navigator mode, navigator rows, session settings, panic flag |
+| Core | `src/core/reveal.mt`, `mosaic.mt`, `scroll.mt`, `library.mt`, `shelf.mt`, `shelf_store.mt`, `window_state.mt` | Pure reveal rules and dissolve progress, mosaic geometry and tone mapping, scroll math, folder listing (images, directories, canonical root, opt-in recursive scan), the saved-folder index and its atomic store, window-state parser |
+| Model | `src/model.mt` | Selection, filmstrip position, viewer/navigator mode, source (folder/shelf), navigator and shelf rows, session settings, panic flag |
 | Media | `src/media/mosaics.mt`, `reveal_image.mt` | The only texture owners and the only `load_image` callers; one transient full texture |
-| UI | `src/ui/layout.mt`, `draw.mt`, `browse.mt`, `font.mt`, `theme.mt`, `decoy.mt`, `script.mt` | Layout, frame composition, navigator list/breadcrumb, Unicode names, shared palette and plain panel frame, decoy screen, hidden-window input and screenshots |
-| App | `src/app.mt` | Input latch, reveal/decoy transitions, folder changes, lazy decode, panic, finish, window placement and persistence |
+| UI | `src/ui/layout.mt`, `draw.mt`, `browse.mt`, `shelf.mt`, `font.mt`, `theme.mt`, `decoy.mt`, `script.mt` | Layout, frame composition, navigator list/breadcrumb, shelf list, Unicode names, shared palette and plain panel frame, decoy screen, hidden-window input and screenshots |
+| App | `src/app.mt` | Input latch, reveal/decoy transitions, folder/shelf source switches, folder changes, shelf load/save/undo, lazy decode, panic, finish, window placement and persistence |
 | Entry | `src/main.mt`, `src/version.mt` | CLI, folder open, window flags, state path, the shared app version, `std.app` run |
 
 The dependency direction is one-way: `main -> app -> ui/media -> model -> core`.
@@ -45,7 +45,12 @@ core.library.Library            canonical folder + root, sorted full paths,
    │                             subdirectories and images, no thumbnails
    ▼
 model.Viewer                    viewer or browse mode, image index,
-   │                             navigator row, Reveal state
+   │                             navigator row, Reveal state, source
+   ├── source = shelf ────── ui/shelf draws folder names only (no decode)
+   │                              │
+   │                              └── Enter -> core.library.Library.open(path)
+   │                                            -> folder source
+   │
    ├── browse mode ─────── ui/browse draws names only (no decode)
    │
    ├── viewer + every fixed step ── media.MosaicCache.ensure(visible)
@@ -58,8 +63,8 @@ model.Viewer                    viewer or browse mode, image index,
         first 1.5 s ──────────────  ui/draw dissolve: mosaic tiles fade in
                                     place, full texture refines to sharp
         reveal up /
-        lease / panic / folder change ── media.RevealImage.veil()
-                                            unload_texture
+        lease / panic / folder change / source switch ── media.RevealImage.veil()
+                                                             unload_texture
 ```
 
 A folder change first unloads the full image, then scans metadata; on success it
@@ -136,10 +141,12 @@ exposes the full image to the UI process.
 ## Why no disk cache
 
 Every thumbnail cache is a copy of the thing the viewer is trying to hide.
-Veil's cache is in RAM only. The folder scan stores paths, not pixels. There is no
-image cache, recent list, or log. The only file is the four-integer window
-geometry (`$XDG_STATE_HOME/veil/window`); it holds no folder, filenames, or image
-data, and `--no-window-state` disables even that.
+Veil's cache is in RAM only. The folder scan stores paths, not pixels. There is
+no image cache, viewing history, or log. Two small values can persist: the
+four-integer window geometry (`$XDG_STATE_HOME/veil/window`) and, when the user
+explicitly saves folders, a versioned list of folder paths
+(`$XDG_STATE_HOME/veil/shelf`). Neither contains image data or image filenames;
+`--no-window-state` and `--no-shelf` disable them independently.
 
 ## The navigator
 
@@ -184,6 +191,30 @@ status bar draws the same TTF at 1:1 instead of Raygui's 10-pixel bitmap font
 scaled to 20. The remaining chrome (top bar, filmstrip labels, help) keeps the
 pixel font.
 
+## The shelf
+
+The shelf is a second source, not a second viewer. `core/shelf.mt` owns the
+versioned list model, percent codec, dedupe, and display labels;
+`core/shelf_store.mt` owns the optional file read and the temp-file/rename save.
+`model.ShelfState` owns the list, its selection/scroll, and the loaded/writable
+state. The app decides when to load (first `V`/`B`, or `--shelf`), and switches
+`Viewer.source` between `folder` and `shelf`.
+
+Entering the shelf calls `full_image.veil()`, `mosaic_cache.drop_all()`, resets
+the lens, and locks reveal with `RevealLock.shelf` until the held input is
+released. The shelf list decodes no pixels. Enter selects a bookmark, opens it
+with the session root/recursive, adopts the `Library`, and returns to folder
+source; a failure keeps the shelf and shows a generic inline error. The folder
+selection and the shelf selection are separate, so `B` round-trips. Saving is
+synchronous and atomic; a failed write rolls back the in-memory add/remove and
+shows a notice. The session-only undo keeps one removed path in RAM; it is never
+written.
+
+The shelf stores folder paths, not image paths or filenames. A saved folder is a
+live bookmark: opening it reflects the folder's current contents. `--root` still
+bounds both saving and opening. `--no-shelf` disables the read, the write, and the
+top-bar button. See [`shelf.md`](shelf.md) for the format and rules.
+
 ## Window geometry
 
 `main` reads the state file, sets the initial window size, and starts hidden when
@@ -193,7 +224,9 @@ intersects a monitor is centred on the primary monitor and clamped to it.
 `finish` writes the geometry on interactive exits, including panic; scripted and
 headless runs use the default 1280x800 window and never read or write the file.
 Wayland clients cannot set their window position, so there Veil restores the size
-only; `--x11` forces XWayland when position memory is wanted.
+only; `--x11` forces XWayland when position memory is wanted. The shelf file
+lives beside the geometry and is independent of `--no-window-state`; it is
+written only by a shelf mutation.
 
 ## Decoy mode
 

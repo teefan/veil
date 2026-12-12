@@ -6,6 +6,7 @@
 import core.library as library
 import core.mosaic as mosaic
 import core.reveal as core_reveal
+import core.shelf_store as shelf_store
 import media.mosaics as mosaics
 import media.reveal_image as reveal_image
 import model
@@ -51,6 +52,12 @@ public struct Config:
     force_browse: bool
     ## Include supported images from subdirectories in each folder listing.
     recursive: bool
+    ## Where the saved-folder index lives; empty disables the shelf.
+    shelf_path: str
+    ## False under --no-shelf.
+    shelf_enabled: bool
+    ## Start on the shelf instead of the folder.
+    start_in_shelf: bool
     ## The saved window position; only meaningful when `place_window` is true.
     window_x: int
     window_y: int
@@ -87,6 +94,15 @@ public struct App:
     nav_cooldown: int
     ## The mosaic strength the cache was built with.
     cache_mosaic_dim: int
+    ## The shelf index path, owned for the session.  Empty means the feature is
+    ## off even if the model flag was set.
+    shelf_path: string.String
+    ## The last removed folder, kept in RAM for U.  No disk history.
+    shelf_undo_path: string.String
+    shelf_undo_index: int
+    shelf_undo_available: bool
+    ## Successful shelf writes, reported by the hidden-window smoke.
+    shelf_writes: int
 
 ## Incremented once per `latch` (one displayed frame).
 var latch_generation: int = 0
@@ -113,15 +129,20 @@ public function latch(snapshot: ref[inp.InputSnapshot], dt: double) -> void:
         snapshot.set_key(rl.KeyboardKey.KEY_F1, rl.is_key_down(rl.KeyboardKey.KEY_F1))
         snapshot.set_key(rl.KeyboardKey.KEY_F12, rl.is_key_down(rl.KeyboardKey.KEY_F12))
         snapshot.set_key(rl.KeyboardKey.KEY_M, rl.is_key_down(rl.KeyboardKey.KEY_M))
+        snapshot.set_key(rl.KeyboardKey.KEY_V, rl.is_key_down(rl.KeyboardKey.KEY_V))
+        snapshot.set_key(rl.KeyboardKey.KEY_B, rl.is_key_down(rl.KeyboardKey.KEY_B))
+        snapshot.set_key(rl.KeyboardKey.KEY_X, rl.is_key_down(rl.KeyboardKey.KEY_X))
+        snapshot.set_key(rl.KeyboardKey.KEY_U, rl.is_key_down(rl.KeyboardKey.KEY_U))
     latch_generation += 1
 
 
 public function open(folder: str, config: Config) -> Result[App, library.LibraryError]:
     let opened = try library.Library.open(folder, config.root, config.recursive)
     var viewer = model.Viewer.create(opened, config.mosaic_dim, config.reveal_seconds)
+    viewer.shelf_enabled = config.shelf_enabled and config.shelf_path.len > 0
     if config.force_browse:
         viewer.enter_browse()
-    return Result[App, library.LibraryError].success(value = App(
+    var app = App(
         viewer = viewer,
         mosaic_cache = mosaics.MosaicCache.create(config.mosaic_cache_capacity),
         full_image = reveal_image.RevealImage.create(),
@@ -141,7 +162,15 @@ public function open(folder: str, config: Config) -> Result[App, library.Library
         last_latch_generation = -1,
         nav_cooldown = 0,
         cache_mosaic_dim = viewer.mosaic_dim,
-    ))
+        shelf_path = string.String.from_str(config.shelf_path),
+        shelf_undo_path = string.String.create(),
+        shelf_undo_index = 0,
+        shelf_undo_available = false,
+        shelf_writes = 0,
+    )
+    if config.start_in_shelf and app.viewer.shelf_enabled:
+        enter_shelf(ref_of(app))
+    return Result[App, library.LibraryError].success(value = app)
 
 
 ## The monitor with the largest overlap with a saved client rectangle, or -1
@@ -275,14 +304,14 @@ function handle_decoy_input(app: ref[App], input: ref[inp.InputSnapshot]) -> voi
     if input.just_pressed(rl.KeyboardKey.KEY_SPACE):
         if app.decoy_ticks - app.last_decoy_space <= DECOY_DOUBLE_TICKS:
             leave_decoy(ref_of(app))
-            if not app.viewer.is_browsing():
+            if not app.viewer.is_browsing() and not app.viewer.is_shelf():
                 ensure_mosaics(ref_of(app), ref_of(app.viewer))
             return
         app.last_decoy_space = app.decoy_ticks
     if input.mouse_just_pressed(1):
         if app.decoy_ticks - app.last_decoy_right <= DECOY_DOUBLE_TICKS:
             leave_decoy(ref_of(app))
-            if not app.viewer.is_browsing():
+            if not app.viewer.is_browsing() and not app.viewer.is_shelf():
                 ensure_mosaics(ref_of(app), ref_of(app.viewer))
             return
         app.last_decoy_right = app.decoy_ticks
@@ -319,6 +348,15 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
 
     app.browse_ticks += 1
     app.reveal_ticks += 1
+    app.viewer.tick_shelf_notice()
+
+    # A top-bar SHELF/FOLDER click is drawn after the step, so it is consumed
+    # here on the next fixed step.  The switch drops every texture in
+    # enter_shelf/leave_shelf.
+    if app.viewer.take_shelf_toggle_request():
+        if not app.viewer.help_open and app.viewer.can_change_folder():
+            toggle_shelf(ref_of(app))
+        return
 
     if new_frame and input.just_pressed(rl.KeyboardKey.KEY_F1):
         if not app.viewer.reveal.revealed:
@@ -330,6 +368,35 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
         and not app.viewer.help_open
     ):
         enter_decoy(ref_of(app))
+        return
+
+    if (
+        new_frame
+        and input.just_pressed(rl.KeyboardKey.KEY_B)
+        and app.viewer.can_change_folder()
+        and not app.viewer.help_open
+    ):
+        toggle_shelf(ref_of(app))
+        return
+
+    if (
+        new_frame
+        and input.just_pressed(rl.KeyboardKey.KEY_V)
+        and app.viewer.can_change_folder()
+        and not app.viewer.help_open
+        and not app.viewer.is_shelf()
+    ):
+        add_current_folder_to_shelf(ref_of(app))
+        return
+
+    if app.viewer.is_shelf():
+        reset_reveal_press(ref_of(app))
+        if not app.viewer.help_open:
+            if app.nav_cooldown > 0:
+                app.nav_cooldown -= 1
+            if new_frame:
+                handle_shelf_input(ref_of(app), input)
+            repeat_shelf_navigation(ref_of(app), input)
         return
 
     if app.viewer.is_browsing():
@@ -571,6 +638,366 @@ function browse_error_for(error: library.LibraryError) -> model.BrowseError:
         library.LibraryError.outside_root: model.BrowseError.outside_root
 
 
+function shelf_error_for(error: library.LibraryError) -> model.ShelfError:
+    return match error:
+        library.LibraryError.cannot_open: model.ShelfError.cannot_open
+        library.LibraryError.cannot_read: model.ShelfError.cannot_read
+        library.LibraryError.outside_root: model.ShelfError.outside_root
+
+
+function store_error_for(error: shelf_store.StoreError) -> model.ShelfError:
+    return match error:
+        shelf_store.StoreError.cannot_read
+        | shelf_store.StoreError.cannot_write
+        | shelf_store.StoreError.bad_format: model.ShelfError.bad_file
+        shelf_store.StoreError.unsupported_version: model.ShelfError.newer_file
+
+
+## Load the shelf once per session.  A failure is remembered as a read-only
+## empty list, so a damaged file is never overwritten by a later save.
+function ensure_shelf_loaded(app: ref[App]) -> bool:
+    if not app.viewer.shelf_enabled:
+        return false
+    if app.viewer.shelf.loaded:
+        return app.viewer.shelf.writable
+    if app.shelf_path.len() == 0:
+        app.viewer.fail_shelf(model.ShelfError.disabled)
+        return false
+    match shelf_store.load(app.shelf_path.as_str()):
+        Result.failure as failure:
+            app.viewer.fail_shelf(store_error_for(failure.error))
+            return false
+        Result.success as payload:
+            app.viewer.adopt_shelf(payload.value)
+            return true
+
+
+## Persist the current in-memory shelf.  The caller rolls back its mutation when
+## this returns false.
+function save_shelf(app: ref[App]) -> bool:
+    if not app.viewer.shelf.loaded or not app.viewer.shelf.writable:
+        return false
+    match shelf_store.save(
+        app.shelf_path.as_str(), ref_of(app.viewer.shelf.values)
+    ):
+        Result.failure:
+            return false
+        Result.success:
+            app.shelf_writes += 1
+            return true
+
+
+function enter_shelf(app: ref[App]) -> void:
+    if not app.viewer.shelf_enabled:
+        app.viewer.set_shelf_notice(model.ShelfNotice.disabled)
+        return
+    if app.viewer.is_shelf():
+        return
+    let _ = ensure_shelf_loaded(ref_of(app))
+    app.full_image.veil()
+    app.mosaic_cache.drop_all()
+    app.viewer.begin_shelf()
+    app.viewer.reveal.lock(core_reveal.RevealLock.shelf)
+    reset_reveal_press(ref_of(app))
+    app.nav_cooldown = NAV_REPEAT_DELAY
+    app.last_browse_click_row = -1000
+    app.last_browse_click_tick = -1000
+    let screen = layout.Layout.compute(rl.get_screen_width(), rl.get_screen_height())
+    app.viewer.shelf_ensure_visible(screen.browse_rows)
+
+
+function leave_shelf(app: ref[App]) -> void:
+    if not app.viewer.is_shelf():
+        return
+    app.full_image.veil()
+    app.mosaic_cache.drop_all()
+    app.viewer.begin_folder()
+    app.viewer.reveal.lock(core_reveal.RevealLock.shelf)
+    reset_reveal_press(ref_of(app))
+    app.nav_cooldown = NAV_REPEAT_DELAY
+    app.last_browse_click_row = -1000
+    app.last_browse_click_tick = -1000
+
+
+function toggle_shelf(app: ref[App]) -> void:
+    if not app.viewer.shelf_enabled:
+        app.viewer.set_shelf_notice(model.ShelfNotice.disabled)
+        return
+    # lint: ignore(prefer-inline-if)
+    if app.viewer.is_shelf():
+        leave_shelf(ref_of(app))
+    else:
+        enter_shelf(ref_of(app))
+
+
+## The folder a V press saves: a selected directory row, otherwise the current
+## folder.  The returned path is borrowed from the current library.
+function shelf_target_folder(app: ref[App]) -> str:
+    if (
+        app.viewer.is_browsing()
+        and app.viewer.browse_selected_action() == model.BrowseAction.directory
+    ):
+        return app.viewer.browse_path_for(app.viewer.browse_selected)
+    return app.viewer.folder.folder.as_str()
+
+
+## Save the current/selected folder.  The canonical target must stay inside the
+## session root; an outside symlink is refused, not silently stored.
+function add_current_folder_to_shelf(app: ref[App]) -> void:
+    if not app.viewer.shelf_enabled:
+        app.viewer.set_shelf_notice(model.ShelfNotice.disabled)
+        return
+    if not ensure_shelf_loaded(ref_of(app)) or not app.viewer.shelf.writable:
+        app.viewer.set_shelf_notice(model.ShelfNotice.read_only)
+        return
+    let target = shelf_target_folder(ref_of(app))
+    if target.len == 0:
+        app.viewer.set_shelf_notice(model.ShelfNotice.cannot_open)
+        return
+    var canonical: string.String
+    match fs.canonicalize(target):
+        Result.failure as failure:
+            var error = failure.error
+            error.release()
+            app.viewer.set_shelf_notice(model.ShelfNotice.cannot_open)
+            return
+        Result.success as payload:
+            canonical = payload.value
+    defer: canonical.release()
+    if not fs.is_directory(canonical.as_str()):
+        app.viewer.set_shelf_notice(model.ShelfNotice.cannot_open)
+        return
+    if not path.is_within_root(canonical.as_str(), app.viewer.folder.root.as_str()):
+        app.viewer.set_shelf_notice(model.ShelfNotice.outside_root)
+        return
+    let existing = app.viewer.shelf_index_of(canonical.as_str())
+    if existing >= 0:
+        app.viewer.shelf_select(existing)
+        app.viewer.set_shelf_notice(model.ShelfNotice.already_saved)
+        return
+    if not app.viewer.add_shelf_folder(canonical.as_str()):
+        app.viewer.set_shelf_notice(model.ShelfNotice.write_failed)
+        return
+    let added_index = app.viewer.shelf_count() - 1
+    if not save_shelf(ref_of(app)):
+        let removed = app.viewer.remove_shelf_folder(added_index) else:
+            app.viewer.set_shelf_notice(model.ShelfNotice.write_failed)
+            return
+        var rolled_back = removed  # lint: ignore(prefer-let)
+        rolled_back.release()
+        app.viewer.set_shelf_notice(model.ShelfNotice.write_failed)
+        return
+    app.viewer.shelf_select(added_index)
+    app.viewer.clear_shelf_error()
+    app.viewer.set_shelf_notice(model.ShelfNotice.saved)
+    let screen = layout.Layout.compute(rl.get_screen_width(), rl.get_screen_height())
+    app.viewer.shelf_ensure_visible(screen.browse_rows)
+
+
+## Remove the selected shelf entry.  The removed path is kept in RAM for one
+## undo; no removal history is written.
+function remove_selected_shelf_folder(app: ref[App]) -> void:
+    if not app.viewer.shelf.loaded or not app.viewer.shelf.writable:
+        app.viewer.set_shelf_notice(model.ShelfNotice.read_only)
+        return
+    if app.viewer.shelf_count() == 0:
+        return
+    let index = app.viewer.shelf.selected
+    let removed = app.viewer.remove_shelf_folder(index) else:
+        return
+    let removed_path = removed
+    app.shelf_undo_path.release()
+    app.shelf_undo_path = removed_path
+    app.shelf_undo_index = index
+    app.shelf_undo_available = true
+    if not save_shelf(ref_of(app)):
+        app.viewer.insert_shelf_folder(index, app.shelf_undo_path.as_str())
+        app.shelf_undo_path.release()
+        app.shelf_undo_path = string.String.create()
+        app.shelf_undo_available = false
+        app.viewer.set_shelf_notice(model.ShelfNotice.write_failed)
+        return
+    if app.viewer.shelf.selected >= app.viewer.shelf_count():
+        app.viewer.shelf_select(app.viewer.shelf_count() - 1)
+    app.viewer.set_shelf_notice(model.ShelfNotice.removed)
+    let screen = layout.Layout.compute(rl.get_screen_width(), rl.get_screen_height())
+    app.viewer.shelf_ensure_visible(screen.browse_rows)
+
+
+## Restore the last removed folder.  The undo slot is session-only and is
+## cleared after a successful write.
+function undo_shelf_removal(app: ref[App]) -> void:
+    if not app.shelf_undo_available or not app.viewer.shelf.writable:
+        if not app.viewer.shelf.writable:
+            app.viewer.set_shelf_notice(model.ShelfNotice.read_only)
+        return
+    let index = app.shelf_undo_index
+    app.viewer.insert_shelf_folder(index, app.shelf_undo_path.as_str())
+    if not save_shelf(ref_of(app)):
+        let removed = app.viewer.remove_shelf_folder(index) else:
+            app.viewer.set_shelf_notice(model.ShelfNotice.write_failed)
+            return
+        var rolled_back = removed  # lint: ignore(prefer-let)
+        rolled_back.release()
+        app.viewer.set_shelf_notice(model.ShelfNotice.write_failed)
+        return
+    app.viewer.shelf_select(index)
+    app.shelf_undo_path.release()
+    app.shelf_undo_path = string.String.create()
+    app.shelf_undo_available = false
+    app.viewer.set_shelf_notice(model.ShelfNotice.restored)
+    let screen = layout.Layout.compute(rl.get_screen_width(), rl.get_screen_height())
+    app.viewer.shelf_ensure_visible(screen.browse_rows)
+
+
+## Open the selected saved folder.  A failure keeps the shelf visible and shows
+## the reason inline; the folder library is not replaced.
+function open_shelf_selection(app: ref[App]) -> void:
+    if app.viewer.shelf_count() == 0:
+        return
+    let target = app.viewer.shelf_path_at(app.viewer.shelf.selected)
+    let missing = app.viewer.shelf_missing_at(app.viewer.shelf.selected)
+    app.full_image.veil()
+    app.viewer.reset_reveal_zoom()
+    app.nav_cooldown = NAV_REPEAT_DELAY
+    reset_reveal_press(ref_of(app))
+    let root = app.viewer.folder.root.as_str()
+    let recursive = app.viewer.folder.recursive
+    match library.Library.open(target, root, recursive):
+        Result.failure as failure:
+            app.viewer.set_shelf_error(shelf_error_for(failure.error))
+            let notice = match failure.error:
+                library.LibraryError.outside_root: model.ShelfNotice.outside_root
+                library.LibraryError.cannot_read: model.ShelfNotice.cannot_open
+                library.LibraryError.cannot_open: if missing:
+                    model.ShelfNotice.missing
+                else:
+                    model.ShelfNotice.cannot_open
+            app.viewer.set_shelf_notice(notice)
+        Result.success as payload:
+            app.mosaic_cache.drop_all()
+            app.viewer.adopt_folder(payload.value)
+            app.viewer.begin_folder()
+            app.viewer.clear_shelf_error()
+            app.viewer.reveal.lock(core_reveal.RevealLock.shelf)
+            reset_reveal_press(ref_of(app))
+            app.last_browse_click_row = -1000
+            app.last_browse_click_tick = -1000
+            app.nav_cooldown = NAV_REPEAT_DELAY
+            # lint: ignore(prefer-inline-if)
+            if app.viewer.image_count() > 0:
+                let _ = app.viewer.enter_viewer()
+            else:
+                app.viewer.enter_browse()
+            app.viewer.reveal.lock(core_reveal.RevealLock.shelf)
+            let screen = layout.Layout.compute(
+                rl.get_screen_width(), rl.get_screen_height()
+            )
+            app.viewer.browse_ensure_visible(screen.browse_rows)
+
+
+## One-shot shelf keys.  B/FOLDER and V are handled before the source branch;
+## this function owns Enter, Up/Down/Page/Home/End, X, U, the wheel, and clicks.
+function handle_shelf_input(app: ref[App], input: ref[inp.InputSnapshot]) -> void:
+    if input.just_pressed(rl.KeyboardKey.KEY_BACKSPACE) or input.just_pressed(
+        rl.KeyboardKey.KEY_LEFT
+    ):
+        leave_shelf(ref_of(app))
+        return
+    if input.just_pressed(rl.KeyboardKey.KEY_ENTER) or input.just_pressed(
+        rl.KeyboardKey.KEY_RIGHT
+    ):
+        open_shelf_selection(ref_of(app))
+        return
+    if input.just_pressed(rl.KeyboardKey.KEY_X):
+        remove_selected_shelf_folder(ref_of(app))
+        return
+    if input.just_pressed(rl.KeyboardKey.KEY_U):
+        undo_shelf_removal(ref_of(app))
+        return
+    if input.just_pressed(rl.KeyboardKey.KEY_UP):
+        app.viewer.shelf_delta(-1)
+        app.nav_cooldown = NAV_REPEAT_DELAY
+    else if input.just_pressed(rl.KeyboardKey.KEY_DOWN):
+        app.viewer.shelf_delta(1)
+        app.nav_cooldown = NAV_REPEAT_DELAY
+    else if input.just_pressed(rl.KeyboardKey.KEY_PAGE_UP):
+        app.viewer.shelf_delta(-10)
+    else if input.just_pressed(rl.KeyboardKey.KEY_PAGE_DOWN):
+        app.viewer.shelf_delta(10)
+    else if input.just_pressed(rl.KeyboardKey.KEY_HOME):
+        app.viewer.shelf_home()
+    else if input.just_pressed(rl.KeyboardKey.KEY_END):
+        app.viewer.shelf_end()
+
+    let wheel = input.wheel_delta().y
+    if wheel > 0.0:
+        app.viewer.shelf_delta(-1)
+    else if wheel < 0.0:
+        app.viewer.shelf_delta(1)
+
+    let screen = layout.Layout.compute(rl.get_screen_width(), rl.get_screen_height())
+    app.viewer.shelf_ensure_visible(screen.browse_rows)
+    if input.mouse_just_pressed(0):
+        handle_shelf_click(ref_of(app), input, screen)
+
+
+## Repeat a held Up/Down on the shelf after the initial delay.
+function repeat_shelf_navigation(app: ref[App], input: ref[inp.InputSnapshot]) -> void:
+    if app.nav_cooldown != 0 or app.viewer.help_open:
+        return
+    let up = input.key_down(rl.KeyboardKey.KEY_UP)
+    let down = input.key_down(rl.KeyboardKey.KEY_DOWN)
+    var delta = 0
+    if up and not down:
+        delta = -1
+    else if down and not up:
+        delta = 1
+    if delta == 0:
+        return
+    app.viewer.shelf_delta(delta)
+    app.nav_cooldown = NAV_REPEAT_RATE
+    let screen = layout.Layout.compute(rl.get_screen_width(), rl.get_screen_height())
+    app.viewer.shelf_ensure_visible(screen.browse_rows)
+
+
+## A click selects a shelf row; a second click on the same row opens it, using
+## the same timing as the folder navigator.
+function handle_shelf_click(
+    app: ref[App],
+    input: ref[inp.InputSnapshot],
+    screen: layout.Layout,
+) -> void:
+    let pointer = input.pointer_position()
+    var row: int = 0
+    while row < screen.browse_rows:
+        let index = app.viewer.shelf.scroll + row
+        if index >= app.viewer.shelf_count():
+            break
+        let row_rect = screen.browse_row_rect(row)
+        if mosaic.rect_contains(
+            mosaic.Rect(
+                x = row_rect.x,
+                y = row_rect.y,
+                width = row_rect.width,
+                height = row_rect.height,
+            ),
+            pointer.x,
+            pointer.y,
+        ):
+            let is_double = (
+                app.last_browse_click_row == index
+                and app.browse_ticks - app.last_browse_click_tick <= BROWSE_DOUBLE_TICKS
+            )
+            app.viewer.shelf_select(index)
+            app.last_browse_click_row = index
+            app.last_browse_click_tick = app.browse_ticks
+            if is_double:
+                open_shelf_selection(ref_of(app))
+            return
+        row += 1
+
+
 ## A click selects a row; a second click on the same row within the window opens
 ## it.  The geometry is shared with `ui/browse.mt`.
 function handle_browse_click(
@@ -770,11 +1197,16 @@ public function finish(app: ref[App], headless_frames: int) -> int:
     let full_live_count = app.full_image.live_count()
     let image_count = app.viewer.image_count()
     let browse_row = app.viewer.browse_selected
+    let shelf_folders = app.viewer.shelf_count()
+    let shelf_writes = app.shelf_writes
+    let shelf_error = int<-app.viewer.shelf.error
     let lens_valid = ui.lens_valid()
     let dissolve_valid = ui.dissolve_valid()
     app.full_image.release()
     app.mosaic_cache.release()
     app.viewer.release()
+    app.shelf_path.release()
+    app.shelf_undo_path.release()
     app.window_state_path.release()
     ui.release()
     # Read after release: closing the window while Space is held unloads here,
@@ -782,7 +1214,7 @@ public function finish(app: ref[App], headless_frames: int) -> int:
     let unload_count = app.full_image.unload_count
     if headless_frames > 0:
         io.print_format(
-            "veil smoke: frames=%d full_loads=%d full_unloads=%d failures=%d mosaics_before_release=%d full_before_release=%d images=%d lens=%d dissolve=%d browse_row=%d\n",
+            "veil smoke: frames=%d full_loads=%d full_unloads=%d failures=%d mosaics_before_release=%d full_before_release=%d images=%d lens=%d dissolve=%d browse_row=%d shelf_folders=%d shelf_writes=%d shelf_error=%d\n",
             headless_frames,
             load_count,
             unload_count,
@@ -793,6 +1225,9 @@ public function finish(app: ref[App], headless_frames: int) -> int:
             if lens_valid: 1 else: 0,
             if dissolve_valid: 1 else: 0,
             browse_row,
+            shelf_folders,
+            shelf_writes,
+            shelf_error,
         )
         if load_count != unload_count:
             return 1

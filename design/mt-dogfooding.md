@@ -25,6 +25,7 @@ forked or vendored into the app.
 | 10 | `values[i]` on a `ref[array[T, N]]` typed as the whole array, emitted only a strict-types warning in `mtc check`, and failed in C with `memcpy(values[0], ...)`. | **Silent miscompile trap.** The natural spelling passed the front-end gate and produced invalid C. | **Fixed in 0.29.7.** The semantic analyzer reports `ref cannot be indexed directly; use read(ref)[index]`. Regression: `test/mt/diagnostics/ref_array_index.mt` plus the positive `test/mt/ref_array_test.mt`. |
 | 11 | Builtin methods on a `ref[T]` receiver matched only the concrete type. `buffer.assign(...)` inside a `ref[str_buffer[N]]` helper, `value.add(...)` on `ref[atomic[T]]`, `values.as_span()` on `ref[array]`, `values.with(...)` on `simd`, and `point.with(...)` on a struct all passed `mtc check` and emitted undeclared `*_ref_*` calls in C. | **Silent miscompile trap.** The manual promises method calls auto-dereference `ref[T]`, so the natural helper form failed only in the generated C. | **Fixed in 0.29.8.** The builtin dispatch predicates unwrap `ref`/`own`, and each lowering dereferences the receiver before using its value or address. Regressions cover str_buffer, atomic, ref-array span, simd, and struct `.with`; `path.extension` and `str.slice` documentation traps are also fixed. |
 | 12 | Raygui's `GuiPanel` draws a 24-pixel header bar whenever its text pointer is non-NULL. `gui.panel(rect, "")` passes an empty string, so the panel's separator line cut through the navigator breadcrumb; the rail and pane carried the same hidden header. | Cosmetic, but it crosses text and shifts the panel body by 23 px. | **Raygui control behavior, not an mtc defect.** The app draws plain frames from `theme.PANEL`/`theme.LINE`; a `panel_plain` binding would be a future convenience. |
+| 13 | A return annotation used `Option[string.String]` without importing `std.string`. `mtc check -Werror` accepted the unresolved `string.String` and lowered it to `error`; the C backend emitted `Option_error`, and `cc` failed with incompatible types. | **Diagnostic gap / silent type substitution.** The front-end gate passed a type error that only the C compiler caught; the app had to add the missing import. | **Recorded, not yet fixed.** The checker should reject an unresolved named type in an annotation. The minimal repro is below; `model.mt` now imports `std.string`. Deferred because the compiler tree has unrelated in-flight work; fix and release with a diagnostic regression. |
 
 ### Browsing pass
 
@@ -204,6 +205,28 @@ and the C compiler reported implicit declarations. The same shape failed for
 `atomic[T].add/load`, `ref[array].as_span()`, `simd.with()`, and struct
 `.with()`. The manual says method calls auto-dereference `ref[T]`; the builtin
 dispatch was checking the literal receiver type only.
+
+### 13. Unresolved annotation type accepted
+
+While adding the shelf, `model.mt` declared a wrapper returning
+`Option[string.String]` but did not import `std.string`. `mtc check -Werror`
+passed. The C backend emitted `std_option_Option_error` for the wrapper and
+`cc` failed:
+
+```text
+error: incompatible types when returning type
+'std_option_Option_std_string_String' but 'std_option_Option_error' was expected
+```
+
+The three-file repro is a module with a function returning
+`Option[string.String]`, a wrapper module that returns that function's result
+without importing `std.string`, and a caller. The wrapper's generated C
+prototype is `Option_error`. Adding `import std.string as string` to the wrapper
+makes it `Option_std_string_String`.
+
+The checker should report an unresolved named type in a return annotation (and
+in a field/parameter annotation) instead of substituting `error`. The app side
+is correct now; the compiler diagnostic remains a recorded finding.
 
 ## Resolutions
 

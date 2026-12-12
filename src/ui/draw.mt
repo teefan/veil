@@ -20,6 +20,7 @@ import ui.decoy as decoy
 import ui.font as font
 import ui.layout as layout
 import ui.script as script
+import ui.shelf as shelf_view
 import ui.theme as theme
 import version
 
@@ -568,22 +569,37 @@ public function draw_frame(
     )
 
     let ui_click = clicked and not viewer.help_open
+    if viewer.is_shelf():
+        draw_top(ref_of(viewer), screen, pointer, ui_click, reveal_held, false, true)
+        if viewer.panic:
+            rl.clear_background(rl.BLACK)
+            rl.end_drawing()
+            return
+        shelf_view.draw(ref_of(viewer), screen)
+        draw_bottom(ref_of(viewer), screen, false, true)
+        if viewer.help_open and clicked:
+            viewer.toggle_help()
+        if viewer.help_open and not clicked:
+            draw_help(screen, false, true)
+        take_requested_screenshot(frame)
+        rl.end_drawing()
+        return
     if viewer.is_browsing():
-        draw_top(ref_of(viewer), screen, pointer, ui_click, reveal_held, true)
+        draw_top(ref_of(viewer), screen, pointer, ui_click, reveal_held, true, false)
         if viewer.panic:
             rl.clear_background(rl.BLACK)
             rl.end_drawing()
             return
         browse.draw(ref_of(viewer), screen)
-        draw_bottom(ref_of(viewer), screen, true)
+        draw_bottom(ref_of(viewer), screen, true, false)
         if viewer.help_open and clicked:
             viewer.toggle_help()
         if viewer.help_open and not clicked:
-            draw_help(screen, true)
+            draw_help(screen, true, false)
         take_requested_screenshot(frame)
         rl.end_drawing()
         return
-    draw_top(ref_of(viewer), screen, pointer, ui_click, reveal_held, false)
+    draw_top(ref_of(viewer), screen, pointer, ui_click, reveal_held, false, false)
     if viewer.panic:
         # The PANIC button only raises the flag.  Blank this frame before the
         # full texture is unloaded in the next step, so no revealed pixels are
@@ -593,11 +609,11 @@ public function draw_frame(
         return
     draw_rail(ref_of(viewer), ref_of(cache), screen, pointer, ui_click)
     draw_pane(ref_of(viewer), ref_of(cache), ref_of(full_image), screen, pointer)
-    draw_bottom(ref_of(viewer), screen, false)
+    draw_bottom(ref_of(viewer), screen, false, false)
     if viewer.help_open and clicked:
         viewer.toggle_help()
     if viewer.help_open and not clicked:
-        draw_help(screen, false)
+        draw_help(screen, false, false)
     take_requested_screenshot(frame)
     rl.end_drawing()
 
@@ -618,6 +634,7 @@ function draw_top(
     clicked: bool,
     reveal_held: bool,
     browse_mode: bool,
+    shelf_mode: bool,
 ) -> void:
     rl.draw_rectangle(
         0, 0, int<-screen.top_bar.width, int<-screen.top_bar.height, theme.PANEL
@@ -656,12 +673,32 @@ function draw_top(
         width = 96.0,
         height = 32.0,
     )
-    let show_mode = not browse_mode or viewer.image_count() > 0
+    let show_mode = not shelf_mode and (not browse_mode or viewer.image_count() > 0)
     let mode_label = if browse_mode: "VIEWER" else: "EXPLORE"
 
-    var hint = "DOUBLE SPACE / R-CLICK + HOLD | ESC PANIC"
+    # In the shelf the mode button is hidden and the source button says FOLDER.
+    # In a folder the source button says SHELF; at compact widths it is omitted
+    # and B/F1 remain the way in, so PREV/NEXT never collide with it.
+    let show_source = viewer.shelf_enabled and (shelf_mode or not compact_top)
+    # Keep the source button in the same slot whether the mode button is hidden
+    # (an image-free navigator) or visible; only the shelf moves it left because
+    # the mode button has no meaning there.
+    var source_x = mode_x + 96 + 6
+    if shelf_mode:
+        source_x = mode_x
+    let source_rect = rl.Rectangle(
+        x = float<-source_x,
+        y = 12.0,
+        width = 88.0,
+        height = 32.0,
+    )
+    let source_label = if shelf_mode: "FOLDER" else: "SHELF"
+
+    var hint = "SPACE/R-CLICK 2x + HOLD | ESC PANIC"
     var hint_color = theme.MUTED
-    if browse_mode:
+    if shelf_mode:
+        hint = "UP/DOWN SELECT | ENTER OPEN | B FOLDER"
+    else if browse_mode:
         hint = "UP/DOWN SELECT | ENTER OPEN"
         if viewer.image_count() > 0:
             hint = "UP/DOWN SELECT | ENTER OPEN | TAB VIEWER"
@@ -678,11 +715,17 @@ function draw_top(
             core_reveal.RevealLock.decode: "DECODE FAILED | RELEASE TO RETRY"
             core_reveal.RevealLock.decoy: "DECOY CLOSED | RELEASE TO RESET"
             core_reveal.RevealLock.browse: "BROWSER CLOSED | RELEASE TO RESET"
+            core_reveal.RevealLock.shelf: "SHELF CLOSED | RELEASE TO RESET"
             core_reveal.RevealLock.none: "RELEASE TO RESET"
         hint_color = theme.WARNING
-    let hint_width = rl.measure_text(hint, 20)
-    let hint_x = (int<-screen.top_bar.width - hint_width) / 2
 
+    # A shelf action result gets the hint slot for 1.5 seconds.  While a photo
+    # is revealed the reveal state is more important, so the notice waits.
+    if viewer.shelf_notice_ticks > 0 and not viewer.reveal.revealed:
+        hint = shelf_notice_text(viewer.shelf_notice)
+        hint_color = shelf_notice_color(viewer.shelf_notice)
+
+    let hint_width = rl.measure_text(hint, 20)
     let right_edge = int<-screen.top_bar.width - 20
     let panic_rect = rl.Rectangle(
         x = right_edge - 76.0, y = 12.0, width = 76.0, height = 32.0
@@ -697,9 +740,19 @@ function draw_top(
         x = next_rect.x - 72.0, y = 12.0, width = 68.0, height = 32.0
     )
 
-    let hint_right = if browse_mode: int<-panic_rect.x - 12 else: int<-prev_rect.x - 12
-    let hint_left = if show_mode: int<-mode_rect.x + 96 + 6 else: 270
-    if hint_x > hint_left and hint_x + hint_width < hint_right:
+    var hint_right = int<-panic_rect.x - 12
+    if not browse_mode and not shelf_mode:
+        hint_right = int<-prev_rect.x - 12
+    var hint_left = 270
+    if show_mode:
+        hint_left = int<-mode_rect.x + 96 + 6
+    if show_source:
+        hint_left = int<-source_rect.x + 88 + 6
+    # Center the hint in the free span instead of the whole bar, so the source
+    # button does not push it under the PREV/PANIC cluster.
+    let available_width = hint_right - hint_left
+    if hint_width <= available_width:
+        let hint_x = hint_left + (available_width - hint_width) / 2
         rl.draw_text(hint, hint_x, 18, 20, hint_color)
 
     if show_mode and command_button(mode_rect, mode_label, pointer, clicked, false):
@@ -709,7 +762,12 @@ function draw_top(
             viewer.enter_browse()
             viewer.browse_ensure_visible(screen.browse_rows)
 
-    if not browse_mode:
+    if show_source and command_button(
+        source_rect, source_label, pointer, clicked, false
+    ):
+        viewer.request_shelf_toggle()
+
+    if not browse_mode and not shelf_mode:
         if (
             command_button(prev_rect, "PREV", pointer, clicked, false)
             and viewer.can_navigate()
@@ -729,6 +787,35 @@ function draw_top(
             viewer.cycle_mosaic()
     if command_button(panic_rect, "PANIC", pointer, clicked, true):
         viewer.begin_panic()
+
+
+function shelf_notice_text(notice: model.ShelfNotice) -> str:
+    return match notice:
+        model.ShelfNotice.saved: "SAVED TO SHELF"
+        model.ShelfNotice.already_saved: "ALREADY IN SHELF"
+        model.ShelfNotice.removed: "REMOVED - U TO UNDO"
+        model.ShelfNotice.restored: "RESTORED"
+        model.ShelfNotice.write_failed: "SHELF WRITE FAILED"
+        model.ShelfNotice.disabled: "SHELF DISABLED"
+        model.ShelfNotice.read_only: "SHELF READ-ONLY"
+        model.ShelfNotice.outside_root: "OUTSIDE ROOT"
+        model.ShelfNotice.cannot_open: "CANNOT OPEN FOLDER"
+        model.ShelfNotice.missing: "FOLDER MISSING"
+        model.ShelfNotice.none: ""
+
+
+function shelf_notice_color(notice: model.ShelfNotice) -> rl.Color:
+    return match notice:
+        model.ShelfNotice.saved | model.ShelfNotice.restored: theme.ACCENT
+        model.ShelfNotice.already_saved
+        | model.ShelfNotice.disabled
+        | model.ShelfNotice.none: theme.MUTED
+        model.ShelfNotice.removed
+        | model.ShelfNotice.write_failed
+        | model.ShelfNotice.read_only
+        | model.ShelfNotice.outside_root
+        | model.ShelfNotice.cannot_open
+        | model.ShelfNotice.missing: theme.WARNING
 
 
 ## A small dark command button.  Returns true only on a click inside the rect.
@@ -982,6 +1069,7 @@ function draw_bottom(
     viewer: ref[Viewer],
     screen: layout.Layout,
     browse_mode: bool,
+    shelf_mode: bool,
 ) -> void:
     rl.draw_rectangle(
         0,
@@ -994,9 +1082,17 @@ function draw_bottom(
         0, int<-screen.bottom_bar.y, int<-screen.bottom_bar.width, int<-screen.bottom_bar.y, theme.LINE
     )
     var status: str_buffer[256]
-    let revealed = viewer.reveal.revealed and not browse_mode
+    let revealed = viewer.reveal.revealed and not browse_mode and not shelf_mode
     let resolving = revealed and viewer.reveal.reveal_progress() < 1.0
-    if browse_mode:
+    if shelf_mode:
+        if viewer.shelf_count() == 1:
+            status.assign("1 folder")
+        else:
+            status.assign_format(f"#{viewer.shelf_count()} folders")
+        status.append("  |  SHELF")
+        if viewer.shelf.loaded and not viewer.shelf.writable:
+            status.append("  |  READ-ONLY")
+    else if browse_mode:
         status.assign_format(f"#{viewer.folder.directory_count()} folders")
         status.append_format(f"  |  #{viewer.folder.image_count()} images")
         if viewer.folder.recursive:
@@ -1058,7 +1154,7 @@ function draw_bottom(
     )
 
 
-function draw_help(screen: layout.Layout, browse_mode: bool) -> void:
+function draw_help(screen: layout.Layout, browse_mode: bool, shelf_mode: bool) -> void:
     rl.draw_rectangle(
         0,
         0,
@@ -1082,10 +1178,12 @@ function draw_help(screen: layout.Layout, browse_mode: bool) -> void:
     rl.draw_rectangle_rounded_lines_ex(panel, 0.02, 8, 1.0, theme.LINE)
     rl.draw_text("VEIL", int<-panel.x + 32, int<-panel.y + 24, 30, theme.ACCENT)
     var subtitle: str_buffer[128]
-    if browse_mode:
+    if shelf_mode:
+        subtitle.assign("SHELF | FOLDER PATHS ONLY")
+    else if browse_mode:
         subtitle.assign("FOLDER NAVIGATOR | FOLDER NAMES ONLY")
     else:
-        subtitle.assign("DOUBLE-PRESS + HOLD | NOTHING PERSISTS")
+        subtitle.assign("DOUBLE-PRESS + HOLD | NO PHOTO HISTORY")
     subtitle.append(" | v")
     subtitle.append(version.VALUE)
     rl.draw_text(
@@ -1108,7 +1206,107 @@ function draw_help(screen: layout.Layout, browse_mode: bool) -> void:
 
     let left_x = int<-panel.x + 32
     var line_y = int<-panel.y + 100
-    if browse_mode:
+    if shelf_mode:
+        draw_help_line(
+            left_x,
+            line_y,
+            "UP / DOWN",
+            "move one row; hold to repeat",
+            body_size,
+            description_offset,
+        )
+        line_y += row_step
+        draw_help_line(
+            left_x,
+            line_y,
+            "ENTER / RIGHT",
+            "open the saved folder",
+            body_size,
+            description_offset,
+        )
+        line_y += row_step
+        draw_help_line(
+            left_x,
+            line_y,
+            "X",
+            "remove it from the shelf",
+            body_size,
+            description_offset,
+        )
+        line_y += row_step
+        draw_help_line(
+            left_x,
+            line_y,
+            "U",
+            "undo the last removal",
+            body_size,
+            description_offset,
+        )
+        line_y += row_step
+        draw_help_line(
+            left_x,
+            line_y,
+            "B / FOLDER",
+            "return to the last folder",
+            body_size,
+            description_offset,
+        )
+        line_y += row_step
+        draw_help_line(
+            left_x,
+            line_y,
+            "V",
+            "in a folder: save the current folder",
+            body_size,
+            description_offset,
+        )
+        line_y += row_step
+        draw_help_line(
+            left_x,
+            line_y,
+            "D",
+            "decoy screen; 2x Space returns",
+            body_size,
+            description_offset,
+        )
+        line_y += row_step
+        draw_help_line(
+            left_x, line_y, "F1", "hide this help", body_size, description_offset
+        )
+        line_y += row_step
+        draw_help_line(
+            left_x,
+            line_y,
+            "ESC / F12",
+            "PANIC: hide the window and quit now",
+            body_size,
+            description_offset,
+        )
+        line_y += footer_gap
+        rl.draw_text(
+            "The shelf stores folder paths, not photos.",
+            left_x,
+            line_y,
+            body_size,
+            theme.MUTED,
+        )
+        line_y += footer_step
+        rl.draw_text(
+            "It does not copy, encrypt, or delete anything.",
+            left_x,
+            line_y,
+            body_size,
+            theme.MUTED,
+        )
+        line_y += footer_step
+        rl.draw_text(
+            "Only window geometry and the shelf index are written.",
+            left_x,
+            line_y,
+            body_size,
+            theme.MUTED,
+        )
+    else if browse_mode:
         draw_help_line(
             left_x,
             line_y,
@@ -1148,8 +1346,17 @@ function draw_help(screen: layout.Layout, browse_mode: bool) -> void:
         draw_help_line(
             left_x,
             line_y,
+            "V / B",
+            "save folder / open the shelf",
+            body_size,
+            description_offset,
+        )
+        line_y += row_step
+        draw_help_line(
+            left_x,
+            line_y,
             "D",
-            "decoy screen; 2x Space/R-click returns",
+            "decoy screen; 2x Space returns",
             body_size,
             description_offset,
         )
@@ -1176,7 +1383,7 @@ function draw_help(screen: layout.Layout, browse_mode: bool) -> void:
         )
         line_y += footer_step
         rl.draw_text(
-            "Only window geometry is written. No history or recent list.",
+            "Only window geometry and the shelf index are written.",
             left_x,
             line_y,
             body_size,
@@ -1264,6 +1471,15 @@ function draw_help(screen: layout.Layout, browse_mode: bool) -> void:
         )
         line_y += row_step
         draw_help_line(
+            left_x,
+            line_y,
+            "V / B",
+            "save this folder / open the shelf",
+            body_size,
+            description_offset,
+        )
+        line_y += row_step
+        draw_help_line(
             left_x, line_y, "F1", "hide this help", body_size, description_offset
         )
         line_y += row_step
@@ -1277,7 +1493,7 @@ function draw_help(screen: layout.Layout, browse_mode: bool) -> void:
         )
         line_y += footer_gap
         rl.draw_text(
-            "Only window geometry is written. No history or recent list.",
+            "Only window geometry and the shelf index are written.",
             left_x,
             line_y,
             body_size,

@@ -107,3 +107,27 @@ function test_script_tracks_navigator_keys() -> void:
     expect_eq(snapshot.key_down(int<-rl.KeyboardKey.KEY_D), true)
     script.latch(ref_of(snapshot), 1.0 / 60.0)
     expect_eq(snapshot.key_down(int<-rl.KeyboardKey.KEY_D), false)
+
+
+@[test]
+function test_script_tracks_shelf_keys() -> void:
+    expect(script.use(
+        "0 key v 1;1 key v 0;2 key b 1;3 key b 0;4 key x 1;5 key x 0;6 key u 1;7 key u 0"
+    ))
+    var snapshot = inp.InputSnapshot.create()
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.key_down(int<-rl.KeyboardKey.KEY_V), true)
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.key_down(int<-rl.KeyboardKey.KEY_V), false)
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.key_down(int<-rl.KeyboardKey.KEY_B), true)
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.key_down(int<-rl.KeyboardKey.KEY_B), false)
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.key_down(int<-rl.KeyboardKey.KEY_X), true)
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.key_down(int<-rl.KeyboardKey.KEY_X), false)
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.key_down(int<-rl.KeyboardKey.KEY_U), true)
+    script.latch(ref_of(snapshot), 1.0 / 60.0)
+    expect_eq(snapshot.key_down(int<-rl.KeyboardKey.KEY_U), false)

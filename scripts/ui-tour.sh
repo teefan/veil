@@ -14,9 +14,18 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/toolchain.env"
 
 TARGET="${1:-/tmp/opencode/veil-ui-tour}"
+mkdir -p "$TARGET"
+TARGET="$(cd "$TARGET" && pwd)"
 FIXTURES="$TARGET/fixtures"
 BIN="$TARGET/veil"
-mkdir -p "$TARGET" "$FIXTURES"
+mkdir -p "$FIXTURES"
+# The app's state directory is isolated: the shelf and window geometry must not
+# touch the user's real files, and every default shelf path is predictable.
+SHELF_STATE="$TARGET/state"
+SHELF_FILE="$SHELF_STATE/veil/shelf"
+export XDG_STATE_HOME="$SHELF_STATE"
+rm -rf "$SHELF_STATE"
+mkdir -p "$SHELF_STATE"
 
 [ -x "$MTC_BIN" ] || {
     echo "ui-tour: compiler not executable: $MTC_BIN" >&2
@@ -71,6 +80,20 @@ expect_line() {
     if ! grep -q "$needle" "$TARGET/$name.log"; then
         echo "ui-tour: $name did not report '$needle'" >&2
         cat "$TARGET/$name.log" >&2
+        exit 1
+    fi
+}
+
+seed_shelf() {
+    mkdir -p "$(dirname "$SHELF_FILE")"
+    cat >"$SHELF_FILE"
+}
+
+expect_shelf_line() {
+    local needle="$1"
+    if ! grep -qF "$needle" "$SHELF_FILE"; then
+        echo "ui-tour: shelf file is missing '$needle'" >&2
+        cat "$SHELF_FILE" >&2
         exit 1
     fi
 }
@@ -265,7 +288,121 @@ RECURSIVE_UP="$RECURSIVE_SUB;11 key backspace 1;12 key backspace 0"
 run_case recursive_up 14 "$RECURSIVE_UP" --recursive --browse --root "$TREE" "$TREE"
 expect_line recursive_up "images=3"
 
-# 20. A 1,800-frame soak: repeated reveal/release and navigation.  This is the
+# 20. Shelf: V saves the current folder, B opens the list, and the index is
+#     the only new file.  Viewing or opening writes nothing.
+rm -f "$SHELF_FILE"
+SHELF_SAVE="2 key v 1;3 key v 0;6 shot $TARGET/shelf-saved.png"
+SHELF_SAVE="$SHELF_SAVE;8 key b 1;9 key b 0;12 shot $TARGET/shelf-saved-list.png;14 quit"
+run_case shelf_save 16 "$SHELF_SAVE" "$NAV/root/album"
+expect_line shelf_save "full_loads=0 full_unloads=0 failures=0"
+expect_line shelf_save "shelf_folders=1 shelf_writes=1"
+expect_shelf_line "f $NAV/root/album"
+
+# 21. Open a saved folder, reveal it, release, and return to the shelf.  The
+#     shelf itself writes nothing while it is only being browsed.
+SHELF_OPEN="2 key enter 1;3 key enter 0"
+SHELF_OPEN="$SHELF_OPEN;8 key space 1;9 key space 0;10 key space 1;20 key space 0"
+SHELF_OPEN="$SHELF_OPEN;24 shot $TARGET/shelf-revealed.png"
+SHELF_OPEN="$SHELF_OPEN;26 key b 1;27 key b 0;30 shot $TARGET/shelf-back.png;32 quit"
+run_case shelf_open 34 "$SHELF_OPEN" --shelf "$NAV/root"
+expect_line shelf_open "full_loads=1 full_unloads=1 failures=0"
+expect_line shelf_open "images=5"
+expect_line shelf_open "shelf_writes=0"
+
+# 22. An empty shelf is a valid, writable state and has no image work.
+rm -f "$SHELF_FILE"
+run_case shelf_empty 8 "4 shot $TARGET/shelf-empty.png;6 quit" --shelf "$NAV/root"
+expect_line shelf_empty "shelf_folders=0 shelf_writes=0"
+expect_line shelf_empty "full_loads=0 full_unloads=0 failures=0"
+
+# 23. The shelf list and the session-only undo.  X removes the selected row and
+#     U restores it; both are explicit writes, and the folder itself is untouched.
+seed_shelf <<EOF
+veil-shelf 1
+f $NAV/root/album
+f $NAV/root/%E1%BA%A2nh%20Vi%E1%BB%87t
+EOF
+run_case shelf_docs 7 "3 shot $TARGET/shelf.png;5 quit" --shelf "$NAV/root"
+expect_line shelf_docs "shelf_folders=2 shelf_writes=0"
+
+SHELF_UNDO="2 key x 1;3 key x 0;6 shot $TARGET/shelf-removed.png"
+SHELF_UNDO="$SHELF_UNDO;8 key u 1;9 key u 0;12 shot $TARGET/shelf-restored.png;14 quit"
+run_case shelf_undo 16 "$SHELF_UNDO" --shelf "$NAV/root"
+expect_line shelf_undo "shelf_folders=2 shelf_writes=2"
+expect_shelf_line "f $NAV/root/album"
+expect_shelf_line "f $NAV/root/%E1%BA%A2nh%20Vi%E1%BB%87t"
+
+# 24. A missing folder stays listed, marked, and openable only as an inline
+#     error.  No full texture is loaded and the index is not pruned.
+seed_shelf <<EOF
+veil-shelf 1
+f $TARGET/gone-folder
+EOF
+SHELF_MISSING="2 shot $TARGET/shelf-missing.png;4 key enter 1;5 key enter 0"
+SHELF_MISSING="$SHELF_MISSING;8 shot $TARGET/shelf-missing-error.png;10 quit"
+run_case shelf_missing 12 "$SHELF_MISSING" --shelf "$NAV/root"
+expect_line shelf_missing "shelf_error=1"
+expect_line shelf_missing "full_loads=0 full_unloads=0 failures=0"
+
+# 25. A damaged index is read-only: it is shown inline, X does nothing, and the
+#     original bytes are never overwritten.
+printf 'not a shelf\n' > "$SHELF_FILE"
+SHELF_CORRUPT="2 shot $TARGET/shelf-corrupt.png;4 key x 1;5 key x 0;6 quit"
+run_case shelf_corrupt 8 "$SHELF_CORRUPT" --shelf "$NAV/root"
+expect_line shelf_corrupt "shelf_error=4"
+expect_line shelf_corrupt "shelf_writes=0"
+if ! grep -qx 'not a shelf' "$SHELF_FILE"; then
+    echo "ui-tour: shelf_corrupt overwrote the damaged index" >&2
+    exit 1
+fi
+
+# 26. The top-bar SHELF button and a double-click on a row open the folder.
+seed_shelf <<EOF
+veil-shelf 1
+f $NAV/root/album
+EOF
+SHELF_CLICK="2 move 400 28;2 left 1;3 left 0;6 shot $TARGET/shelf-click.png"
+SHELF_CLICK="$SHELF_CLICK;8 move 640 148;8 left 1;9 left 0;10 left 1;11 left 0"
+SHELF_CLICK="$SHELF_CLICK;14 shot $TARGET/shelf-click-open.png;16 quit"
+run_case shelf_click 18 "$SHELF_CLICK" "$NAV/root"
+expect_line shelf_click "images=5"
+expect_line shelf_click "shelf_writes=0"
+
+# 27. --no-shelf must neither read nor create the index; V and B are inert.
+rm -f "$SHELF_FILE"
+run_case shelf_off 14 "2 key v 1;3 key v 0;6 key b 1;7 key b 0;10 shot $TARGET/shelf-off.png;12 quit" --no-shelf "$NAV/root/album"
+expect_line shelf_off "shelf_folders=0 shelf_writes=0"
+if [ -e "$SHELF_FILE" ]; then
+    echo "ui-tour: --no-shelf created $SHELF_FILE" >&2
+    exit 1
+fi
+
+# 28. The session root still bounds opening a saved folder.
+seed_shelf <<EOF
+veil-shelf 1
+f $NAV/outside
+EOF
+run_case shelf_root 10 "2 key enter 1;3 key enter 0;6 shot $TARGET/shelf-outside.png;8 quit" --shelf --root "$NAV/root" "$NAV/root"
+expect_line shelf_root "shelf_error=3"
+expect_line shelf_root "shelf_writes=0"
+
+# 29. The decoy from the shelf drops nothing image-related because the list
+#     holds no pixels; returning restores the same list.
+seed_shelf <<EOF
+veil-shelf 1
+f $NAV/root/album
+EOF
+SHELF_DECOY="2 key d 1;3 key d 0;6 shot $TARGET/shelf-decoy.png"
+SHELF_DECOY="$SHELF_DECOY;8 key space 1;9 key space 0;10 key space 1;11 key space 0"
+SHELF_DECOY="$SHELF_DECOY;14 shot $TARGET/shelf-decoy-back.png;16 quit"
+run_case shelf_decoy 18 "$SHELF_DECOY" --shelf "$NAV/root"
+expect_line shelf_decoy "full_loads=0 full_unloads=0 failures=0"
+
+# 30. The shelf help page fits and shows no image pixels.
+run_case shelf_help 10 "2 key f1 1;3 key f1 0;6 shot $TARGET/shelf-help.png;8 quit" --shelf "$NAV/root"
+expect_line shelf_help "full_loads=0 full_unloads=0 failures=0"
+
+# 31. A 1,800-frame soak: repeated reveal/release and navigation.  This is the
 #     scratch-buffer and texture-leak gate.
 SOAK="$(python3 - <<'PY'
 parts = []
@@ -300,7 +437,7 @@ print(f"soak ok: {loads} reveal(s), all unloaded")
 PY
 
 if [ "${VEIL_DOCS:-0}" = "1" ]; then
-    for shot in veiled revealed reveal-mid zoom decoy help lease no-preview browse browse-empty; do
+    for shot in veiled revealed reveal-mid zoom decoy help lease no-preview browse browse-empty shelf shelf-empty; do
         install -m 644 "$TARGET/$shot.png" "$ROOT/docs/$shot.png"
     done
     echo "docs screenshots refreshed in $ROOT/docs"

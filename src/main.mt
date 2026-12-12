@@ -10,6 +10,9 @@
 ##   --root PATH          bound navigation to PATH (default: filesystem)
 ##   --browse             start in the navigator even when images exist
 ##   --recursive          include images from subfolders
+##   --shelf              start in the saved-folder shelf
+##   --shelf-file PATH    use a specific shelf index
+##   --no-shelf           disable the shelf for this session
 ##   --mosaic N           mosaic long-edge size (default 16)
 ##   --reveal-seconds N   reveal lease per hold, 0 disables (default 180)
 ##   --fullscreen         start fullscreen
@@ -18,11 +21,12 @@
 ##   -h, --help           show help
 ##   -V, --version        show the version
 ##
-## The viewer writes no thumbnails, history, or recent list.  Its only file is
-## the tiny window-geometry state (`width height x y`); `--no-window-state`
-## disables even that.  The folder is read only.  Image filenames and the
-## absolute path are never shown; directory names appear only in the navigator,
-## never in the window title.
+## The viewer writes no thumbnails, history, or recent list.  It writes only the
+## tiny window-geometry state (`width height x y`) and, when folders are saved, a
+## shelf index of folder paths.  `--no-window-state` and `--no-shelf` disable
+## those writes.  The folder and its images are read only.  Image filenames and
+## the absolute path are never shown; directory names appear only in the
+## navigator and shelf.
 
 import app as viewer_app
 import core.library as library
@@ -67,6 +71,9 @@ function print_usage() -> void:
     io.print_line("                       even when images exist")
     io.print_line("  --recursive          include images from subfolders")
     io.print_line("                       in the filmstrip and counts")
+    io.print_line("  --shelf              start in the saved-folder shelf")
+    io.print_line("  --shelf-file PATH    use a specific shelf index")
+    io.print_line("  --no-shelf           disable the shelf for this session")
     io.print_line("  --mosaic N           mosaic long-edge size (default 16)")
     io.print_line("  --reveal-seconds N   reveal lease per hold,")
     io.print_line("                       0 disables (default 180)")
@@ -77,10 +84,12 @@ function print_usage() -> void:
     io.print_line("  -h, --help           show this help")
     io.print_line("  -V, --version        show the version")
     io.print_line("")
-    io.print_line("Veil reads images only. Its only file is the window-geometry state")
-    io.print_line("(disable with --no-window-state). It writes no thumbnails, history,")
-    io.print_line("or recent list, and never shows an image filename or the absolute")
-    io.print_line("path. Folder names appear only in the navigator.")
+    io.print_line("Veil never modifies your photos. It writes the window geometry")
+    io.print_line("and, when you save folders, a shelf index of folder paths. The")
+    io.print_line("shelf stores no image paths, thumbnails, pixels, or history; use")
+    io.print_line("--no-window-state or --no-shelf to disable either file. It never")
+    io.print_line("shows an image filename or the absolute path. Folder names appear")
+    io.print_line("only in the navigator and shelf.")
     io.print_line("Mosaic is a glance deterrent, not encryption.")
 
 
@@ -102,10 +111,9 @@ function usage_error(message: str) -> int:
     return 2
 
 
-## `$XDG_STATE_HOME/veil/window`, or `$HOME/.local/state/veil/window` when the
-## variable is unset.  Returns an empty string when neither is usable, which
-## disables persistence rather than writing somewhere unexpected.
-function state_file_path() -> string.String:
+## `$XDG_STATE_HOME/veil`, or `$HOME/.local/state/veil` when the variable is
+## unset.  Returns an empty string when neither is usable.
+function state_directory_path() -> string.String:
     var base = string.String.create()
     var found = false
     match env.get("XDG_STATE_HOME"):
@@ -127,11 +135,28 @@ function state_file_path() -> string.String:
     if not found:
         base.release()
         return string.String.create()
-    var veil_dir = path.join(base.as_str(), "veil")
+    let veil_dir = path.join(base.as_str(), "veil")
     base.release()
-    let state_path = path.join(veil_dir.as_str(), "window")
-    veil_dir.release()
-    return state_path
+    return veil_dir
+
+
+## `$XDG_STATE_HOME/veil/window`, or an empty string when no state directory is
+## usable.
+function state_file_path() -> string.String:
+    var veil_dir = state_directory_path()
+    defer: veil_dir.release()
+    if veil_dir.len() == 0:
+        return string.String.create()
+    return path.join(veil_dir.as_str(), "window")
+
+
+## `$XDG_STATE_HOME/veil/shelf`; the same directory as the window geometry.
+function shelf_file_path() -> string.String:
+    var veil_dir = state_directory_path()
+    defer: veil_dir.release()
+    if veil_dir.len() == 0:
+        return string.String.create()
+    return path.join(veil_dir.as_str(), "shelf")
 
 
 function load_window_state(state_path: str) -> Option[window_state.WindowState]:
@@ -164,6 +189,11 @@ function main(args: span[str]) -> int:
     var force_x11: bool = false
     var force_browse: bool = false
     var recursive: bool = false
+    var shelf_enabled: bool = true
+    var start_in_shelf: bool = false
+    var shelf_file_arg: str = ""
+    var shelf_path = string.String.create()
+    defer: shelf_path.release()
 
     var index: ptr_uint = 1
     var end_of_options = false
@@ -187,6 +217,17 @@ function main(args: span[str]) -> int:
             force_browse = true
         else if not end_of_options and arg.equal("--recursive"):
             recursive = true
+        else if not end_of_options and arg.equal("--shelf"):
+            start_in_shelf = true
+        else if not end_of_options and arg.equal("--no-shelf"):
+            shelf_enabled = false
+        else if not end_of_options and arg.equal("--shelf-file"):
+            index += 1
+            if index >= args.len:
+                return usage_error("--shelf-file needs a value")
+            shelf_file_arg = unsafe: read(args.data + index)
+            if shelf_file_arg.len == 0:
+                return usage_error("--shelf-file needs a value")
         else if not end_of_options and arg.equal("--root"):
             index += 1
             if index >= args.len:
@@ -217,6 +258,20 @@ function main(args: span[str]) -> int:
                 return usage_error("only one folder may be opened at a time")
             folder = arg
         index += 1
+
+    if not shelf_enabled and (start_in_shelf or shelf_file_arg.len > 0):
+        return usage_error("--no-shelf cannot be combined with --shelf or --shelf-file")
+    if shelf_enabled:
+        if shelf_file_arg.len > 0:
+            shelf_path.assign(shelf_file_arg)
+        else:
+            var default_path = shelf_file_path()
+            shelf_path.assign(default_path.as_str())
+            default_path.release()
+        if shelf_path.len() == 0:
+            shelf_enabled = false
+    if start_in_shelf and not shelf_enabled:
+        return usage_error("cannot start in the shelf without a state directory")
 
     if force_x11:
         let _ = env.remove("WAYLAND_DISPLAY")
@@ -318,6 +373,9 @@ function main(args: span[str]) -> int:
         root = root.as_str(),
         force_browse = force_browse,
         recursive = recursive,
+        shelf_path = if shelf_enabled: shelf_path.as_str() else: "",
+        shelf_enabled = shelf_enabled,
+        start_in_shelf = start_in_shelf,
         window_x = window_x,
         window_y = window_y,
         place_window = place_window,

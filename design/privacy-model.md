@@ -15,8 +15,10 @@ states the guarantee, the threat model, and the places where the guarantee stops
 > immediate.
 
 The guarantee is architectural, not a setting. There is no "show all" mode and
-no thumbnail cache on disk. The only on-disk value is the four-integer window
-geometry, which is not image or folder data.
+no thumbnail cache on disk. The only on-disk values are the four-integer window
+geometry and, if the user saves folders, a shelf index of folder paths
+(with display labels derived at runtime). Neither contains image data, image
+filenames, or pixels.
 
 ## What Veil protects against
 
@@ -129,18 +131,23 @@ alternative), not a generative upscaler: it invents no detail.
 
 - No thumbnail cache. A thumbnail is a full-pixel cache on disk, often synced
   and indexed by other software. Veil derives a tiny mosaic in RAM every session.
-- No recent list, history, or bookmarks. The folder comes from argv.
-- **Window geometry is the one persisted value.** Veil writes
-  `$XDG_STATE_HOME/veil/window` (or `$HOME/.local/state/veil/window`) with four
-  integers: width, height, x, y. It contains no folder, filenames, or pixels, and
-  `--no-window-state` disables it. There is no other config file. On Wayland only
-  the size is meaningful; the compositor owns the position, and `--x11` can force
+- **No automatic recent list or viewing history.** The folder comes from argv.
+  The shelf is the one explicit, user-curated exception: a list of folder paths
+  (with derived short display labels), written only when the user presses `V`. It is never
+  populated by viewing, and it stores no image paths, filenames, or pixels.
+- **Window geometry and the shelf index are the only persisted values.** Veil
+  writes `$XDG_STATE_HOME/veil/window` (or `$HOME/.local/state/veil/window`) with
+  four integers: width, height, x, y. When the user saves folders it also writes
+  `$XDG_STATE_HOME/veil/shelf` (or `$HOME/.local/state/veil/shelf`) with a
+  versioned list of canonical folder paths. `--no-window-state` and `--no-shelf`
+  disable each file. There is no other config file. On Wayland only the window
+  size is meaningful; the compositor owns the position, and `--x11` can force
   XWayland when position memory matters.
 - **No image filename or absolute path** in the window title, filmstrip, status
   line, or image rows. The UI shows an index and, while revealed, the extension.
-  The navigator necessarily shows directory names and a short breadcrumb;
-  filenames can be as sensitive as pixels, folder names are metadata that a
-  shoulder-surfer or screen share can read.
+  The navigator and shelf necessarily show directory names and a short
+  breadcrumb/parent label; filenames can be as sensitive as pixels, folder names
+  are metadata that a shoulder-surfer or screen share can read.
 - No network code and no telemetry.
 - No drag-and-drop import; the folder is an explicit command-line argument.
 - **No recursive scan by default.** `--recursive` is an explicit opt-in that
@@ -185,6 +192,37 @@ shoulder-surfer can read them. `--root` limits the tree; image filenames and the
 absolute path stay hidden. `--recursive` does not widen the visible names: it
 adds images to the filmstrip and to the counts, not folder rows.
 
+## The shelf
+
+The shelf is a user-curated list of **folders**, not photos. It exists so a
+favorite folder is reachable without retyping a path, without creating a list of
+exactly which images matter. Its rules:
+
+- **Folder paths only.** The index stores canonical folder paths;
+  display labels are derived. It stores no image paths, image filenames,
+  thumbnails, pixels, copies, or viewing history.
+- **Explicit writes only.** `V` saves the current/selected folder; `X` removes
+  it; `U` restores the last removal for the session. Browsing the shelf, opening
+  a saved folder, the decoy, and panic write nothing.
+- **A source switch is a texture wipe.** Entering or leaving the shelf unloads
+  the full texture, drops every mosaic, resets the lens, and locks the reveal
+  with `RevealLock.shelf` until the input is released. The shelf list itself
+  contains no image pixels.
+- **Opening is a normal folder open.** A bookmark is scanned with the session
+  `--root`/`--recursive`; a missing, unreadable, or outside-root folder stays in
+  the shelf with an inline error. A saved folder is a live folder, not a
+  snapshot.
+- **The names are metadata.** The shelf shows each folder's final path component
+  and a short parent label, never the absolute path or an image filename. The
+  decoy covers it; panic exits; neither erases the index.
+- **The index is not encrypted.** It is written `0600`, but it is readable by
+  the same user (and root). Use full-disk encryption, or point `--shelf-file` at
+  an encrypted volume, when at-rest folder metadata matters.
+- **`--no-shelf` disables the feature.** No read, no write, no top-bar button.
+
+The shelf is the deliberate exception to "no bookmarks," not an automatic
+history. It does not copy, move, encrypt, or delete photos.
+
 ## The decoy screen
 
 A left-click on the photo pane in the viewer, or `D` in either mode, hides the
@@ -223,6 +261,10 @@ a 16-pixel duotone mosaic, do not open that folder in Veil.
 | Browsing (viewer) | up to 48 tiny textures (LRU) | 0 |
 | Navigator, same folder | up to 48 tiny textures (kept for Tab) | 0 |
 | Navigator, new folder | 0 until the viewer is shown | 0 |
+| Shelf list | 0 | 0 |
+| Folder -> shelf switch | 0 (dropped) | 0 (dropped) |
+| Shelf -> folder switch | 0 | 0 until the viewer reloads |
+| Shelf -> open bookmark | 0 | loaded by the normal viewer |
 | Reveal held | same | 1 (the focused image) |
 | Reveal released | same | 0, unloaded before the frame is drawn |
 | Focus lost | same | 0, unloaded in the same fixed step |
@@ -232,7 +274,8 @@ a 16-pixel duotone mosaic, do not open that folder in Veil.
 | Exit | 0 | 0 |
 
 The hidden-window smoke prints `full_loads`, `full_unloads`,
-`mosaics_before_release`, `full_before_release`, `lens`, `dissolve`, and
-`browse_row`; the UI
+`mosaics_before_release`, `full_before_release`, `lens`, `dissolve`,
+`browse_row`, `shelf_folders`, `shelf_writes`, and `shelf_error`; the UI
 tour fails if the full loads and unloads do not balance, a full texture survives
-a panic, or the zoom/dissolve cases could not compile their shaders.
+a panic, a read-only shelf action writes, or the zoom/dissolve cases could not
+compile their shaders.

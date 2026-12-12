@@ -6,6 +6,8 @@ import core.library as core_library
 import core.mosaic as mosaic
 import core.reveal as core_reveal
 import core.scroll as scroll_ops
+import core.shelf as core_shelf
+import std.string as string
 
 ## The focus lens while revealed: one wheel notch is a quarter of a step.
 public const MIN_REVEAL_ZOOM: float = 1.0
@@ -17,6 +19,40 @@ const REVEAL_ZOOM_STEP: float = 0.25
 public enum ViewerMode: ubyte
     viewer = 0
     browse = 1
+
+## The active source: a folder tree or the saved-folder shelf.
+public enum Source: ubyte
+    folder = 0
+    shelf = 1
+
+## Why the shelf could not be loaded or opened.  Kept as an enum so the UI owns
+## the text and the model owns no allocation.
+public enum ShelfError: ubyte
+    none = 0
+    cannot_open = 1
+    cannot_read = 2
+    outside_root = 3
+    bad_file = 4
+    newer_file = 5
+    disabled = 6
+
+## A short-lived action result shown in the top bar.  It carries no folder name
+## or path; the notice text is static.
+public enum ShelfNotice: ubyte
+    none = 0
+    saved = 1
+    already_saved = 2
+    removed = 3
+    restored = 4
+    write_failed = 5
+    disabled = 6
+    read_only = 7
+    outside_root = 8
+    cannot_open = 9
+    missing = 10
+
+## How long a shelf notice stays visible, in fixed steps (1.5 s at 60 Hz).
+public const SHELF_NOTICE_TICKS: int = 90
 
 ## Why the navigator could not open the requested folder.  Kept as an enum so
 ## the UI owns the text and the model owns no allocation.
@@ -32,6 +68,91 @@ public enum BrowseAction: ubyte
     parent = 1
     directory = 2
     image = 3
+
+## The saved-folder list.  It owns the loaded index and its own selection; the
+## folder viewer keeps its selection, so toggling sources round-trips cleanly.
+public struct ShelfState:
+    values: core_shelf.Shelf
+    selected: int
+    scroll: int
+    ## True once a load has succeeded or failed; a failed load is not retried
+    ## every frame.
+    loaded: bool
+    ## False when the file is damaged, newer, unreadable, or the shelf is off.
+    writable: bool
+    error: ShelfError
+
+
+extending ShelfState:
+    public static function create() -> ShelfState:
+        return ShelfState(
+            values = core_shelf.Shelf.create(),
+            selected = 0,
+            scroll = 0,
+            loaded = false,
+            writable = true,
+            error = ShelfError.none,
+        )
+
+    public editable function release() -> void:
+        this.values.release()
+
+    ## Adopt a successfully loaded index.  Ownership of `values` transfers.
+    public editable function adopt(values: core_shelf.Shelf) -> void:
+        this.values.release()
+        this.values = values
+        this.loaded = true
+        this.writable = true
+        this.error = ShelfError.none
+        if this.selected >= this.count():
+            this.selected = if this.count() > 0: this.count() - 1 else: 0
+        if this.scroll >= this.count():
+            this.scroll = 0
+
+    ## Record a load failure and open the shelf read-only and empty.
+    public editable function fail(error: ShelfError) -> void:
+        this.values.release()
+        this.values = core_shelf.Shelf.create()
+        this.selected = 0
+        this.scroll = 0
+        this.loaded = true
+        this.writable = false
+        this.error = error
+
+    public function count() -> int:
+        return this.values.count()
+
+    public function path_at(index: int) -> str:
+        return this.values.path_at(index)
+
+    public function missing_at(index: int) -> bool:
+        return this.values.missing_at(index)
+
+    public function index_of(path_value: str) -> int:
+        return this.values.index_of(path_value)
+
+    public editable function select(index: int) -> void:
+        if this.count() == 0:
+            this.selected = 0
+            return
+        this.selected = scroll_ops.clamp_selection(index, this.count())
+
+    public editable function select_delta(delta: int) -> void:
+        this.select(this.selected + delta)
+
+    public editable function select_home() -> void:
+        this.select(0)
+
+    public editable function select_end() -> void:
+        this.select(this.count() - 1)
+
+    public editable function ensure_visible(visible_rows: int) -> void:
+        this.scroll = scroll_ops.ensure_visible(
+            this.scroll,
+            this.selected,
+            visible_rows,
+            this.count(),
+        )
 
 public struct Viewer:
     ## The current folder and its navigation bound.
@@ -55,6 +176,15 @@ public struct Viewer:
     ## First visible navigator row.
     browse_scroll: int
     browse_error: BrowseError
+    ## The active source and its saved-folder list.
+    source: Source
+    shelf: ShelfState
+    ## False under --no-shelf (and when no state directory is usable).
+    shelf_enabled: bool
+    ## A top-bar source button asks the app for a source switch on the next step.
+    shelf_toggle_requested: bool
+    shelf_notice: ShelfNotice
+    shelf_notice_ticks: int
 
 
 extending Viewer:
@@ -80,10 +210,17 @@ extending Viewer:
             browse_selected = 0,
             browse_scroll = 0,
             browse_error = BrowseError.none,
+            source = Source.folder,
+            shelf = ShelfState.create(),
+            shelf_enabled = true,
+            shelf_toggle_requested = false,
+            shelf_notice = ShelfNotice.none,
+            shelf_notice_ticks = 0,
         )
 
     public editable function release() -> void:
         this.folder.release()
+        this.shelf.release()
 
     ## Replace the current folder.  The app scans the target first, drops every
     ## texture, and then adopts it; the old folder's paths are released here.
@@ -120,6 +257,103 @@ extending Viewer:
     ## Folder changes and Tab share the same rule.
     public function can_change_folder() -> bool:
         return not this.reveal.revealed and not this.panic and not this.decoy
+
+    # ---------------------------------------------------------------- shelf
+
+    public function is_shelf() -> bool:
+        return this.source == Source.shelf
+
+    public function is_folder_source() -> bool:
+        return this.source == Source.folder
+
+    ## Switch the source.  The app drops the full texture and every mosaic
+    ## before calling these; the model only owns the mode and the reveal state.
+    public editable function begin_shelf() -> void:
+        this.reveal.force_hide()
+        this.reset_reveal_zoom()
+        this.source = Source.shelf
+
+    public editable function begin_folder() -> void:
+        this.reveal.force_hide()
+        this.reset_reveal_zoom()
+        this.source = Source.folder
+
+    public function shelf_count() -> int:
+        return this.shelf.count()
+
+    public function shelf_path_at(index: int) -> str:
+        return this.shelf.path_at(index)
+
+    public function shelf_missing_at(index: int) -> bool:
+        return this.shelf.missing_at(index)
+
+    public function shelf_name_at(index: int) -> str:
+        return this.shelf.values.display_name_at(index)
+
+    public function shelf_parent_label_at(index: int) -> str:
+        return this.shelf.values.parent_label_at(index)
+
+    public function shelf_index_of(path_value: str) -> int:
+        return this.shelf.index_of(path_value)
+
+    public editable function shelf_select(index: int) -> void:
+        this.shelf.select(index)
+
+    public editable function shelf_delta(delta: int) -> void:
+        this.shelf.select_delta(delta)
+
+    public editable function shelf_home() -> void:
+        this.shelf.select_home()
+
+    public editable function shelf_end() -> void:
+        this.shelf.select_end()
+
+    public editable function shelf_ensure_visible(visible_rows: int) -> void:
+        this.shelf.ensure_visible(visible_rows)
+
+    public editable function adopt_shelf(values: core_shelf.Shelf) -> void:
+        this.shelf.adopt(values)
+
+    public editable function add_shelf_folder(path_value: str) -> bool:
+        return this.shelf.values.add(path_value)
+
+    public editable function remove_shelf_folder(index: int) -> Option[string.String]:
+        return this.shelf.values.remove_at(index)
+
+    public editable function insert_shelf_folder(index: int, path_value: str) -> void:
+        this.shelf.values.insert(index, path_value)
+
+    public editable function fail_shelf(error: ShelfError) -> void:
+        this.shelf.fail(error)
+
+    public editable function request_shelf_toggle() -> void:
+        this.shelf_toggle_requested = true
+
+    ## Consume the top-bar request.  Returns true exactly once per click.
+    public editable function take_shelf_toggle_request() -> bool:
+        if not this.shelf_toggle_requested:
+            return false
+        this.shelf_toggle_requested = false
+        return true
+
+    public editable function set_shelf_notice(notice: ShelfNotice) -> void:
+        this.shelf_notice = notice
+        this.shelf_notice_ticks = if notice == ShelfNotice.none: 0 else: SHELF_NOTICE_TICKS
+
+    public editable function tick_shelf_notice() -> void:
+        if this.shelf_notice_ticks <= 0:
+            this.shelf_notice_ticks = 0
+            this.shelf_notice = ShelfNotice.none
+            return
+        this.shelf_notice_ticks -= 1
+        if this.shelf_notice_ticks == 0:
+            this.shelf_notice = ShelfNotice.none
+
+    public editable function set_shelf_error(error: ShelfError) -> void:
+        this.shelf.error = error
+
+    public editable function clear_shelf_error() -> void:
+        this.shelf.error = ShelfError.none
 
     public editable function select(index: int) -> void:
         if this.image_count() == 0:
@@ -191,6 +425,8 @@ extending Viewer:
     ## Show the navigator without changing folders.  The current image row is
     ## selected so Tab round-trips feel stable.
     public editable function enter_browse() -> void:
+        if this.is_shelf():
+            return
         this.reveal.force_hide()
         this.reset_reveal_zoom()
         this.mode = ViewerMode.browse
@@ -205,6 +441,8 @@ extending Viewer:
     ## The reveal is locked until the holding input is released, so a held Space
     ## cannot reveal the moment the viewer appears.
     public editable function enter_viewer() -> bool:
+        if this.is_shelf():
+            return false
         if this.image_count() == 0:
             this.mode = ViewerMode.browse
             return false

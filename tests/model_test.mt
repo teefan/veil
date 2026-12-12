@@ -201,3 +201,63 @@ function test_empty_folder_starts_in_browse() -> void:
     expect_eq(viewer.browse_row_count(), 1)
     expect_eq(viewer.enter_viewer(), false)
     expect_eq(viewer.is_browsing(), true)
+
+
+@[test]
+function test_shelf_source_and_selection() -> void:
+    var dir = make_empty_folder()
+    defer: cleanup(ref_of(dir))
+    let opened = library.Library.open(dir.as_str(), dir.as_str(), false) else:
+        fatal(c"model_test: library open failed")
+    var viewer = model.Viewer.create(opened, 24, 10)
+    defer: viewer.release()
+
+    expect_eq(viewer.is_folder_source(), true)
+    expect_eq(viewer.is_shelf(), false)
+    viewer.begin_shelf()
+    expect_eq(viewer.is_shelf(), true)
+    expect_eq(viewer.enter_viewer(), false)
+    viewer.begin_folder()
+    expect_eq(viewer.is_folder_source(), true)
+
+    expect(viewer.shelf.values.add("/home/u/Pictures/2024"))
+    expect(viewer.shelf.values.add("/home/u/Pictures/Gia đình"))
+    viewer.shelf.loaded = true
+    expect_eq(viewer.shelf_count(), 2)
+    expect_eq(viewer.shelf_path_at(1), "/home/u/Pictures/Gia đình")
+    expect_eq(viewer.shelf_index_of("/home/u/Pictures/2024"), 0)
+    expect_eq(viewer.shelf_index_of("/home/u/Pictures/nope"), -1)
+
+    viewer.shelf_select(9)
+    expect_eq(viewer.shelf.selected, 1)
+    viewer.shelf_select(-3)
+    expect_eq(viewer.shelf.selected, 0)
+    viewer.shelf_end()
+    expect_eq(viewer.shelf.selected, 1)
+    viewer.shelf_home()
+    expect_eq(viewer.shelf.selected, 0)
+
+
+@[test]
+function test_shelf_notice_ticks_and_toggle_request() -> void:
+    var dir = make_empty_folder()
+    defer: cleanup(ref_of(dir))
+    let opened = library.Library.open(dir.as_str(), dir.as_str(), false) else:
+        fatal(c"model_test: library open failed")
+    var viewer = model.Viewer.create(opened, 24, 10)
+    defer: viewer.release()
+
+    viewer.set_shelf_notice(model.ShelfNotice.saved)
+    expect_eq(viewer.shelf_notice, model.ShelfNotice.saved)
+    expect_eq(viewer.shelf_notice_ticks, model.SHELF_NOTICE_TICKS)
+    var tick: int = 0
+    while tick < model.SHELF_NOTICE_TICKS:
+        viewer.tick_shelf_notice()
+        tick += 1
+    expect_eq(viewer.shelf_notice, model.ShelfNotice.none)
+    expect_eq(viewer.shelf_notice_ticks, 0)
+
+    expect_eq(viewer.take_shelf_toggle_request(), false)
+    viewer.request_shelf_toggle()
+    expect_eq(viewer.take_shelf_toggle_request(), true)
+    expect_eq(viewer.take_shelf_toggle_request(), false)
