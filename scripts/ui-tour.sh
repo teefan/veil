@@ -339,6 +339,15 @@ expect_line shelf_undo "shelf_folders=2 shelf_writes=2"
 expect_shelf_line "f $NAV/root/album"
 expect_shelf_line "f $NAV/root/%E1%BA%A2nh%20Vi%E1%BB%87t"
 
+# 23b. The visible REMOVE and UNDO buttons do the same as X/U.
+SHELF_REMOVE_BUTTON="2 move 400 28;2 left 1;3 left 0;6 shot $TARGET/shelf-remove-button.png"
+SHELF_REMOVE_BUTTON="$SHELF_REMOVE_BUTTON;8 move 480 28;8 left 1;9 left 0"
+SHELF_REMOVE_BUTTON="$SHELF_REMOVE_BUTTON;12 shot $TARGET/shelf-undo-button.png;14 quit"
+run_case shelf_remove_button 16 "$SHELF_REMOVE_BUTTON" --shelf "$NAV/root"
+expect_line shelf_remove_button "shelf_folders=2 shelf_writes=2"
+expect_shelf_line "f $NAV/root/album"
+expect_shelf_line "f $NAV/root/%E1%BA%A2nh%20Vi%E1%BB%87t"
+
 # 24. A missing folder stays listed, marked, and openable only as an inline
 #     error.  No full texture is loaded and the index is not pruned.
 seed_shelf <<EOF

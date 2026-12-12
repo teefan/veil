@@ -1,6 +1,6 @@
 # The shelf
 
-**Status:** implemented 0.6.1. The shelf is a list of saved **folders**, not a
+**Status:** implemented 0.6.2. The shelf is a list of saved **folders**, not a
 list of photos. It stores folder paths; the list derives a short display label and a
 parent label at runtime. It never stores image paths, image filenames,
 thumbnails, pixels, copies, or a viewing history.
@@ -54,15 +54,16 @@ bookmark outside the root is refused, not silently widened.
 | `Enter` / `Right` | Open the selected saved folder |
 | `Backspace` / `Left` | Return to the last folder |
 | `Up` / `Down`, Page, Home, End | Move the shelf selection |
-| `X` | Remove the selected folder from the shelf |
-| `U` | Restore the last removed folder, session-only |
+| `X` / top-bar **UNSAVE** | Remove the selected folder from the shelf |
+| `U` / top-bar **UNDO** | Restore the last removed folder, session-only |
 | `D` | Decoy screen |
 | `F1` | Help |
 | `Esc` / `F12` | Panic quit |
 
-The top bar shows `SHELF` and `SAVE` buttons in folder mode and a `FOLDER` button
-in shelf mode. The bottom bar repeats `V SAVE FOLDER | B SHELF` in folder mode
-and `ENTER OPEN | X REMOVE | U UNDO` in the shelf, so the actions are visible
+The top bar shows `SHELF` and `SAVE` buttons in folder mode and `FOLDER`,
+`UNSAVE`, and `UNDO` buttons in shelf mode; UNSAVE/UNDO appear only when they
+can act. The bottom bar repeats `V SAVE FOLDER | B SHELF` in folder mode
+and `ENTER OPEN | X UNSAVE | U UNDO` in the shelf, so the actions are visible
 without opening help. The shelf header shows `SHELF`, the folder count, the inline
 error, and the folder rows. Row labels are the folder's final path component plus a short
 parent-component label for disambiguation; the absolute path is never drawn.

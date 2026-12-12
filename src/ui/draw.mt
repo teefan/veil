@@ -700,6 +700,27 @@ function draw_top(
         width = 68.0,
         height = 32.0,
     )
+    let show_remove = (
+        shelf_mode
+        and viewer.shelf.writable
+        and viewer.shelf_count() > 0
+    )
+    let remove_rect = rl.Rectangle(
+        x = source_rect.x + 88.0 + 6.0,
+        y = 12.0,
+        width = 88.0,
+        height = 32.0,
+    )
+    let show_undo = shelf_mode and viewer.shelf.writable and viewer.shelf.undo_available
+    var undo_x = remove_rect.x
+    if show_remove:
+        undo_x = remove_rect.x + 88.0 + 6.0
+    let undo_rect = rl.Rectangle(
+        x = undo_x,
+        y = 12.0,
+        width = 72.0,
+        height = 32.0,
+    )
 
     var hint = "SPACE/R-CLICK 2x + HOLD"
     var hint_color = theme.MUTED
@@ -757,6 +778,10 @@ function draw_top(
         hint_left = int<-source_rect.x + 88 + 6
     if show_save:
         hint_left = int<-save_rect.x + 68 + 6
+    if show_remove:
+        hint_left = int<-remove_rect.x + 88 + 6
+    if show_undo:
+        hint_left = int<-undo_rect.x + 72 + 6
     # Center the hint in the free span instead of the whole bar, so the source
     # button does not push it under the PREV/PANIC cluster.
     let available_width = hint_right - hint_left
@@ -778,6 +803,14 @@ function draw_top(
 
     if show_save and command_button(save_rect, "SAVE", pointer, clicked, false):
         viewer.request_shelf_save()
+
+    if show_remove and command_button(
+        remove_rect, "UNSAVE", pointer, clicked, false
+    ):
+        viewer.request_shelf_remove()
+
+    if show_undo and command_button(undo_rect, "UNDO", pointer, clicked, false):
+        viewer.request_shelf_undo()
 
     if not browse_mode and not shelf_mode:
         if (
@@ -805,7 +838,7 @@ function shelf_notice_text(notice: model.ShelfNotice) -> str:
     return match notice:
         model.ShelfNotice.saved: "SAVED TO SHELF"
         model.ShelfNotice.already_saved: "ALREADY IN SHELF"
-        model.ShelfNotice.removed: "REMOVED - U TO UNDO"
+        model.ShelfNotice.removed: "UNSAVED - U TO UNDO"
         model.ShelfNotice.restored: "RESTORED"
         model.ShelfNotice.write_failed: "SHELF WRITE FAILED"
         model.ShelfNotice.disabled: "SHELF DISABLED"
@@ -1152,7 +1185,7 @@ function draw_bottom(
     # bar.  It disappears while the lease bar is in use and at narrow widths.
     var action_hint: str
     if shelf_mode:
-        action_hint = "ENTER OPEN  |  X REMOVE  |  U UNDO"
+        action_hint = "ENTER OPEN  |  X UNSAVE  |  U UNDO"
     else if viewer.shelf_enabled:
         action_hint = "V SAVE FOLDER  |  B SHELF"
     if (
@@ -1264,7 +1297,7 @@ function draw_help(screen: layout.Layout, browse_mode: bool, shelf_mode: bool) -
             left_x,
             line_y,
             "X",
-            "remove it from the shelf",
+            "unsave it from the shelf",
             body_size,
             description_offset,
         )
@@ -1273,7 +1306,7 @@ function draw_help(screen: layout.Layout, browse_mode: bool, shelf_mode: bool) -
             left_x,
             line_y,
             "U",
-            "undo the last removal",
+            "undo the last unsave",
             body_size,
             description_offset,
         )

@@ -100,7 +100,6 @@ public struct App:
     ## The last removed folder, kept in RAM for U.  No disk history.
     shelf_undo_path: string.String
     shelf_undo_index: int
-    shelf_undo_available: bool
     ## Successful shelf writes, reported by the hidden-window smoke.
     shelf_writes: int
 
@@ -165,7 +164,6 @@ public function open(folder: str, config: Config) -> Result[App, library.Library
         shelf_path = string.String.from_str(config.shelf_path),
         shelf_undo_path = string.String.create(),
         shelf_undo_index = 0,
-        shelf_undo_available = false,
         shelf_writes = 0,
     )
     if config.start_in_shelf and app.viewer.shelf_enabled:
@@ -365,6 +363,16 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
             and not app.viewer.is_shelf()
         ):
             add_current_folder_to_shelf(ref_of(app))
+        return
+
+    if app.viewer.take_shelf_remove_request():
+        if not app.viewer.help_open and app.viewer.is_shelf():
+            remove_selected_shelf_folder(ref_of(app))
+        return
+
+    if app.viewer.take_shelf_undo_request():
+        if not app.viewer.help_open and app.viewer.is_shelf():
+            undo_shelf_removal(ref_of(app))
         return
 
     if new_frame and input.just_pressed(rl.KeyboardKey.KEY_F1):
@@ -818,12 +826,12 @@ function remove_selected_shelf_folder(app: ref[App]) -> void:
     app.shelf_undo_path.release()
     app.shelf_undo_path = removed_path
     app.shelf_undo_index = index
-    app.shelf_undo_available = true
+    app.viewer.shelf.undo_available = true
     if not save_shelf(ref_of(app)):
         app.viewer.insert_shelf_folder(index, app.shelf_undo_path.as_str())
         app.shelf_undo_path.release()
         app.shelf_undo_path = string.String.create()
-        app.shelf_undo_available = false
+        app.viewer.shelf.undo_available = false
         app.viewer.set_shelf_notice(model.ShelfNotice.write_failed)
         return
     if app.viewer.shelf.selected >= app.viewer.shelf_count():
@@ -836,7 +844,7 @@ function remove_selected_shelf_folder(app: ref[App]) -> void:
 ## Restore the last removed folder.  The undo slot is session-only and is
 ## cleared after a successful write.
 function undo_shelf_removal(app: ref[App]) -> void:
-    if not app.shelf_undo_available or not app.viewer.shelf.writable:
+    if not app.viewer.shelf.undo_available or not app.viewer.shelf.writable:
         if not app.viewer.shelf.writable:
             app.viewer.set_shelf_notice(model.ShelfNotice.read_only)
         return
@@ -853,7 +861,7 @@ function undo_shelf_removal(app: ref[App]) -> void:
     app.viewer.shelf_select(index)
     app.shelf_undo_path.release()
     app.shelf_undo_path = string.String.create()
-    app.shelf_undo_available = false
+    app.viewer.shelf.undo_available = false
     app.viewer.set_shelf_notice(model.ShelfNotice.restored)
     let screen = layout.Layout.compute(rl.get_screen_width(), rl.get_screen_height())
     app.viewer.shelf_ensure_visible(screen.browse_rows)

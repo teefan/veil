@@ -22,7 +22,7 @@ Written in **Milk Tea 0.29.9**, using `std.raylib`, `std.raygui`, and `std.app`.
 The compiler emits C; there is no hand-written C in the app. The upstream fixes
 are tagged `v0.29.5` through `v0.29.9`.
 
-The running version is shown as `v0.6.1` next to the top-bar wordmark, in the
+The running version is shown as `v0.6.2` next to the top-bar wordmark, in the
 help overlay, and by `veil --version`.
 
 ![Veil, veiled](docs/veiled.png)
@@ -253,10 +253,11 @@ parent folder with that image focused. A file that fails to decode shows
 | **Home / End** | First / last saved folder. |
 | **Enter / Right** | Open the selected folder; a double-click does the same. |
 | **Backspace / Left** | Return to the last folder. |
-| **X** | Remove the selected folder from the shelf. |
-| **U** | Restore the last removal (session only, in RAM). |
+| **X** / top-bar **UNSAVE** | Remove the selected folder from the shelf. |
+| **U** / top-bar **UNDO** | Restore the last removal (session only, in RAM). |
 | **V** | In a folder: save the current folder. |
 | **B / FOLDER** | Return to the last folder. |
+| Top bar **FOLDER / UNSAVE / UNDO** | Return to the folder / unsave / undo. UNSAVE and UNDO appear only when they can act. |
 | **D / F1 / Esc / F12** | Decoy / help / panic / panic. |
 
 `M` and mouse navigation are ignored while the reveal is held. The panic key works
@@ -391,9 +392,10 @@ covers:
     navigator help and decoy, a file argument, and panic from the navigator;
 12. a recursive filmstrip that skips a hidden image, an outside-root symlink,
     and a symlink loop, plus a recursive folder change that keeps the flag;
-13. shelf save/list/open/reveal/return, the top-bar SAVE button, X/U undo, a
-    missing folder, a damaged index, `--no-shelf`, the top-bar button, a double-click open, the `--root`
-    bound, the decoy, and the shelf help;
+13. shelf save/list/open/reveal/return, the top-bar SAVE button, X/U and
+    top-bar UNSAVE/UNDO, a missing folder, a damaged index, `--no-shelf`, the
+    top-bar button, a double-click open, the `--root` bound, the decoy, and the
+    shelf help;
 14. a 1,800-frame reveal/navigation soak.
 
 Scripted and headless runs use the default 1280x800 window and never read or

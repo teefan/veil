@@ -266,3 +266,17 @@ function test_shelf_notice_ticks_and_toggle_request() -> void:
     viewer.request_shelf_save()
     expect_eq(viewer.take_shelf_save_request(), true)
     expect_eq(viewer.take_shelf_save_request(), false)
+
+    expect_eq(viewer.take_shelf_remove_request(), false)
+    viewer.request_shelf_remove()
+    expect_eq(viewer.take_shelf_remove_request(), true)
+    expect_eq(viewer.take_shelf_remove_request(), false)
+
+    expect_eq(viewer.take_shelf_undo_request(), false)
+    viewer.request_shelf_undo()
+    expect_eq(viewer.take_shelf_undo_request(), true)
+    expect_eq(viewer.take_shelf_undo_request(), false)
+
+    expect_eq(viewer.shelf.undo_available, false)
+    viewer.shelf.undo_available = true
+    expect_eq(viewer.shelf.undo_available, true)

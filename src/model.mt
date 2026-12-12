@@ -80,6 +80,8 @@ public struct ShelfState:
     loaded: bool
     ## False when the file is damaged, newer, unreadable, or the shelf is off.
     writable: bool
+    ## True while the session-only removed path can be restored.
+    undo_available: bool
     error: ShelfError
 
 
@@ -91,6 +93,7 @@ extending ShelfState:
             scroll = 0,
             loaded = false,
             writable = true,
+            undo_available = false,
             error = ShelfError.none,
         )
 
@@ -103,6 +106,7 @@ extending ShelfState:
         this.values = values
         this.loaded = true
         this.writable = true
+        this.undo_available = false
         this.error = ShelfError.none
         if this.selected >= this.count():
             this.selected = if this.count() > 0: this.count() - 1 else: 0
@@ -117,6 +121,7 @@ extending ShelfState:
         this.scroll = 0
         this.loaded = true
         this.writable = false
+        this.undo_available = false
         this.error = error
 
     public function count() -> int:
@@ -185,6 +190,9 @@ public struct Viewer:
     shelf_toggle_requested: bool
     ## A top-bar SAVE button asks the app to add the current/selected folder.
     shelf_save_requested: bool
+    ## Top-bar shelf actions ask the app to mutate the list on the next step.
+    shelf_remove_requested: bool
+    shelf_undo_requested: bool
     shelf_notice: ShelfNotice
     shelf_notice_ticks: int
 
@@ -217,6 +225,8 @@ extending Viewer:
             shelf_enabled = true,
             shelf_toggle_requested = false,
             shelf_save_requested = false,
+            shelf_remove_requested = false,
+            shelf_undo_requested = false,
             shelf_notice = ShelfNotice.none,
             shelf_notice_ticks = 0,
         )
@@ -347,6 +357,26 @@ extending Viewer:
         if not this.shelf_save_requested:
             return false
         this.shelf_save_requested = false
+        return true
+
+    public editable function request_shelf_remove() -> void:
+        this.shelf_remove_requested = true
+
+    ## Consume the top-bar REMOVE request.  Returns true exactly once per click.
+    public editable function take_shelf_remove_request() -> bool:
+        if not this.shelf_remove_requested:
+            return false
+        this.shelf_remove_requested = false
+        return true
+
+    public editable function request_shelf_undo() -> void:
+        this.shelf_undo_requested = true
+
+    ## Consume the top-bar UNDO request.  Returns true exactly once per click.
+    public editable function take_shelf_undo_request() -> bool:
+        if not this.shelf_undo_requested:
+            return false
+        this.shelf_undo_requested = false
         return true
 
     public editable function set_shelf_notice(notice: ShelfNotice) -> void:
