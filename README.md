@@ -184,6 +184,19 @@ threat model is in [`design/privacy-model.md`](design/privacy-model.md).
 - Bash, Python 3, and Pillow for the demo-image, screenshot, and tour scripts.
   The app itself is compiled, with no Python at runtime.
 
+On Arch Linux, the build dependencies are:
+
+```bash
+sudo pacman -S --needed base-devel cmake ninja glfw mesa libglvnd \
+  libx11 libxcursor libxi libxinerama libxrandr libxkbcommon alsa-lib \
+  python python-pillow ttf-dejavu
+```
+
+For the headless tour, add `xorg-server-xvfb`.
+
+On Debian/Ubuntu the names differ: `libglfw3-dev`, `libgl1-mesa-dev`, the X11
+development packages, and `python3-pil`.
+
 ## Quick start
 
 Install the pinned compiler from its public release:
