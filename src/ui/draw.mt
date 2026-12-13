@@ -581,7 +581,7 @@ public function draw_frame(
         if viewer.help_open and clicked:
             viewer.toggle_help()
         if viewer.help_open and not clicked:
-            draw_help(screen, false, true)
+            draw_help(ref_of(viewer), screen)
         take_requested_screenshot(frame)
         rl.end_drawing()
         return
@@ -596,7 +596,7 @@ public function draw_frame(
         if viewer.help_open and clicked:
             viewer.toggle_help()
         if viewer.help_open and not clicked:
-            draw_help(screen, true, false)
+            draw_help(ref_of(viewer), screen)
         take_requested_screenshot(frame)
         rl.end_drawing()
         return
@@ -614,7 +614,7 @@ public function draw_frame(
     if viewer.help_open and clicked:
         viewer.toggle_help()
     if viewer.help_open and not clicked:
-        draw_help(screen, false, false)
+        draw_help(ref_of(viewer), screen)
     take_requested_screenshot(frame)
     rl.end_drawing()
 
@@ -1162,8 +1162,14 @@ function draw_bottom(
     var action_hint: str
     if shelf_mode:
         action_hint = "ENTER OPEN  |  X UNSAVE  |  U UNDO"
-    else if viewer.shelf_enabled:
-        action_hint = "V SAVE FOLDER  |  B SHELF"
+    else if browse_mode:
+        action_hint = "ENTER OPEN  |  BACKSPACE UP"
+        if viewer.image_count() > 0:
+            action_hint = "ENTER OPEN  |  BACKSPACE UP  |  TAB VIEWER"
+    else:
+        action_hint = "TAB EXPLORE"
+        if viewer.shelf_enabled:
+            action_hint = "TAB EXPLORE  |  V SAVE FOLDER  |  B SHELF"
     if (
         not revealed
         and action_hint.len > 0
@@ -1198,7 +1204,14 @@ function draw_bottom(
     )
 
 
-function draw_help(screen: layout.Layout, browse_mode: bool, shelf_mode: bool) -> void:
+function draw_help(viewer: ref[Viewer], screen: layout.Layout) -> void:
+    let browse_mode = viewer.is_browsing()
+    let shelf_mode = viewer.is_shelf()
+    let can_view = viewer.image_count() > 0
+    let shelf_enabled = viewer.shelf_enabled
+    var written_line = "Only window geometry is written."
+    if shelf_enabled:
+        written_line = "Only window geometry and the shelf index are written."
     rl.draw_rectangle(
         0,
         0,
@@ -1223,11 +1236,11 @@ function draw_help(screen: layout.Layout, browse_mode: bool, shelf_mode: bool) -
     rl.draw_text("VEIL", int<-panel.x + 32, int<-panel.y + 24, 30, theme.ACCENT)
     var subtitle: str_buffer[128]
     if shelf_mode:
-        subtitle.assign("SHELF | FOLDER PATHS ONLY")
+        subtitle.assign("FOLDER PATHS ONLY | NO PHOTOS OR HISTORY")
     else if browse_mode:
-        subtitle.assign("FOLDER NAVIGATOR | FOLDER NAMES ONLY")
+        subtitle.assign("FOLDER NAMES ONLY | NO IMAGE IS DECODED")
     else:
-        subtitle.assign("DOUBLE-PRESS + HOLD | NO PHOTO HISTORY")
+        subtitle.assign("EVERY PHOTO IS A MOSAIC | DOUBLE-PRESS + HOLD TO REVEAL")
     subtitle.append(" | v")
     subtitle.append(version.VALUE)
     rl.draw_text(
@@ -1344,7 +1357,7 @@ function draw_help(screen: layout.Layout, browse_mode: bool, shelf_mode: bool) -
         )
         line_y += footer_step
         rl.draw_text(
-            "Only window geometry and the shelf index are written.",
+            written_line,
             left_x,
             line_y,
             body_size,
@@ -1378,24 +1391,26 @@ function draw_help(screen: layout.Layout, browse_mode: bool, shelf_mode: bool) -
             description_offset,
         )
         line_y += row_step
-        draw_help_line(
-            left_x,
-            line_y,
-            "TAB",
-            "return to the viewer",
-            body_size,
-            description_offset,
-        )
-        line_y += row_step
-        draw_help_line(
-            left_x,
-            line_y,
-            "V / B",
-            "save folder / open the shelf",
-            body_size,
-            description_offset,
-        )
-        line_y += row_step
+        if can_view:
+            draw_help_line(
+                left_x,
+                line_y,
+                "TAB",
+                "return to the viewer",
+                body_size,
+                description_offset,
+            )
+            line_y += row_step
+        if shelf_enabled:
+            draw_help_line(
+                left_x,
+                line_y,
+                "V / B",
+                "save folder / open the shelf",
+                body_size,
+                description_offset,
+            )
+            line_y += row_step
         draw_help_line(
             left_x,
             line_y,
@@ -1427,7 +1442,7 @@ function draw_help(screen: layout.Layout, browse_mode: bool, shelf_mode: bool) -
         )
         line_y += footer_step
         rl.draw_text(
-            "Only window geometry and the shelf index are written.",
+            written_line,
             left_x,
             line_y,
             body_size,
@@ -1514,15 +1529,16 @@ function draw_help(screen: layout.Layout, browse_mode: bool, shelf_mode: bool) -
             description_offset,
         )
         line_y += row_step
-        draw_help_line(
-            left_x,
-            line_y,
-            "V / B",
-            "save this folder / open the shelf",
-            body_size,
-            description_offset,
-        )
-        line_y += row_step
+        if shelf_enabled:
+            draw_help_line(
+                left_x,
+                line_y,
+                "V / B",
+                "save this folder / open the shelf",
+                body_size,
+                description_offset,
+            )
+            line_y += row_step
         draw_help_line(
             left_x, line_y, "F1", "hide this help", body_size, description_offset
         )
@@ -1537,7 +1553,7 @@ function draw_help(screen: layout.Layout, browse_mode: bool, shelf_mode: bool) -
         )
         line_y += footer_gap
         rl.draw_text(
-            "Only window geometry and the shelf index are written.",
+            written_line,
             left_x,
             line_y,
             body_size,

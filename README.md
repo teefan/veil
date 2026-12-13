@@ -18,6 +18,10 @@ a time. **V** (or the top-bar **SAVE** button) saves the current folder to the
 **Esc** (or **F12**) is a panic quit: it hides the window, drops every texture,
 and exits.
 
+**New to Veil?** The [user manual](MANUAL.md) walks through the first launch, the
+reveal gesture, folder navigation, the shelf, the decoy, and panic without
+assuming any prior knowledge.
+
 Written in **Milk Tea 0.30.3**, using `std.raylib`, `std.raygui`, and `std.app`.
 The compiler emits C; there is no hand-written C in the app. The upstream fixes
 are tagged `v0.29.5` through `v0.30.3`.
@@ -246,7 +250,7 @@ parent folder with that image focused. A file that fails to decode shows
 | **Backspace / Left** | Go up one folder (stops at the root). |
 | **Mouse wheel** | Move one row. |
 | **Click a row** | Select it. A second click within 0.4 s opens it. |
-| **TAB** | Return to the viewer (the reveal requires a fresh double press). |
+| **TAB** | Return to the viewer (when the folder has images; the reveal requires a fresh double press). |
 | **V** / top-bar **SAVE** | Save the selected directory row; on an image row, save the current folder. |
 | **B** | Open/close the shelf. |
 | Top bar **VIEWER / SHELF / PANIC** | Return to the viewer / open the shelf / panic quit. |
@@ -356,6 +360,7 @@ memory matters.
 | `design/browsing.md` | The folder-navigator design and verified upstream notes |
 | `design/shelf.md` | The saved-folder model, format, controls, privacy delta, and limits |
 | `design/mt-dogfooding.md` | The upstream defects Veil found and their fixes |
+| `MANUAL.md` | Newcomer-focused user manual with a five-minute tour and FAQ |
 | `CONTRIBUTING.md` | Build/test instructions and the upstream-first contribution rule |
 | `SECURITY.md` | Private vulnerability reporting and the documented limits |
 | `LICENSE` | MIT license |

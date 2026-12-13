@@ -57,7 +57,8 @@ finding is real but not sensible to fix upstream, document the workaround.
 - Add a test for every new pure rule; add or update a tour case for every new
   texture-lifetime or input path.
 - Update the relevant design document and the README module table when a module
-  or contract changes.
+  or contract changes. Update [`MANUAL.md`](MANUAL.md) when user-facing behavior,
+  key bindings, or on-screen text changes.
 - Keep comments and docs in the present tense and free of local absolute paths,
   handoff notes, or private machine details.
 - Do not commit generated screenshots unless you are intentionally refreshing

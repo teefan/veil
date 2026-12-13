@@ -207,8 +207,9 @@ of browse mode:
   current mode; `ensure_mosaics` runs only in the viewer.
 - **Help:** F1 is mode-aware so the overlay fits the window. At small sizes the
   whole body drops to the 10-pixel font and a 200-pixel description column, so
-  the full contract still fits 640x480 instead of clipping. Both pages keep
-  panic, decoy, and Tab lines.
+  the full contract still fits 640x480 instead of clipping. Panic and decoy
+  lines stay on every page; the Tab line appears only when the folder has
+  images, and the shelf lines disappear under `--no-shelf`.
 
 Viewer controls are unchanged. Folder navigation is ignored while a reveal is
 held, exactly like image navigation today. Space and right-click are inert in

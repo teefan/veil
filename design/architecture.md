@@ -283,7 +283,9 @@ that creates a full texture.
 - **Bottom:** status bar, the reveal-lease progress bar, and the lens zoom. The
   lease counts whole seconds as `M:SS`, so the text updates once per second; the
   status line never contains a filename.
-- **Help overlay:** F1, ASCII-only, click or F1 to close.
+- **Help overlay:** F1, ASCII-only, click or F1 to close. It is mode-aware and
+  feature-aware: the Tab line appears only when the folder has images, and the
+  shelf lines and write notice adapt to `--no-shelf`.
 
 The buttons are custom hit-tested from the latched input snapshot rather than
 Raygui's own button widgets. Raygui still owns the status bar and lease bar;
