@@ -6,7 +6,7 @@
 ## neutral orientation (1).  It is pure and tested without a window.
 
 ## Read a big-endian unsigned 16-bit value from the JPEG stream.
-function read_u16_be(data: span[ubyte], offset: ptr_uint) -> int:
+function read_u16_be(data: const_span[ubyte], offset: ptr_uint) -> int:
     if offset + 2 > data.len:
         return 0
     return (int<-data[offset] << 8) | int<-data[offset + 1]
@@ -14,7 +14,7 @@ function read_u16_be(data: span[ubyte], offset: ptr_uint) -> int:
 
 ## Read a TIFF-endian unsigned 16-bit value.
 function read_u16(
-    data: span[ubyte],
+    data: const_span[ubyte],
     offset: ptr_uint,
     little: bool,
 ) -> int:
@@ -29,7 +29,7 @@ function read_u16(
 
 ## Read a TIFF-endian unsigned 32-bit value.
 function read_u32(
-    data: span[ubyte],
+    data: const_span[ubyte],
     offset: ptr_uint,
     little: bool,
 ) -> ptr_uint:
@@ -52,7 +52,7 @@ function read_u32(
 ## Parse the TIFF header at `start` inside the APP1 payload.  Returns 0 when no
 ## valid Orientation tag is present, otherwise the 1..8 orientation value.
 function parse_tiff(
-    data: span[ubyte],
+    data: const_span[ubyte],
     start: ptr_uint,
     limit: ptr_uint,
 ) -> int:
@@ -91,7 +91,7 @@ function parse_tiff(
 
 ## The EXIF orientation for a JPEG byte stream.  Returns 1 when the source is
 ## not a JPEG, has no Exif APP1 segment, or the segment is malformed.
-public function orientation(data: span[ubyte]) -> int:
+public function orientation(data: const_span[ubyte]) -> int:
     if data.len < 4:
         return 1
     if int<-data[0] != 0xFF or int<-data[1] != 0xD8:

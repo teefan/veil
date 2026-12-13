@@ -3,6 +3,12 @@
 All notable changes to Veil are recorded here. The version in `package.toml`
 and `src/version.mt` is the single source of truth.
 
+## Unreleased
+
+- Pin Milk Tea 0.31.0 (`mt-lang` `7428189c`) and migrate the EXIF reader to
+  `const_span[ubyte]`. The compiler now links OpenSSL 3, so CI installs the
+  `openssl-3` compat package on Arch.
+
 ## 1.0.0 - 2026-12-13
 
 First public release.

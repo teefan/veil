@@ -20,11 +20,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The pinned mtc release is built on Arch and links OpenSSL 4, so run the
-      # checks in an Arch container rather than the Ubuntu runner image.
+      # The pinned mtc release links OpenSSL 3, while Arch defaults to OpenSSL
+      # 4; run the checks in an Arch container with the documented openssl-3
+      # compat package so the runtime contract is exercised.
       - name: Run checks in Arch
         env:
-          MTC_VERSION: "0.30.3"
+          MTC_VERSION: "0.31.0"
         run: |
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/work" \
@@ -34,7 +35,7 @@ jobs:
             bash -euxo pipefail -c '
               pacman -Syu --noconfirm --needed \
                 alsa-lib cmake curl git glfw libglvnd libx11 libxcursor \
-                libxi libxinerama libxrandr libxkbcommon mesa openssl \
+                libxi libxinerama libxrandr libxkbcommon mesa openssl openssl-3 \
                 ninja pkgconf python python-pillow ttf-dejavu
               mkdir -p .toolchain
               curl -fsSL -o /tmp/mtc.tar.gz \
@@ -55,7 +56,7 @@ jobs:
 
       - name: Run the hidden-window tour in Arch
         env:
-          MTC_VERSION: "0.30.3"
+          MTC_VERSION: "0.31.0"
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
           docker run --rm \
@@ -67,7 +68,7 @@ jobs:
             bash -euxo pipefail -c '
               pacman -Syu --noconfirm --needed \
                 alsa-lib cmake curl git glfw libglvnd libx11 libxcursor \
-                libxi libxinerama libxrandr libxkbcommon mesa openssl \
+                libxi libxinerama libxrandr libxkbcommon mesa openssl openssl-3 \
                 ninja pkgconf python python-pillow ttf-dejavu xorg-server-xvfb
               mkdir -p .toolchain
               curl -fsSL -o /tmp/mtc.tar.gz \

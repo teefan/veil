@@ -21,7 +21,7 @@ only while you hold it.
 
 ## Install and start
 
-Veil currently targets Linux and is built with Milk Tea 0.30.3. The full build
+Veil currently targets Linux and is built with Milk Tea 0.31.0. The full build
 steps are in [`README.md`](README.md#quick-start). Once `veil` is installed:
 
 ```bash

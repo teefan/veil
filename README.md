@@ -25,10 +25,10 @@ and exits.
 reveal gesture, folder navigation, the shelf, the decoy, and panic without
 assuming any prior knowledge.
 
-Written in **[Milk Tea](https://github.com/teefan/mt-lang) 0.30.3**, using
+Written in **[Milk Tea](https://github.com/teefan/mt-lang) 0.31.0**, using
 `std.raylib`, `std.raygui`, and `std.app`. The compiler emits C; there is no
 hand-written C in the app. The upstream fixes are tagged `v0.29.5` through
-`v0.30.3`.
+`v0.31.0`.
 
 The running version is shown as `v1.0.0` next to the top-bar wordmark, in the
 help overlay, and by `veil --version`.
@@ -178,9 +178,11 @@ threat model is in [`design/privacy-model.md`](design/privacy-model.md).
 - Linux with a desktop OpenGL driver (the vendored raylib target is OpenGL 4.3).
 - GLFW 3 and the usual X11 runtime libraries (`libglfw.so.3`, `libX11`), or an
   XWayland session. The build links the system GLFW.
-- [Milk Tea 0.30.3](https://github.com/teefan/mt-lang/releases/tag/v0.30.3)
+- [Milk Tea 0.31.0](https://github.com/teefan/mt-lang/releases/tag/v0.31.0)
   (`mtc`), from the pin in [`toolchain.env`](toolchain.env). Put `mtc` on `PATH`
-  or set `MTC_BIN` to its absolute path.
+  or set `MTC_BIN` to its absolute path. The compiler needs glibc 2.38+ plus
+  OpenSSL 3 (`libssl.so.3`); on Arch/Manjaro, install `openssl-3` because the
+  default is now OpenSSL 4.
 - Bash, Python 3, and Pillow for the demo-image, screenshot, and tour scripts.
   The app itself is compiled, with no Python at runtime.
 
@@ -189,7 +191,7 @@ On Arch Linux, the build dependencies are:
 ```bash
 sudo pacman -S --needed base-devel cmake ninja glfw mesa libglvnd \
   libx11 libxcursor libxi libxinerama libxrandr libxkbcommon alsa-lib \
-  python python-pillow ttf-dejavu
+  openssl-3 python python-pillow ttf-dejavu
 ```
 
 For the headless tour, add `xorg-server-xvfb`.
@@ -202,9 +204,9 @@ development packages, and `python3-pil`.
 Install the pinned compiler from its public release:
 
 ```bash
-curl -LO https://github.com/teefan/mt-lang/releases/download/v0.30.3/mtc-0.30.3-linux-x86_64.tar.gz
-tar -xzf mtc-0.30.3-linux-x86_64.tar.gz
-./mtc-0.30.3-linux-x86_64/install.sh
+curl -LO https://github.com/teefan/mt-lang/releases/download/v0.31.0/mtc-0.31.0-linux-x86_64.tar.gz
+tar -xzf mtc-0.31.0-linux-x86_64.tar.gz
+./mtc-0.31.0-linux-x86_64/install.sh
 export PATH="$HOME/.local/bin:$PATH"   # if install.sh reports it is not on PATH
 ```
 
@@ -406,7 +408,7 @@ memory matters.
 | `scripts/make-demo-images.py` | Reproducible abstract demo folder |
 | `scripts/ui-tour.sh` | Hidden-window screenshots, navigator, shelf, recursive, lease, panic, broken, soak |
 | `.github/workflows/ci.yml` | Check/lint/format/test/build and hidden-window tour |
-| `toolchain.env` | Pinned Milk Tea 0.30.3 |
+| `toolchain.env` | Pinned Milk Tea 0.31.0 |
 
 ## Development
 
@@ -527,15 +529,18 @@ Eight upstream defects found here are fixed in **0.29.5**, **0.29.6**,
 (917-file formatter baseline, checked-in `.mt-lint.yml`, safe fixes, and the
 `format_lint` gate). **0.30.0** added agent-facing docs/search and machine
 CLI surfaces, **0.30.1** made tuple identity and the strict-C self-build
-honest, **0.30.2** closed the unresolved-annotation gap, and **0.30.3**
-tightened the reflection and const-span diagnostics. Veil's checks and UI tour
-pass on the pinned 0.30.3.
+honest, **0.30.2** closed the unresolved-annotation gap, **0.30.3** tightened
+the reflection and const-span diagnostics, and **0.31.0** introduced
+`const_span[T]` as the canonical read-only view. Veil's checks and UI tour pass
+on the pinned 0.31.0.
 
-The const-storage rule is deliberate: a `const` array cannot form a span.
-Veil iterates its `const` tables with `for`; the decoy renderer's content
-tables are module `var` because `draw_lines` takes `span[str]`. Since 0.30.3
-the compiler names those two alternatives in the error and records a read-only
-span as an open design question. The app-side choice is recorded in
+The const-storage rule is deliberate: a `const` array cannot form a mutable
+span. `const_span[T]` is the read-only answer: a `const` array's `as_span()`
+and range slices yield it, a writable `span[T]` widens to it, and the reverse
+conversion plus editable methods are rejected. Veil's EXIF reader takes
+`const_span[ubyte]`. Its const lookup tables iterate with `for`, and the decoy
+renderer's content tables stay in module `var` because `draw_lines` takes a
+mutable `span[str]`. The app-side choice is recorded in
 [`design/mt-dogfooding.md`](design/mt-dogfooding.md).
 
 One Raygui lifecycle quirk is documented, not patched upstream: style setup must
@@ -562,7 +567,7 @@ Security reports follow [`SECURITY.md`](SECURITY.md).
 - [x] Mosaic cache and transient full texture
 - [x] Raylib/Raygui UI, double-press-and-hold reveal, lease, help, panic
 - [x] Hidden-window UI tour, screenshots, leak soak
-- [x] Eight upstream fixes, released as 0.29.5 through 0.30.2; 0.30.3 diagnostic precision
+- [x] Eight upstream fixes (0.29.5-0.30.2), diagnostic precision (0.30.3), read-only views (0.31.0)
 - [x] Folder navigator: free navigation, `--root`, Tab folder list, Unicode names
 - [x] Optional recursive folder mode behind `--recursive`
 - [x] Navigator chrome pass: long breadcrumbs, skip/error lines, centered empty

@@ -1,13 +1,14 @@
 # Milk Tea dogfooding - Veil
 
-**Date:** 2026-12-13 · **Toolchain:** `mtc 0.30.3` (`mt-lang` commit `efe64404`)
+**Date:** 2026-12-13 · **Toolchain:** `mtc 0.31.0` (`mt-lang` commit `7428189c`)
 **Context:** a privacy-first image viewer using `std.app`, `std.raylib`,
 `std.raygui`, `std.fs`, `std.path`, `std.string`, and `std.input`.
 
 Veil found eight upstream defects; the other findings are library/API behavior
-the app handles directly. The defects were fixed in `mt-lang` with regressions,
-released as 0.29.5 through 0.30.2, and pinned here. Nothing is forked or
-vendored into the app.
+the app handles directly. The defects were fixed in `mt-lang` with regressions
+and released as 0.29.5 through 0.30.2. Finding 14, the missing read-only view,
+was resolved in 0.31.0 with `const_span[T]`. Nothing is forked or vendored into
+the app.
 
 ## Findings
 
@@ -26,7 +27,7 @@ vendored into the app.
 | 11 | Builtin methods on a `ref[T]` receiver matched only the concrete type. `buffer.assign(...)` inside a `ref[str_buffer[N]]` helper, `value.add(...)` on `ref[atomic[T]]`, `values.as_span()` on `ref[array]`, `values.with(...)` on `simd`, and `point.with(...)` on a struct all passed `mtc check` and emitted undeclared `*_ref_*` calls in C. | **Silent miscompile trap.** The manual promises method calls auto-dereference `ref[T]`, so the natural helper form failed only in the generated C. | **Fixed in 0.29.8.** The builtin dispatch predicates unwrap `ref`/`own`, and each lowering dereferences the receiver before using its value or address. Regressions cover str_buffer, atomic, ref-array span, simd, and struct `.with`; `path.extension` and `str.slice` documentation traps are also fixed. |
 | 12 | Raygui's `GuiPanel` draws a 24-pixel header bar whenever its text pointer is non-NULL. `gui.panel(rect, "")` passes an empty string, so the panel's separator line cut through the navigator breadcrumb; the rail and pane carried the same hidden header. | Cosmetic, but it crosses text and shifts the panel body by 23 px. | **Raygui control behavior, not an mtc defect.** The app draws plain frames from `theme.PANEL`/`theme.LINE`; a `panel_plain` binding would be a future convenience. |
 | 13 | A return annotation used `Option[string.String]` without importing `std.string`. `mtc check -Werror` accepted the unresolved `string.String` and lowered it to `error`; the C backend emitted `Option_error`, and `cc` failed with incompatible types. | **Diagnostic gap / silent type substitution.** The front-end gate passed a type error that only the C compiler caught; the app had to add the missing import. | **Fixed in 0.30.2.** `resolve_named` reports `unknown module <alias> in type <name>` when a dotted type's qualifier names no import alias. Nested `Parent.Nested` types resolve before that arm; reflection meta-variables (`field.type` inside `inline for field in fields_of(T)`) stay exempt for the loop binding. Regression: `test/mt/diagnostics/unresolved_annotation_type.mt` plus a reflection fixture. |
-| 14 | A `const` array cannot form a span: `const X.as_span()` and passing `const X` to a `span[T]` parameter are rejected. Veil read its extension, font, and decoy tables through `as_span()`; 0.30.0's const-storage enforcement turned that into a borrow error. | **Compile break on the 0.30 line.** The natural "constant lookup table read through a span" pattern has no read-only span spelling; `const_ptr_of` gives a pointer, not a `data`/`len` view. | **By design; diagnostics refined in 0.30.3.** A mutable span over read-only storage is the hole the const rule closes. The `as_span`/range message now says to iterate with `for` or keep a runtime view in `var` storage, and `docs/language-design.md` records `span[const T]`/`ro_span[T]` as an open design question. Veil iterates its const tables with `for` and keeps the decoy renderer's four content tables in module `var`. See *Workarounds kept in the app*. |
+| 14 | A `const` array cannot form a span: `const X.as_span()` and passing `const X` to a `span[T]` parameter are rejected. Veil read its extension, font, and decoy tables through `as_span()`; 0.30.0's const-storage enforcement turned that into a borrow error. | **Compile break on the 0.30 line.** The natural "constant lookup table read through a span" pattern has no read-only span spelling; `const_ptr_of` gives a pointer, not a `data`/`len` view. | **By design; resolved in 0.31.0.** A mutable span over read-only storage is the hole the const rule closes. `const_span[T]` is now the canonical read-only many-element view: a `const` array's `as_span()` and range slices yield it, a writable `span[T]` widens to it, and the reverse conversion, writes, editable methods, `ref_of`/`ptr_of`, and `ref`/`span` parameters are rejected. Veil's EXIF reader takes `const_span[ubyte]`; its const lookup tables still iterate with `for`, and the decoy renderer keeps runtime content tables in `var` because `draw_lines` takes `span[str]`. See *Workarounds kept in the app*. |
 
 ### Browsing pass
 
@@ -233,6 +234,24 @@ reflection meta-variables stay exempt.  The regression is
 
 ## Resolutions
 
+### 0.31.0
+
+Read-only views; resolves finding 14's open design question.
+
+- **`const_span[T]`.** A `const` array's `as_span()` and range slices now yield
+  the read-only view; a writable `span[T]` widens to it. Storing a
+  `const_span` in a `span`, writing through it, editable methods,
+  `ref_of`/`ptr_of`, `ref`/`span` parameters, and `get(const_ptr)` are
+  rejected with specific diagnostics. `str.as_byte_span` returns
+  `const_span[ubyte]`.
+- **Finding 14 (app side).** `src/core/exif.mt` takes `const_span[ubyte]`; the
+  mutable span built over a decoded JPEG widens at the call. The const lookup
+  tables still iterate with `for`, and the decoy content tables remain in
+  module `var` for `draw_lines`' `span[str]` parameter.
+- **Release contract.** The 0.31.0 compiler links OpenSSL 3
+  (`libssl.so.3`/`libcrypto.so.3`) and needs glibc 2.38, replacing the
+  OpenSSL 4 link in 0.30.3. Arch/Manjaro need the `openssl-3` compat package.
+
 ### 0.30.3
 
 Diagnostic precision; no new Veil defect.
@@ -412,7 +431,8 @@ Validation:
 - Finding 14: `is_supported_image` and `ui/font.try_default_paths` use `for`
   over their `const` tables; `ui/decoy.mt` keeps its content tables in module
   `var` storage (read-only by convention) because `draw_lines` takes a
-  `span[str]`.  The 0.30.3 diagnostic names both alternatives.
+  `span[str]`.  `exif.orientation` takes the 0.31.0 `const_span[ubyte]` view;
+  the other tables are iterated in place or need a mutable span parameter.
 - Raylib EXIF orientation: the vendored `ImageRotate(180)` corrupted a 2x2
   fixture in the orientation test (three pixels became black). `media/image_source.mt`
   applies orientation 3 as two `rotate_cw()` quarter turns; the other seven

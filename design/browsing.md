@@ -2,7 +2,7 @@
 
 **Status:** implemented in Veil 0.2.0; recursive mode added in 0.3.0; shelf
 added in 0.6.2 · **Current:** 1.0.0 · **Date:** 2026-12-13 · **Verified on:**
-Milk Tea 0.30.3
+Milk Tea 0.31.0
 
 > The saved-folder **shelf** is a separate source with its own design in
 > [`shelf.md`](shelf.md). It reuses the folder viewer but not this navigator's
@@ -276,7 +276,7 @@ renders names in a real TTF and also registers it with Raygui.
   so the old warning-then-C-failure path cannot recur.
 
 
-## Upstream verification (current pin 0.30.3; original probes on 0.29.9)
+## Upstream verification (current pin 0.31.0; original probes on 0.29.9)
 
 Every API this design needs was exercised with a compiled probe against the
 installed compiler, not just read from the signatures.
