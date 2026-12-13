@@ -11,6 +11,9 @@
 *~
 *.swp
 
+# Local handoff notes; not part of the public tree
+/HANDOFF.md
+
 # Agent workspace metadata
 .commandcode/
 

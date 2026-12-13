@@ -9,7 +9,7 @@ gap in `mt-lang` or `std/`:
    **sensible to fix upstream**. A missing vendored build feature, a miscompile,
    or a missing standard-library capability is upstream work, not something to
    paper over in the app.
-2. Fix it in `/home/user/Projects/Ruby/mt-lang` with a regression test.
+2. Fix it in the sibling `mt-lang` checkout with a regression test.
 3. Bump the compiler version correctly, run the release gates, build the
    artifact, commit, push, tag, and publish the release.
 4. Move `toolchain.env` in this repo to the new version and commit hash, then
@@ -28,3 +28,12 @@ instead.
 - A Veil change that moves the compiler pin is not done until `check-toolchain`
   and the hidden-window tour pass on the new toolchain.
 - Keep the working tree clean after a release: commit and push both repos.
+
+## Public repository hygiene
+
+- Track only source, tests, scripts, docs, screenshots, and the pinned
+  `toolchain.env`.
+- Do not commit local handoff notes, absolute home paths, private machine
+  details, credentials, or generated build output.
+- Keep `README.md`, the module table, the test count, and the design documents
+  in step with the code.

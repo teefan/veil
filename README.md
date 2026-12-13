@@ -164,9 +164,18 @@ shoulder-surfer or a screen share while browsing; it cannot defeat a screenshot,
 a camera, an OS-level capture, or an attacker with GPU memory access. The full
 threat model is in [`design/privacy-model.md`](design/privacy-model.md).
 
+## Requirements
+
+- Linux with a desktop OpenGL driver (the vendored raylib target is OpenGL 4.3).
+- Milk Tea **0.30.3** (`mtc`), from the pin in [`toolchain.env`](toolchain.env).
+  Put `mtc` on `PATH` or set `MTC_BIN` to its absolute path.
+- Bash, Python 3, and Pillow for the demo-image, screenshot, and tour scripts.
+  The app itself is compiled, with no Python at runtime.
+
 ## Quick start
 
 ```bash
+export MTC_BIN="$HOME/.local/opt/mtc/0.30.3/bin/mtc"  # if not on PATH
 ./scripts/check-toolchain.sh
 ./scripts/install-local.sh
 veil ~/Pictures/some-folder
@@ -347,6 +356,9 @@ memory matters.
 | `design/browsing.md` | The folder-navigator design and verified upstream notes |
 | `design/shelf.md` | The saved-folder model, format, controls, privacy delta, and limits |
 | `design/mt-dogfooding.md` | The upstream defects Veil found and their fixes |
+| `CONTRIBUTING.md` | Build/test instructions and the upstream-first contribution rule |
+| `SECURITY.md` | Private vulnerability reporting and the documented limits |
+| `LICENSE` | MIT license |
 | `scripts/check-toolchain.sh` | Pin, modules, check, lint, format, tests, build smoke |
 | `scripts/install-local.sh` | Release build + versioned `~/.local/bin/veil` link |
 | `scripts/make-demo-images.py` | Reproducible abstract demo folder |
@@ -487,7 +499,15 @@ and registers it with Raygui, so the status bar uses a real TTF instead of the
 10-pixel ASCII bitmap. See [`design/mt-dogfooding.md`](design/mt-dogfooding.md)
 for repros and regressions.
 
-## Status and next steps
+## Contributing
+
+Contributions are welcome. Start with [`CONTRIBUTING.md`](CONTRIBUTING.md) and
+run `./scripts/check-toolchain.sh` before sending a change. The privacy contract
+in [`design/privacy-model.md`](design/privacy-model.md) is not negotiable in a
+pull request; changes to the reveal lifecycle need a design discussion first.
+Security reports follow [`SECURITY.md`](SECURITY.md).
+
+## Status and roadmap
 
 - [x] Privacy model and architecture
 - [x] Core reveal state machine + tests
@@ -508,3 +528,7 @@ for repros and regressions.
 - [ ] Manual usability pass on a real photo library and shelf of folders
 - [ ] Optional per-image "safe" marker that never reveals (e.g. skip on hold)
 - [ ] A real Raygui font if non-ASCII labels beyond the navigator are needed
+
+## License
+
+Veil is released under the [MIT License](LICENSE).

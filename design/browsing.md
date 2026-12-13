@@ -422,4 +422,4 @@ model unchanged and only widens each folder's image list:
 6. `ui/browse.mt`, layout, draw integration.
 7. Unicode font + truncation.
 8. `ui/script.mt`, tour, screenshots.
-9. README, privacy model, architecture, HANDOFF, version 0.2.0.
+9. README, privacy model, architecture, project notes, version 0.2.0.
