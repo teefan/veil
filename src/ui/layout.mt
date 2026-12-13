@@ -5,6 +5,11 @@ import std.raylib as rl
 
 public const TOP_BAR_HEIGHT: int = 56
 
+## The layout's minimum window; `main` also applies it as the window minimum so
+## the frame cannot be resized into a clipped state.
+public const MIN_WIDTH: int = 640
+public const MIN_HEIGHT: int = 480
+
 const BOTTOM_BAR_HEIGHT: int = 64
 const RAIL_WIDTH: int = 220
 const GAP: int = 12
@@ -36,10 +41,10 @@ extending Layout:
     public static function compute(width: int, height: int) -> Layout:
         var layout_width = width
         var layout_height = height
-        if layout_width < 640:
-            layout_width = 640
-        if layout_height < 480:
-            layout_height = 480
+        if layout_width < MIN_WIDTH:
+            layout_width = MIN_WIDTH
+        if layout_height < MIN_HEIGHT:
+            layout_height = MIN_HEIGHT
         let content_y = TOP_BAR_HEIGHT + GAP
         var content_height = (
             layout_height - TOP_BAR_HEIGHT - BOTTOM_BAR_HEIGHT - GAP * 2

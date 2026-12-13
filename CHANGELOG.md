@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to Veil are recorded here. The version in `package.toml`
+and `src/version.mt` is the single source of truth.
+
+## 1.0.0 - 2026-12-13
+
+First public release.
+
+- Privacy-first folder viewer: every image is a tone-mapped mosaic until a
+  deliberate double-press-and-hold reveal; release, focus loss, minimizing, the
+  lease, a folder/source switch, the decoy, or panic unloads the full texture.
+- Folder navigator, opt-in recursive filmstrips, a saved-folder shelf, the decoy
+  screen, and unconditional panic quit.
+- One EXIF-aware decode path: JPEG orientation is applied before mosaic
+  resizing or the full texture upload.
+- Mixed-format decode coverage (JPEG, BMP, TGA, GIF, PNG) in the hidden-window
+  tour, plus an EXIF orientation case that pins the decoded 800x1200 portrait.
+- Shelf index rejects files over 4 MiB before reading them.
+- Minimum 640x480 window so the layout cannot be resized into a clipped state.
+- Newcomer manual, contribution guide, security policy, MIT license, and GitHub
+  Actions checks and hidden-window tour.
+- 11 test files / 89 in-language tests; the tour adds the mixed-format, EXIF,
+  and `--no-shelf` help cases.
+
+## 0.6.2 - 2026-12-12
+
+- Saved-folder shelf: folder bookmarks only, atomic `0600` index, missing and
+  damaged states, `--shelf`, `--shelf-file`, and `--no-shelf`.
+- Top-bar UNSAVE/UNDO buttons and a visible SAVE action.
+- Version shown in the top bar and help.

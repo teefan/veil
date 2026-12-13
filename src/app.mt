@@ -77,6 +77,8 @@ public struct App:
     ## True until the hidden startup has applied the saved position and shown
     ## the window.
     show_on_first_step: bool
+    ## True after the first step has applied the layout's minimum window size.
+    window_ready: bool
     ## Ticks since the decoy screen was entered, for double gestures.
     decoy_ticks: int
     last_decoy_space: int
@@ -151,6 +153,7 @@ public function open(folder: str, config: Config) -> Result[App, library.Library
         window_x = config.window_x,
         window_y = config.window_y,
         show_on_first_step = config.place_window,
+        window_ready = false,
         decoy_ticks = 0,
         last_decoy_space = -1000,
         last_decoy_right = -1000,
@@ -341,6 +344,11 @@ function handle_decoy_input(app: ref[App], input: ref[inp.InputSnapshot]) -> voi
 ## hold; the state machine only sees the combined boolean.
 public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -> void:
     let _ = dt
+    if not app.window_ready:
+        # The layout clamps to 640x480; make the actual window honor the same
+        # minimum instead of clipping the frame in a smaller window.
+        rl.set_window_min_size(layout.MIN_WIDTH, layout.MIN_HEIGHT)
+        app.window_ready = true
     if app.show_on_first_step:
         show_saved_window(ref_of(app))
     if app.viewer.panic:
@@ -487,7 +495,11 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
     let reveal_held = (space and app.space_press.armed) or (
         right_click and app.right_press.armed
     )
-    let focused = rl.is_window_focused() or script.active()
+    # A minimized window is not a viewing state: hide the reveal and require a
+    # fresh press after the window is restored.
+    let focused = (
+        rl.is_window_focused() and not rl.is_window_minimized()
+    ) or script.active()
     let change = app.viewer.reveal.update(reveal_held, focused)
     apply_reveal_change(ref_of(app), change)
 
@@ -1189,6 +1201,8 @@ public function finish(app: ref[App], headless_frames: int) -> int:
     let load_count = app.full_image.load_count
     let mosaic_live_count = app.mosaic_cache.live_count()
     let full_live_count = app.full_image.live_count()
+    let full_width = app.full_image.source_width
+    let full_height = app.full_image.source_height
     let image_count = app.viewer.image_count()
     let browse_row = app.viewer.browse_selected
     let shelf_folders = app.viewer.shelf_count()
@@ -1208,13 +1222,15 @@ public function finish(app: ref[App], headless_frames: int) -> int:
     let unload_count = app.full_image.unload_count
     if headless_frames > 0:
         io.print_format(
-            "veil smoke: frames=%d full_loads=%d full_unloads=%d failures=%d mosaics_before_release=%d full_before_release=%d images=%d lens=%d dissolve=%d browse_row=%d shelf_folders=%d shelf_writes=%d shelf_error=%d\n",
+            "veil smoke: frames=%d full_loads=%d full_unloads=%d failures=%d mosaics_before_release=%d full_before_release=%d full_width=%d full_height=%d images=%d lens=%d dissolve=%d browse_row=%d shelf_folders=%d shelf_writes=%d shelf_error=%d\n",
             headless_frames,
             load_count,
             unload_count,
             app.full_image.failure_count,
             mosaic_live_count,
             full_live_count,
+            full_width,
+            full_height,
             image_count,
             if lens_valid: 1 else: 0,
             if dissolve_valid: 1 else: 0,

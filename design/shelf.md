@@ -1,9 +1,9 @@
 # The shelf
 
-**Status:** implemented 0.6.2. The shelf is a list of saved **folders**, not a
-list of photos. It stores folder paths; the list derives a short display label and a
-parent label at runtime. It never stores image paths, image filenames,
-thumbnails, pixels, copies, or a viewing history.
+**Status:** implemented in 0.6.2; current release 1.0.0. The shelf is a list of saved
+**folders**, not a list of photos. It stores folder paths; the list derives a
+short display label and a parent label at runtime. It never stores image paths,
+image filenames, thumbnails, pixels, copies, or a viewing history.
 
 ## Why folders
 
@@ -90,6 +90,10 @@ f /home/user/Pictures/Gia%20%C4%91%C3%ACnh
 - `missing` is a runtime flag from one `is_directory` check at load time. It is
   not written, never auto-pruned, and a removed USB drive can come back.
 
+A damaged, newer, or oversized index (over 4 MiB) is a read-only error: the app
+never rewrites a file it could not parse, and it rejects the oversized file
+before reading it into memory.
+
 Saving renders the whole index, writes a `.shelf-*.tmp` file in the same
 directory, sets it to `0600` (best effort), and renames it over the index. A
 failed write leaves the previous file intact, and the app rolls its in-memory
@@ -98,7 +102,7 @@ directory are not fsynced, so a power loss can lose the newest mutation; the
 previous file remains valid. Viewing the shelf, opening a folder, entering the
 decoy, and panicking never write.
 
-No categories are exposed in 0.6.2. The file is deliberately versioned so flat
+No categories are exposed in 1.0.0. The file is deliberately versioned so flat
 category tags can be added later without a path-list migration.
 
 ## Privacy delta
@@ -142,7 +146,7 @@ left byte-for-byte unchanged.
   folder. A future optional image-pin layer can reuse the same source switch.
 - No folder relinking when a path moves. A content hash or an inode match is a
   later feature, not part of a path bookmark.
-- No nested categories in 0.6.2. Flat tags are the planned next step.
+- No nested categories in 1.0.0. Flat tags are the planned next step.
 - Multiple Veil instances are last-write-wins. The index is tiny and writes only
   on an explicit mutation; a lock or mtime check can be added if that becomes
   real usage.

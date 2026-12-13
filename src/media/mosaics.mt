@@ -10,6 +10,7 @@
 ## `media/reveal_image.mt` and only while the reveal key is held.
 
 import core.mosaic as mosaic
+import media.image_source as image_source
 import std.vec as vec
 import std.raylib as rl
 
@@ -88,7 +89,7 @@ extending MosaicCache:
             read(slot_ptr).source_height = 0
             read(slot_ptr).last_used = this.use_clock
 
-        var image = rl.load_image(path)
+        var image = image_source.load(path)
         defer: rl.unload_image(image)
         if image.width <= 0 or image.height <= 0:
             unsafe:

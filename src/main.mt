@@ -111,6 +111,13 @@ function usage_error(message: str) -> int:
     return 2
 
 
+## A path that Linux accepts but the text UI cannot represent.  This is a
+## normal open failure, not a CLI usage mistake.
+function path_error(message: str) -> int:
+    io.print_line(f"veil: #{message}")
+    return 3
+
+
 ## `$XDG_STATE_HOME/veil`, or `$HOME/.local/state/veil` when the variable is
 ## unset.  Returns an empty string when neither is usable.
 function state_directory_path() -> string.String:
@@ -284,6 +291,8 @@ function main(args: span[str]) -> int:
                 var error = failure.error
                 error.release()
                 return usage_error("--root is not a readable folder")
+        if not root.as_str().is_valid_utf8():
+            return usage_error("--root is not valid UTF-8")
         if not fs.is_directory(root.as_str()):
             return usage_error("--root is not a directory")
     else:
@@ -324,6 +333,10 @@ function main(args: span[str]) -> int:
                     io.print_line("veil: cannot read the current directory")
                     return 3
 
+    if not start.as_str().is_valid_utf8():
+        return path_error("cannot open a folder whose path is not valid UTF-8")
+    if start_file.len > 0 and not start_file.as_str().is_valid_utf8():
+        return path_error("that image path is not valid UTF-8")
     if not path.is_within_root(start.as_str(), root.as_str()):
         return usage_error("the start folder is outside --root")
 

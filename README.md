@@ -1,5 +1,8 @@
 # Veil
 
+[![CI](https://github.com/teefan/veil/actions/workflows/ci.yml/badge.svg)](https://github.com/teefan/veil/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **A privacy-first folder image viewer. Every photo is a mosaic until you
 double-press and hold Space or the right mouse button.**
 
@@ -22,11 +25,12 @@ and exits.
 reveal gesture, folder navigation, the shelf, the decoy, and panic without
 assuming any prior knowledge.
 
-Written in **Milk Tea 0.30.3**, using `std.raylib`, `std.raygui`, and `std.app`.
-The compiler emits C; there is no hand-written C in the app. The upstream fixes
-are tagged `v0.29.5` through `v0.30.3`.
+Written in **[Milk Tea](https://github.com/teefan/mt-lang) 0.30.3**, using
+`std.raylib`, `std.raygui`, and `std.app`. The compiler emits C; there is no
+hand-written C in the app. The upstream fixes are tagged `v0.29.5` through
+`v0.30.3`.
 
-The running version is shown as `v0.6.2` next to the top-bar wordmark, in the
+The running version is shown as `v1.0.0` next to the top-bar wordmark, in the
 help overlay, and by `veil --version`.
 
 ![Veil, veiled](docs/veiled.png)
@@ -118,7 +122,8 @@ The consequences shape the whole app:
   browsing model and increases the blast radius of a stray key press.
 - **Navigation is ignored while revealed.** A held Space or right button plus an
   arrow key cannot walk the folder revealing images without a fresh double press.
-- **Focus loss re-veils and locks.** Alt-tabbing drops the full texture in the
+- **Focus loss re-veils and locks.** Alt-tabbing or minimizing drops the full
+  texture in the
   same fixed step and requires a new press.
 - **The reveal lease is capped** (default 3 minutes). An interruption cannot
   leave the image up indefinitely; the status line counts down in whole seconds
@@ -171,15 +176,28 @@ threat model is in [`design/privacy-model.md`](design/privacy-model.md).
 ## Requirements
 
 - Linux with a desktop OpenGL driver (the vendored raylib target is OpenGL 4.3).
-- Milk Tea **0.30.3** (`mtc`), from the pin in [`toolchain.env`](toolchain.env).
-  Put `mtc` on `PATH` or set `MTC_BIN` to its absolute path.
+- GLFW 3 and the usual X11 runtime libraries (`libglfw.so.3`, `libX11`), or an
+  XWayland session. The build links the system GLFW.
+- [Milk Tea 0.30.3](https://github.com/teefan/mt-lang/releases/tag/v0.30.3)
+  (`mtc`), from the pin in [`toolchain.env`](toolchain.env). Put `mtc` on `PATH`
+  or set `MTC_BIN` to its absolute path.
 - Bash, Python 3, and Pillow for the demo-image, screenshot, and tour scripts.
   The app itself is compiled, with no Python at runtime.
 
 ## Quick start
 
+Install the pinned compiler from its public release:
+
 ```bash
-export MTC_BIN="$HOME/.local/opt/mtc/0.30.3/bin/mtc"  # if not on PATH
+curl -LO https://github.com/teefan/mt-lang/releases/download/v0.30.3/mtc-0.30.3-linux-x86_64.tar.gz
+tar -xzf mtc-0.30.3-linux-x86_64.tar.gz
+./mtc-0.30.3-linux-x86_64/install.sh
+export PATH="$HOME/.local/bin:$PATH"   # if install.sh reports it is not on PATH
+```
+
+Then build Veil:
+
+```bash
 ./scripts/check-toolchain.sh
 ./scripts/install-local.sh
 veil ~/Pictures/some-folder
@@ -209,7 +227,9 @@ mtc build . -o /tmp/veil-dev
 The folder may be empty: a folder with supported images starts in the viewer, a
 folder without images opens in the navigator. Supported images are PNG, JPG/JPEG,
 BMP, TGA, GIF, QOI, HDR, PSD, DDS, KTX, ASTC, PKM, and PVR; other files and hidden
-entries are skipped. Subdirectories are listed and navigable. With `--recursive`,
+entries are skipped. JPEG EXIF orientation is applied before the mosaic resize or
+the full texture upload, so phone photos are upright. Subdirectories are listed
+and navigable. With `--recursive`,
 the filmstrip and image count also include supported images from subfolders; the
 navigator still lists the immediate subdirectories. An image argument opens its
 parent folder with that image focused. A file that fails to decode shows
@@ -338,11 +358,13 @@ memory matters.
 | `src/model.mt` | Selection, filmstrip position, viewer/navigator mode, settings, decoy/panic flags |
 | `src/core/reveal.mt` | The double-press/hold/release/focus/lease/decoy/browse state machine |
 | `src/core/mosaic.mt` | Mosaic target size, duotone tone mapping, aspect-fit geometry |
+| `src/core/exif.mt` | JPEG EXIF orientation parser |
 | `src/core/window_state.mt` | Window-geometry state parser |
 | `src/core/scroll.mt` | Filmstrip/navigator visibility and selection clamping |
 | `src/core/library.mt` | Folder listing: images, subdirectories, root bound, lossy UTF-8 scan, opt-in recursive scan, sort |
 | `src/core/shelf.mt` | Saved-folder index: parser/renderer, percent codec, dedupe, display labels |
-| `src/core/shelf_store.mt` | Lazy shelf read, missing-folder marking, atomic `0600` save, read-only errors |
+| `src/core/shelf_store.mt` | Lazy shelf read, size cap, missing-folder marking, atomic `0600` save, read-only errors |
+| `src/media/image_source.mt` | The one decode path; applies EXIF orientation and owns no texture |
 | `src/media/mosaics.mt` | Bounded LRU of tiny mosaic textures |
 | `src/media/reveal_image.mt` | The transient full image and its lifetime |
 | `src/ui/layout.mt` | Top bar, rail, pane, footer, navigator row geometry |
@@ -354,20 +376,23 @@ memory matters.
 | `src/ui/theme.mt` | Shared palette and plain panel frame |
 | `src/ui/decoy.mt` | The fake terminal screen and its animation |
 | `src/ui/script.mt` | Hidden-window scripted input and screenshot driver |
-| `tests/` | 9 files / 80 pure and in-language tests |
+| `tests/` | 11 files / 89 pure and in-language tests |
 | `design/privacy-model.md` | Threat model, guarantees, non-goals, texture audit |
 | `design/architecture.md` | Layers, data flow, why no shader cache, testing |
 | `design/browsing.md` | The folder-navigator design and verified upstream notes |
 | `design/shelf.md` | The saved-folder model, format, controls, privacy delta, and limits |
 | `design/mt-dogfooding.md` | The upstream defects Veil found and their fixes |
 | `MANUAL.md` | Newcomer-focused user manual with a five-minute tour and FAQ |
+| `CHANGELOG.md` | Release notes and user-visible changes |
 | `CONTRIBUTING.md` | Build/test instructions and the upstream-first contribution rule |
 | `SECURITY.md` | Private vulnerability reporting and the documented limits |
 | `LICENSE` | MIT license |
 | `scripts/check-toolchain.sh` | Pin, modules, check, lint, format, tests, build smoke |
 | `scripts/install-local.sh` | Release build + versioned `~/.local/bin/veil` link |
+| `scripts/package-release.sh` | Release tarball + checksum for a GitHub release |
 | `scripts/make-demo-images.py` | Reproducible abstract demo folder |
 | `scripts/ui-tour.sh` | Hidden-window screenshots, navigator, shelf, recursive, lease, panic, broken, soak |
+| `.github/workflows/ci.yml` | Check/lint/format/test/build and hidden-window tour |
 | `toolchain.env` | Pinned Milk Tea 0.30.3 |
 
 ## Development
@@ -410,11 +435,13 @@ covers:
     navigator help and decoy, a file argument, and panic from the navigator;
 12. a recursive filmstrip that skips a hidden image, an outside-root symlink,
     and a symlink loop, plus a recursive folder change that keeps the flag;
-13. shelf save/list/open/reveal/return, the top-bar SAVE button, X/U and
+13. a mixed JPEG/BMP/TGA/GIF/PNG folder whose five visible mosaics must decode,
+    and a JPEG with EXIF orientation 6 that must load as a portrait 800x1200;
+14. shelf save/list/open/reveal/return, the top-bar SAVE button, X/U and
     top-bar UNSAVE/UNDO, a missing folder, a damaged index, `--no-shelf`, the
-    top-bar button, a double-click open, the `--root` bound, the decoy, and the
-    shelf help;
-14. a 1,800-frame reveal/navigation soak.
+    top-bar button, a double-click open, the `--root` bound, the decoy, the
+    shelf help, and the `--no-shelf` help page;
+15. a 1,800-frame reveal/navigation soak.
 
 Scripted and headless runs use the default 1280x800 window and never read or
 write the window-state file, so the tour is deterministic.
@@ -422,17 +449,19 @@ write the window-state file, so the tour is deterministic.
 A headless run prints one line and exits 0:
 
 ```text
-veil smoke: frames=1800 full_loads=... full_unloads=... failures=... mosaics_before_release=... full_before_release=... images=... lens=... dissolve=... browse_row=... shelf_folders=... shelf_writes=... shelf_error=...
+veil smoke: frames=1800 full_loads=... full_unloads=... failures=... mosaics_before_release=... full_before_release=... full_width=... full_height=... images=... lens=... dissolve=... browse_row=... shelf_folders=... shelf_writes=... shelf_error=...
 ```
 
 The tour fails if `full_loads != full_unloads` or a full texture survives a
 panic. The recursive cases also pin the final `images=` count, the zoom case
 pins `lens=1`, the dissolve case pins `dissolve=1` so a shader compile failure
 cannot pass silently, and the held navigator case pins `browse_row=4`. The
-single-press and slow-double cases require zero full-texture loads, pinning the
-accidental-reveal guard. The shelf cases pin `shelf_folders`, `shelf_writes`, and
-`shelf_error`; every read-only shelf action must show zero writes, the damaged
-index must keep its exact bytes, and `--no-shelf` must not create the file.
+mixed-format case pins five live mosaics, and the EXIF case pins
+`full_width=800 full_height=1200`. The single-press and slow-double cases require
+zero full-texture loads, pinning the accidental-reveal guard. The shelf cases pin
+`shelf_folders`, `shelf_writes`, and `shelf_error`; every read-only shelf action
+must show zero writes, the damaged index must keep its exact bytes, and
+`--no-shelf` must not create the file.
 
 ## Dogfooding Milk Tea
 
@@ -530,6 +559,8 @@ Security reports follow [`SECURITY.md`](SECURITY.md).
       resolves to sharp; hiding stays immediate
 - [x] Saved-folder shelf: `V`/`B`/`Enter`/`X`/`U`, atomic `0600` index,
       missing/read-only states, `--shelf`/`--shelf-file`/`--no-shelf`, tour
+- [x] 1.0.0 public release: EXIF orientation, mixed-format tour, shelf size cap,
+      minimum window, CI, newcomer manual, MIT license
 - [ ] Manual usability pass on a real photo library and shelf of folders
 - [ ] Optional per-image "safe" marker that never reveals (e.g. skip on hold)
 - [ ] A real Raygui font if non-ASCII labels beyond the navigator are needed

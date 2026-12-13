@@ -1,7 +1,7 @@
 # Veil browsing design
 
 **Status:** implemented in Veil 0.2.0; recursive mode added in 0.3.0; shelf
-added in 0.6.2 · **Current:** 0.6.2 · **Date:** 2026-12-12 · **Verified on:**
+added in 0.6.2 · **Current:** 1.0.0 · **Date:** 2026-12-13 · **Verified on:**
 Milk Tea 0.30.3
 
 > The saved-folder **shelf** is a separate source with its own design in
@@ -34,10 +34,11 @@ file stay as they are.
 - The breadcrumb root and parent labels are clickable; the current label and
   intermediate `...` marker are display-only. The `..` row, Backspace, and Left
   are the primary navigation.
-- Tests: 80 pure/in-language tests across 9 files; the tour adds navigator
+- Tests: 89 pure/in-language tests across 11 files; the tour adds navigator
   start/open/up, empty folder, `--root` clamp, outside-root symlink,
   double-click, navigator help/decoy, file argument, navigator panic, and the
-  recursive subtree cases. Shelf coverage lives in the same suite.
+  recursive subtree cases. Shelf, EXIF, and format coverage live in the same
+  suite.
 - The new navigation exposed a negative-index bug in the decoy animation's
   `int<-next_random() % N` arithmetic; `random_below` now keeps every offset
   non-negative.

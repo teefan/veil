@@ -210,7 +210,8 @@ Veil's one guarantee:
 
 > While browsing, the process holds only tiny mosaic textures. A full-resolution
 > image exists only during a deliberate, held reveal, and it is unloaded on
-> release, focus loss, lease expiry, folder change, source switch, or panic.
+> release, focus loss or minimizing, lease expiry, folder change, source
+> switch, or panic.
 
 That protects against a glance, a shoulder-surfer, and a screen share started
 while browsing. It does **not** protect against:
@@ -286,6 +287,13 @@ entries. Veil opens the viewer only when the folder has at least one supported,
 non-hidden image. Check the extension list above, and use **Backspace** or the
 navigator to pick another folder.
 
+### A phone photo appears sideways
+
+Veil applies the JPEG EXIF orientation before it builds the mosaic or uploads the
+full texture. If a file has no orientation tag, or a broken one, Veil uses the
+neutral orientation (1). Re-export the photo from an editor that writes the EXIF
+orientation tag if it still looks wrong.
+
 ### The image count is lower than the number of files
 
 Veil counts only supported, non-hidden image files. Other files, hidden entries,
@@ -317,15 +325,20 @@ matters.
 ### The shelf says `MISSING` or `SHELF FILE DAMAGED`
 
 A missing folder is kept in the shelf and is never auto-pruned; remove it with
-**X** when you no longer want it. A damaged or newer shelf file opens read-only
-and is never overwritten. Fix or move the file, or use `--shelf-file PATH` to point
-at another index.
+**X** when you no longer want it. A damaged, newer, or oversized shelf file
+(over 4 MiB) opens read-only and is never overwritten. Fix or move the file, or
+use `--shelf-file PATH` to point at another index.
 
 ### Vietnamese or other non-ASCII folder names render badly
 
 Veil loads Inter or DejaVu for the navigator and status bar. If no usable font is
 found, non-ASCII characters fall back to `?`. Set `VEIL_FONT=/path/to/font.ttf` to
 override the font. The path itself is unchanged.
+
+### A folder with a non-UTF-8 name is refused
+
+Linux allows raw non-UTF-8 bytes in a path, but Veil's text UI requires UTF-8.
+Rename the folder before opening it.
 
 ### Does Veil work on macOS or Windows?
 

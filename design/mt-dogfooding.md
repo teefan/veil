@@ -1,6 +1,6 @@
 # Milk Tea dogfooding - Veil
 
-**Date:** 2026-12-12 · **Toolchain:** `mtc 0.30.3` (`mt-lang` commit `efe64404`)
+**Date:** 2026-12-13 · **Toolchain:** `mtc 0.30.3` (`mt-lang` commit `efe64404`)
 **Context:** a privacy-first image viewer using `std.app`, `std.raylib`,
 `std.raygui`, `std.fs`, `std.path`, `std.string`, and `std.input`.
 
@@ -413,6 +413,11 @@ Validation:
   over their `const` tables; `ui/decoy.mt` keeps its content tables in module
   `var` storage (read-only by convention) because `draw_lines` takes a
   `span[str]`.  The 0.30.3 diagnostic names both alternatives.
+- Raylib EXIF orientation: the vendored `ImageRotate(180)` corrupted a 2x2
+  fixture in the orientation test (three pixels became black). `media/image_source.mt`
+  applies orientation 3 as two `rotate_cw()` quarter turns; the other seven
+  values use the direct flip/quarter-turn path. This is a third-party behavior,
+  not an `mtc` defect.
 
 ## What went well
 

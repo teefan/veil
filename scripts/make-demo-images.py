@@ -59,7 +59,7 @@ def gradient(width: int, height: int, start, end):
     return image
 
 
-def make_image(path: Path, label: str, start, end, index: int):
+def make_image(path: Path, label: str, start, end, index: int, orientation: int):
     width, height = 1200, 800
     image = gradient(width, height, start, end)
     draw = ImageDraw.Draw(image, "RGBA")
@@ -83,7 +83,12 @@ def make_image(path: Path, label: str, start, end, index: int):
         font=face,
         fill=(255, 255, 255, 235),
     )
-    image.save(path)
+    if orientation and path.suffix.lower() in (".jpg", ".jpeg"):
+        exif = Image.Exif()
+        exif[0x0112] = orientation
+        image.save(path, exif=exif)
+    else:
+        image.save(path)
 
 
 def fallback(path: Path, start, end):
@@ -121,15 +126,41 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
     parser.add_argument("--count", type=int, default=7)
+    parser.add_argument(
+        "--formats",
+        default="png",
+        help="comma-separated image extensions, cycled per image "
+        "(default: png; Pillow is required for non-PNG)",
+    )
+    parser.add_argument(
+        "--orientation",
+        type=int,
+        default=0,
+        choices=range(1, 9),
+        help="EXIF orientation tag for JPEG output (1-8; default: none)",
+    )
     args = parser.parse_args()
+    formats = [value.strip().lower().lstrip(".") for value in args.formats.split(",")]
+    formats = [value for value in formats if value]
+    if not formats:
+        parser.error("--formats needs at least one extension")
+    if args.orientation and not any(value in ("jpg", "jpeg") for value in formats):
+        parser.error("--orientation requires a JPEG format")
+    if Image is None and any(value != "png" for value in formats):
+        print(
+            "make-demo-images: Pillow is required for non-PNG formats",
+            file=sys.stderr,
+        )
+        return 1
     args.folder.mkdir(parents=True, exist_ok=True)
     for index in range(args.count):
         label, start, end = PALETTE[index % len(PALETTE)]
-        path = args.folder / f"{index + 1:02d}_{label}.png"
+        extension = formats[index % len(formats)]
+        path = args.folder / f"{index + 1:02d}_{label}.{extension}"
         if Image is None:
             fallback(path, start, end)
         else:
-            make_image(path, label, start, end, index + 1)
+            make_image(path, label, start, end, index + 1, args.orientation)
     print(f"wrote {args.count} demo images to {args.folder}")
     return 0
 

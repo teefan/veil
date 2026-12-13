@@ -150,3 +150,36 @@ function test_newer_file_is_reported() -> void:
             var parsed = payload.value
             parsed.release()
             fatal(c"shelf_store_test: newer shelf was accepted")
+
+
+@[test]
+function test_oversized_file_is_rejected_before_parse() -> void:
+    var dir = make_temp_dir()
+    defer: cleanup(ref_of(dir))
+    var file = path.join(dir.as_str(), "shelf")
+    defer: file.release()
+
+    var content = string.String.with_capacity(store.MAX_FILE_BYTES + 1024)
+    defer: content.release()
+    var chunk = string.String.with_capacity(1024)
+    defer: chunk.release()
+    for _ in 0..1024:
+        chunk.push_byte(ubyte<-120)
+    while content.len() <= store.MAX_FILE_BYTES:
+        content.append(chunk.as_str())
+
+    match fs.write_text(file.as_str(), content.as_str()):
+        Result.success:
+            pass
+        Result.failure as failure:
+            var error = failure.error
+            error.release()
+            fatal(c"shelf_store_test: cannot write the oversized fixture")
+
+    match store.load(file.as_str()):
+        Result.failure as failure:
+            expect_eq(failure.error, store.StoreError.bad_format)
+        Result.success as payload:
+            var parsed = payload.value
+            parsed.release()
+            fatal(c"shelf_store_test: oversized shelf was accepted")

@@ -23,9 +23,9 @@ worked around in the app.
 
 | Layer | Files | Responsibility |
 |---|---|---|
-| Core | `src/core/reveal.mt`, `mosaic.mt`, `scroll.mt`, `library.mt`, `shelf.mt`, `shelf_store.mt`, `window_state.mt` | Pure reveal rules and dissolve progress, mosaic geometry and tone mapping, scroll math, folder listing (images, directories, canonical root, opt-in recursive scan), the saved-folder index and its atomic store, window-state parser |
+| Core | `src/core/reveal.mt`, `mosaic.mt`, `exif.mt`, `scroll.mt`, `library.mt`, `shelf.mt`, `shelf_store.mt`, `window_state.mt` | Pure reveal rules and dissolve progress, mosaic geometry and tone mapping, JPEG EXIF orientation, scroll math, folder listing (images, directories, canonical root, opt-in recursive scan), the saved-folder index and its atomic store, window-state parser |
 | Model | `src/model.mt` | Selection, filmstrip position, viewer/navigator mode, source (folder/shelf), navigator and shelf rows, session settings, panic flag |
-| Media | `src/media/mosaics.mt`, `reveal_image.mt` | The only texture owners and the only `load_image` callers; one transient full texture |
+| Media | `src/media/image_source.mt`, `mosaics.mt`, `reveal_image.mt` | The one decode path (EXIF-aware, no texture) and the only texture owners; one transient full texture |
 | UI | `src/ui/layout.mt`, `list.mt`, `draw.mt`, `browse.mt`, `shelf.mt`, `font.mt`, `theme.mt`, `decoy.mt`, `script.mt` | Layout, shared list chrome, frame composition, navigator list/breadcrumb, shelf list, Unicode names, shared palette and plain panel frame, decoy screen, hidden-window input and screenshots |
 | App | `src/app.mt` | Input latch, reveal/decoy transitions, folder/shelf source switches, folder changes, shelf load/save/undo, lazy decode, panic, finish, window placement and persistence |
 | Entry | `src/main.mt`, `src/version.mt` | CLI, folder open, window flags, state path, the shared app version, `std.app` run |
@@ -54,11 +54,12 @@ model.Viewer                    viewer or browse mode, image index,
    ├── browse mode ─────── ui/browse draws names only (no decode)
    │
    ├── viewer + every fixed step ── media.MosaicCache.ensure(visible)
-   │                                   load_image -> image_resize -> tone map
-   │                                   -> tiny texture -> unload_image
+   │                                   image_source.load -> image_resize
+   │                                   -> tone map -> tiny texture
+   │                                   -> unload_image
    │
    └── reveal held ──────────────── media.RevealImage.load(path)
-                                       load_image -> full texture
+                                       image_source.load -> full texture
                                        unload_image immediately
         first 1.5 s ──────────────  ui/draw dissolve: mosaic tiles fade in
                                     place, full texture refines to sharp
@@ -94,6 +95,11 @@ The tone step matters as much as the resize. A plain downscale preserves
 low-frequency structure, which is exactly what face and scene recognition uses.
 Quantizing colour away and flattening the gradients means the tiny texture itself
 never carries the original palette or shading, not just a blurred copy of it.
+
+`media/image_source.mt` is the single decode path. It applies a JPEG EXIF
+orientation to the CPU image before the mosaic resize or the full upload, so a
+phone photo is not sideways. That transform is in-place on the decode buffer; it
+creates no second texture and retains no file bytes.
 
 Reveal uses two shaders, both allowed by the same rule: the full texture is
 already resident during a deliberate hold, and each shader only samples that
@@ -314,19 +320,24 @@ hidden-window tour able to click buttons without moving the OS pointer.
   button, navigator keys, shelf keys, quit.
 - `tests/shelf_test.mt` — the versioned format, percent codec, dedupe, labels,
   and runtime-only missing flags.
-- `tests/shelf_store_test.mt` — missing/bad/newer files, round-trip `0600`
-  permissions, and missing-folder marking.
+- `tests/exif_test.mt` — little/big-endian TIFF orientation tags, all eight
+  values, invalid values, and malformed/non-JPEG sources.
+- `tests/orientation_test.mt` — the eight EXIF pixel transforms and the
+  quarter-turn width/height swap.
+- `tests/shelf_store_test.mt` — missing/bad/newer/oversized files, round-trip
+  `0600` permissions, and missing-folder marking.
 - `scripts/ui-tour.sh` — hidden-window screenshots, single-press and slow-double
   rejection, the 1.5-second dissolve, focus-lens zoom, decoy screen
   and both return gestures, lease, exit-while-revealed, panic, broken image,
   navigator start/open/up, empty folder, `--root` clamp, outside-root symlink,
   double-click, held Up/Down repeat, top-bar mode toggle, navigator help/decoy,
   file argument, navigator panic, recursive subtree/navigation, the shelf
-  save/open/unsave/undo/missing/damaged cases, and a 1,800-frame texture-lifetime
-  soak.
+  save/open/unsave/undo/missing/damaged cases, the mixed-format decode case, the
+  EXIF orientation case, and a 1,800-frame texture-lifetime soak.
 
-The suite is 9 files / 80 tests. The pure tests never open a window. The tour is
-the only test that touches the GPU, and it uses `FLAG_WINDOW_HIDDEN`.
+The suite is 11 files / 89 tests. The core tests never open a window. The
+orientation test uses Raylib's CPU image functions only; the tour is the only
+test that touches the GPU, and it uses `FLAG_WINDOW_HIDDEN`.
 
 ## Failure modes and responses
 
@@ -343,6 +354,9 @@ the only test that touches the GPU, and it uses `FLAG_WINDOW_HIDDEN`.
 | Lens shader unavailable | fall back to the sharp full image; zoom still clamped |
 | Dissolve shader unavailable | tiles still fade over the sharp fallback image |
 | Window loses focus | unload full image, lock until release |
+| Window is minimized | treated as focus loss: unload full image, lock until release |
+| Shelf index over 4 MiB | read-only inline error; never read into memory |
+| Start or root path is not valid UTF-8 | CLI error; no window |
 | Lease expires | unload full image, lock until release |
 | Panic | hide window, drop all textures and both reveal shaders, exit 0 |
 | Window closed by the WM | `finish` unloads all textures and both shaders before close |

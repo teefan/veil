@@ -97,7 +97,8 @@ Rules:
 - **Navigation is disabled while revealed.** Otherwise a held reveal input plus
   an arrow key reveals a second image without a fresh, deliberate press.
 - **Focus loss re-veils and locks.** The next double press must be deliberate,
-  not the tail of a key or button that was held while alt-tabbing.
+  not the tail of a key or button that was held while alt-tabbing. Minimizing
+  the window is treated as focus loss.
 - **The lease caps a single reveal** (default 3 minutes). If the user is
   interrupted while holding the reveal input, the image re-veils on its own and
   requires a release and a fresh double press. The status line counts whole
@@ -274,8 +275,9 @@ a 16-pixel duotone mosaic, do not open that folder in Veil.
 | Exit | 0 | 0 |
 
 The hidden-window smoke prints `full_loads`, `full_unloads`,
-`mosaics_before_release`, `full_before_release`, `lens`, `dissolve`,
-`browse_row`, `shelf_folders`, `shelf_writes`, and `shelf_error`; the UI
-tour fails if the full loads and unloads do not balance, a full texture survives
-a panic, a read-only shelf action writes, or the zoom/dissolve cases could not
-compile their shaders.
+`mosaics_before_release`, `full_before_release`, `full_width`, `full_height`,
+`lens`, `dissolve`, `browse_row`, `shelf_folders`, `shelf_writes`, and
+`shelf_error`; the UI tour fails if the full loads and unloads do not balance, a
+full texture survives a panic, a read-only shelf action writes, a mixed-format
+folder does not decode every visible mosaic, the EXIF case does not load as
+800x1200, or the zoom/dissolve cases could not compile their shaders.

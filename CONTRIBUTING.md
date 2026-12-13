@@ -19,7 +19,16 @@ changes that weaken it need an explicit design discussion first.
 ## Toolchain
 
 Veil is pinned to Milk Tea 0.30.3 in [`toolchain.env`](toolchain.env). Install
-that compiler, put `mtc` on `PATH`, or point `MTC_BIN` at it:
+the compiler from the public
+[v0.30.3 release](https://github.com/teefan/mt-lang/releases/tag/v0.30.3):
+
+```bash
+curl -LO https://github.com/teefan/mt-lang/releases/download/v0.30.3/mtc-0.30.3-linux-x86_64.tar.gz
+tar -xzf mtc-0.30.3-linux-x86_64.tar.gz
+./mtc-0.30.3-linux-x86_64/install.sh
+```
+
+Put `mtc` on `PATH`, or point `MTC_BIN` at it:
 
 ```bash
 export MTC_BIN="$HOME/.local/opt/mtc/0.30.3/bin/mtc"
@@ -58,7 +67,8 @@ finding is real but not sensible to fix upstream, document the workaround.
   texture-lifetime or input path.
 - Update the relevant design document and the README module table when a module
   or contract changes. Update [`MANUAL.md`](MANUAL.md) when user-facing behavior,
-  key bindings, or on-screen text changes.
+  key bindings, or on-screen text changes, and add a [`CHANGELOG.md`](CHANGELOG.md)
+  entry for a release.
 - Keep comments and docs in the present tense and free of local absolute paths,
   handoff notes, or private machine details.
 - Do not commit generated screenshots unless you are intentionally refreshing
@@ -69,3 +79,11 @@ finding is real but not sensible to fix upstream, document the workaround.
 
 By contributing, you agree that your contribution is licensed under the
 [MIT License](LICENSE).
+
+## Releasing
+
+1. Bump `package.toml` and `src/version.mt`.
+2. Update `CHANGELOG.md`, the manual, and the screenshots.
+3. Run `./scripts/check-toolchain.sh` and the hidden-window tour.
+4. Run `./scripts/package-release.sh` and attach the tarball and checksum to a
+   GitHub release.

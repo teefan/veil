@@ -5,6 +5,7 @@
 ## GPU upload; `veil()` frees the GPU texture.  No other module holds full pixels.
 ## The focus lens samples this texture directly; there is no derived blur copy.
 
+import media.image_source as image_source
 import std.raylib as rl
 
 public struct RevealImage:
@@ -25,7 +26,7 @@ extending RevealImage:
     ## and the viewer stays veiled.
     public editable function load(path: str) -> bool:
         this.veil()
-        let image = rl.load_image(path)
+        let image = image_source.load(path)
         defer: rl.unload_image(image)
         if image.width <= 0 or image.height <= 0:
             this.failure_count += 1

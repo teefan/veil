@@ -20,14 +20,30 @@ public enum StoreError: ubyte
 ## hand-curated list; a file far larger than this is treated as damaged.
 const MAX_ENTRIES: int = 4096
 
+## A hand-curated index is tiny.  Reject an oversized file before `read_text`
+## so a damaged or replaced index cannot consume arbitrary memory.
+public const MAX_FILE_BYTES: ptr_uint = 4 * 1024 * 1024
+
 
 ## Load the shelf at `path_value`.  A missing file returns an empty shelf; a
-## present but unreadable or malformed file returns a failure.  Every entry is
-## checked with one metadata call so the UI can mark a folder as missing.  The
-## check reads no pixels and never writes.
+## present but unreadable, oversized, or malformed file returns a failure.  Every
+## entry is checked with one metadata call so the UI can mark a folder as
+## missing.  The check reads no pixels and never writes.
 public function load(path_value: str) -> Result[shelf.Shelf, StoreError]:
     if not fs.exists(path_value):
         return Result[shelf.Shelf, StoreError].success(value = shelf.Shelf.create())
+    match fs.metadata(path_value):
+        Result.failure as failure:
+            var error = failure.error
+            error.release()
+            return Result[
+                shelf.Shelf, StoreError
+            ].failure(error = StoreError.cannot_read)
+        Result.success as payload:
+            if payload.value.size > MAX_FILE_BYTES:
+                return Result[
+                    shelf.Shelf, StoreError
+                ].failure(error = StoreError.bad_format)
     match fs.read_text(path_value):
         Result.failure as failure:
             var error = failure.error

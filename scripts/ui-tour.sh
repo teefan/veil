@@ -44,6 +44,10 @@ mkdir -p "$NAV/root/album" "$NAV/root/empty" "$NAV/root/Ảnh Việt" "$NAV/outs
 python3 "$ROOT/scripts/make-demo-images.py" "$NAV/root/album" --count 5 >/dev/null
 python3 "$ROOT/scripts/make-demo-images.py" "$NAV/root/Ảnh Việt" --count 2 >/dev/null
 python3 "$ROOT/scripts/make-demo-images.py" "$NAV/outside" --count 1 >/dev/null
+python3 "$ROOT/scripts/make-demo-images.py" "$NAV/formats" \
+    --count 5 --formats jpg,bmp,tga,gif,png >/dev/null
+python3 "$ROOT/scripts/make-demo-images.py" "$NAV/exif" \
+    --count 1 --formats jpg --orientation 6 >/dev/null
 
 # A small tree for --recursive: one image at each level, a hidden image, a
 # symlink to a folder outside --root, and a symlink loop.  Only the three real
@@ -288,6 +292,23 @@ RECURSIVE_UP="$RECURSIVE_SUB;11 key backspace 1;12 key backspace 0"
 run_case recursive_up 14 "$RECURSIVE_UP" --recursive --browse --root "$TREE" "$TREE"
 expect_line recursive_up "images=3"
 
+# 19b. Every advertised decodable format gets a visible mosaic.  A failed
+#      decoder leaves a placeholder, so the live-texture count pins all five.
+FORMATS_SCRIPT="2 shot $TARGET/formats.png;4 key right 1;5 key right 0"
+run_case formats 8 "$FORMATS_SCRIPT" "$NAV/formats"
+expect_line formats "images=5"
+expect_line formats "mosaics_before_release=5"
+expect_line formats "full_loads=0 full_unloads=0 failures=0"
+
+# 19c. EXIF orientation: the generated JPEG is 1200x800 with orientation 6.
+#      The decoded full texture must report 800x1200 after the quarter turn.
+EXIF_SCRIPT="2 key space 1;3 key space 0;4 key space 1"
+EXIF_SCRIPT="$EXIF_SCRIPT;10 shot $TARGET/exif-orientation.png;12 key space 0"
+run_case exif 16 "$EXIF_SCRIPT" "$NAV/exif"
+expect_line exif "images=1"
+expect_line exif "full_loads=1 full_unloads=1 failures=0"
+expect_line exif "full_width=800 full_height=1200"
+
 # 20. Shelf: V saves the current folder, B opens the list, and the index is
 #     the only new file.  Viewing or opening writes nothing.
 rm -f "$SHELF_FILE"
@@ -392,6 +413,11 @@ if [ -e "$SHELF_FILE" ]; then
     echo "ui-tour: --no-shelf created $SHELF_FILE" >&2
     exit 1
 fi
+
+# 27b. --no-shelf help omits the shelf keys and says only window geometry is
+#      written.  The screenshot pins the text; the smoke pins a clean frame.
+run_case help_no_shelf 8 "2 key f1 1;3 key f1 0;5 shot $TARGET/help-no-shelf.png;7 quit" --no-shelf "$NAV/root/album"
+expect_line help_no_shelf "full_loads=0 full_unloads=0 failures=0"
 
 # 28. The session root still bounds opening a saved folder.
 seed_shelf <<EOF
