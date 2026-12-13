@@ -43,7 +43,6 @@ import std.env as env
 import std.input as inp
 import std.libc as libc
 import std.raylib as rl
-import std.str as text
 
 const MAX_COMMANDS: int = 160
 

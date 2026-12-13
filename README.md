@@ -333,6 +333,7 @@ memory matters.
 | `src/media/mosaics.mt` | Bounded LRU of tiny mosaic textures |
 | `src/media/reveal_image.mt` | The transient full image and its lifetime |
 | `src/ui/layout.mt` | Top bar, rail, pane, footer, navigator row geometry |
+| `src/ui/list.mt` | Shared navigator/shelf row frame, name label, folder glyph, counts, scrollbar, hit testing |
 | `src/ui/draw.mt` | Frame composition, 1.5 s reveal dissolve, focus lens, top/bottom bars, help, screenshots |
 | `src/ui/browse.mt` | Navigator list, breadcrumb, empty state, inline errors |
 | `src/ui/shelf.mt` | Saved-folder list, short parent labels, missing state, inline errors |
@@ -340,7 +341,7 @@ memory matters.
 | `src/ui/theme.mt` | Shared palette and plain panel frame |
 | `src/ui/decoy.mt` | The fake terminal screen and its animation |
 | `src/ui/script.mt` | Hidden-window scripted input and screenshot driver |
-| `tests/` | 9 files / 78 pure and in-language tests |
+| `tests/` | 9 files / 80 pure and in-language tests |
 | `design/privacy-model.md` | Threat model, guarantees, non-goals, texture audit |
 | `design/architecture.md` | Layers, data flow, why no shader cache, testing |
 | `design/browsing.md` | The folder-navigator design and verified upstream notes |

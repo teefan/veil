@@ -140,23 +140,14 @@ function state_directory_path() -> string.String:
     return veil_dir
 
 
-## `$XDG_STATE_HOME/veil/window`, or an empty string when no state directory is
-## usable.
-function state_file_path() -> string.String:
+## `$XDG_STATE_HOME/veil/window` and `$XDG_STATE_HOME/veil/shelf` share this
+## directory; an empty string means no state directory is usable.
+function state_child_path(name: str) -> string.String:
     var veil_dir = state_directory_path()
     defer: veil_dir.release()
     if veil_dir.len() == 0:
         return string.String.create()
-    return path.join(veil_dir.as_str(), "window")
-
-
-## `$XDG_STATE_HOME/veil/shelf`; the same directory as the window geometry.
-function shelf_file_path() -> string.String:
-    var veil_dir = state_directory_path()
-    defer: veil_dir.release()
-    if veil_dir.len() == 0:
-        return string.String.create()
-    return path.join(veil_dir.as_str(), "shelf")
+    return path.join(veil_dir.as_str(), name)
 
 
 function load_window_state(state_path: str) -> Option[window_state.WindowState]:
@@ -265,7 +256,7 @@ function main(args: span[str]) -> int:
         if shelf_file_arg.len > 0:
             shelf_path.assign(shelf_file_arg)
         else:
-            var default_path = shelf_file_path()
+            var default_path = state_child_path("shelf")
             shelf_path.assign(default_path.as_str())
             default_path.release()
         if shelf_path.len() == 0:
@@ -345,7 +336,7 @@ function main(args: span[str]) -> int:
     defer: state_path.release()
     var saved = Option[window_state.WindowState].none
     if use_state:
-        var loaded = state_file_path()
+        var loaded = state_child_path("window")
         state_path.assign(loaded.as_str())
         loaded.release()
         if state_path.len() > 0:

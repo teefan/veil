@@ -1,7 +1,6 @@
 ## Screen layout: a top command bar, a mosaic filmstrip and focused image, or a
 ## full-width navigator, and a status/lease bar at the bottom.
 
-import core.scroll as scroll_ops
 import std.raylib as rl
 
 public const TOP_BAR_HEIGHT: int = 56
@@ -124,13 +123,4 @@ extending Layout:
             y = this.rail.y + 8.0 + row_float * (thumb_height_float + 8.0),
             width = float<-this.thumb_width,
             height = thumb_height_float,
-        )
-
-    public function first_visible(
-        count: int,
-        selected: int,
-        scroll_first: int,
-    ) -> int:
-        return scroll_ops.ensure_visible(
-            scroll_first, selected, this.visible_rows, count
         )

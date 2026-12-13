@@ -118,10 +118,6 @@ public function ensure() -> void:
             return
 
 
-public function loaded() -> bool:
-    return ui_font.valid
-
-
 ## Unload at shutdown, after the window has no more frames to draw.
 public function release() -> void:
     if ui_font.valid:

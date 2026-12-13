@@ -29,6 +29,25 @@ public function ensure_visible(
     return start
 
 
+## The visible window for a list: the first row after scroll clamping and how
+## many rows actually have content.  `visible_rows` is the space available, so
+## a short list reports fewer rows and a large scroll offset is clamped.
+public function visible_range(
+    scroll_first: int,
+    selected: int,
+    visible_rows: int,
+    count: int,
+) -> (int, int):
+    let first = ensure_visible(scroll_first, selected, visible_rows, count)
+    var rows = visible_rows
+    let remaining = count - first
+    if remaining < rows:
+        rows = remaining
+    if rows < 0:
+        rows = 0
+    return (first, rows)
+
+
 ## Clamp a selection into [0, count).  An empty library returns -1.
 public function clamp_selection(selected: int, count: int) -> int:
     if count <= 0:

@@ -6,7 +6,7 @@ general image framework.
 
 ## Stack
 
-- **Milk Tea 0.29.9** (`mtc`), emitting C.
+- **Milk Tea 0.30.3** (`mtc`), emitting C.
 - `std.app` for the window, fixed timestep, input latch, and smoke harness.
 - `std.raylib` for window, textures, drawing, and screenshots.
 - `std.raygui` for the status bar and reveal-lease progress bar; the plain panel
@@ -16,7 +16,7 @@ general image framework.
 
 The compiler pin lives in `toolchain.env`. Veil is a first-party dogfooding
 project: the upstream defects it found were fixed in `mt-lang` and released as
-0.29.5 through 0.29.8; 0.29.9 is the format/lint hygiene release.  Nothing is
+0.29.5 through 0.30.2; 0.30.3 tightened the diagnostics. Nothing is
 worked around in the app.
 
 ## Layers
@@ -26,7 +26,7 @@ worked around in the app.
 | Core | `src/core/reveal.mt`, `mosaic.mt`, `scroll.mt`, `library.mt`, `shelf.mt`, `shelf_store.mt`, `window_state.mt` | Pure reveal rules and dissolve progress, mosaic geometry and tone mapping, scroll math, folder listing (images, directories, canonical root, opt-in recursive scan), the saved-folder index and its atomic store, window-state parser |
 | Model | `src/model.mt` | Selection, filmstrip position, viewer/navigator mode, source (folder/shelf), navigator and shelf rows, session settings, panic flag |
 | Media | `src/media/mosaics.mt`, `reveal_image.mt` | The only texture owners and the only `load_image` callers; one transient full texture |
-| UI | `src/ui/layout.mt`, `draw.mt`, `browse.mt`, `shelf.mt`, `font.mt`, `theme.mt`, `decoy.mt`, `script.mt` | Layout, frame composition, navigator list/breadcrumb, shelf list, Unicode names, shared palette and plain panel frame, decoy screen, hidden-window input and screenshots |
+| UI | `src/ui/layout.mt`, `list.mt`, `draw.mt`, `browse.mt`, `shelf.mt`, `font.mt`, `theme.mt`, `decoy.mt`, `script.mt` | Layout, shared list chrome, frame composition, navigator list/breadcrumb, shelf list, Unicode names, shared palette and plain panel frame, decoy screen, hidden-window input and screenshots |
 | App | `src/app.mt` | Input latch, reveal/decoy transitions, folder/shelf source switches, folder changes, shelf load/save/undo, lazy decode, panic, finish, window placement and persistence |
 | Entry | `src/main.mt`, `src/version.mt` | CLI, folder open, window flags, state path, the shared app version, `std.app` run |
 
@@ -287,8 +287,10 @@ that creates a full texture.
 
 The buttons are custom hit-tested from the latched input snapshot rather than
 Raygui's own button widgets. Raygui still owns the status bar and lease bar;
-the plain panel frames come from `ui/theme.mt`. This keeps the hidden-window
-tour able to click buttons without moving the OS pointer.
+the plain panel frames come from `ui/theme.mt`. The navigator and shelf share
+their row frame, folder glyph, name label, counts, scrollbar, and hit testing in
+`ui/list.mt`, so the two list sources stay visually identical. This keeps the
+hidden-window tour able to click buttons without moving the OS pointer.
 
 ## Testing
 
@@ -297,7 +299,8 @@ tour able to click buttons without moving the OS pointer.
   zero-limit, lock reasons, and dissolve progress.
 - `tests/mosaic_test.mt` — target sizes, tone mapping, aspect fit, rect hit test,
   cycle.
-- `tests/scroll_test.mt` — filmstrip visibility and selection clamping.
+- `tests/scroll_test.mt` — filmstrip visibility, selection clamping, and the
+  visible window used by both the rail and the mosaic prefetch.
 - `tests/library_test.mt` — extension filter, hidden files, directories, sorting,
   root containment, empty-folder success, missing/outside folders, recursive
   subtrees, path order, hidden descendants, and an unreadable subfolder.
@@ -306,17 +309,22 @@ tour able to click buttons without moving the OS pointer.
 - `tests/model_test.mt` — selection, navigation lock, decoy mode, mosaic cycle,
   lens zoom clamping, navigator row mapping, mode round-trips, empty-folder start.
 - `tests/script_test.mt` — command parsing, held keys, wheel, pointer, right
-  button, navigator keys, quit.
+  button, navigator keys, shelf keys, quit.
+- `tests/shelf_test.mt` — the versioned format, percent codec, dedupe, labels,
+  and runtime-only missing flags.
+- `tests/shelf_store_test.mt` — missing/bad/newer files, round-trip `0600`
+  permissions, and missing-folder marking.
 - `scripts/ui-tour.sh` — hidden-window screenshots, single-press and slow-double
   rejection, the 1.5-second dissolve, focus-lens zoom, decoy screen
   and both return gestures, lease, exit-while-revealed, panic, broken image,
   navigator start/open/up, empty folder, `--root` clamp, outside-root symlink,
   double-click, held Up/Down repeat, top-bar mode toggle, navigator help/decoy,
-  file argument, navigator panic, recursive subtree/navigation, and a 1,800-frame
-  texture-lifetime soak.
+  file argument, navigator panic, recursive subtree/navigation, the shelf
+  save/open/unsave/undo/missing/damaged cases, and a 1,800-frame texture-lifetime
+  soak.
 
-The pure tests never open a window. The tour is the only test that touches the
-GPU, and it uses `FLAG_WINDOW_HIDDEN`.
+The suite is 9 files / 80 tests. The pure tests never open a window. The tour is
+the only test that touches the GPU, and it uses `FLAG_WINDOW_HIDDEN`.
 
 ## Failure modes and responses
 

@@ -6,6 +6,7 @@
 import core.library as library
 import core.mosaic as mosaic
 import core.reveal as core_reveal
+import core.scroll as scroll_ops
 import core.shelf_store as shelf_store
 import media.mosaics as mosaics
 import media.reveal_image as reveal_image
@@ -21,6 +22,7 @@ import ui.browse as browse
 import ui.decoy as decoy
 import ui.draw as ui
 import ui.layout as layout
+import ui.list as list_view
 import ui.script as script
 
 ## Fixed steps before a held Left/Right repeats, and between repeat moves.
@@ -169,6 +171,24 @@ public function open(folder: str, config: Config) -> Result[App, library.Library
     if config.start_in_shelf and app.viewer.shelf_enabled:
         enter_shelf(ref_of(app))
     return Result[App, library.LibraryError].success(value = app)
+
+
+## The layout for the current window.  Every mode uses the same geometry, so
+## this keeps the many input/selection call sites from re-measuring the screen.
+function current_layout() -> layout.Layout:
+    return layout.Layout.compute(rl.get_screen_width(), rl.get_screen_height())
+
+
+## Keep the selected navigator row inside the current window.
+function ensure_browse_visible(app: ref[App]) -> void:
+    let screen = current_layout()
+    app.viewer.browse_ensure_visible(screen.browse_rows)
+
+
+## Keep the selected shelf row inside the current window.
+function ensure_shelf_visible(app: ref[App]) -> void:
+    let screen = current_layout()
+    app.viewer.shelf_ensure_visible(screen.browse_rows)
 
 
 ## The monitor with the largest overlap with a saved client rectangle, or -1
@@ -435,10 +455,7 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
         app.viewer.enter_browse()
         reset_reveal_press(ref_of(app))
         app.nav_cooldown = NAV_REPEAT_DELAY
-        let screen = layout.Layout.compute(
-            rl.get_screen_width(), rl.get_screen_height()
-        )
-        app.viewer.browse_ensure_visible(screen.browse_rows)
+        ensure_browse_visible(ref_of(app))
         return
 
     if (
@@ -447,9 +464,7 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
         and app.viewer.can_navigate()
         and not app.viewer.help_open
     ):
-        let screen = layout.Layout.compute(
-            rl.get_screen_width(), rl.get_screen_height()
-        )
+        let screen = current_layout()
         let pointer = input.pointer_position()
         if mosaic.rect_contains(
             mosaic.Rect(
@@ -547,7 +562,7 @@ function handle_browse_input(app: ref[App], input: ref[inp.InputSnapshot]) -> vo
     else if wheel < 0.0:
         app.viewer.browse_delta(1)
 
-    let screen = layout.Layout.compute(rl.get_screen_width(), rl.get_screen_height())
+    let screen = current_layout()
     app.viewer.browse_ensure_visible(screen.browse_rows)
     if input.mouse_just_pressed(0):
         let target = browse.breadcrumb_target(
@@ -562,25 +577,29 @@ function handle_browse_input(app: ref[App], input: ref[inp.InputSnapshot]) -> vo
         handle_browse_click(ref_of(app), input, screen)
 
 
+## A held Up/Down row step.  Up wins when both are down; zero means no repeat.
+function held_row_delta(input: ref[inp.InputSnapshot]) -> int:
+    let up = input.key_down(rl.KeyboardKey.KEY_UP)
+    let down = input.key_down(rl.KeyboardKey.KEY_DOWN)
+    if up and not down:
+        return -1
+    if down and not up:
+        return 1
+    return 0
+
+
 ## Repeat a held Up/Down in the navigator after the initial delay.  One-shots
 ## (Page/Home/End/open) still come from `handle_browse_input`; this runs every
 ## fixed step so a held direction keeps moving the cursor.
 function repeat_browse_navigation(app: ref[App], input: ref[inp.InputSnapshot]) -> void:
     if app.nav_cooldown != 0 or app.viewer.help_open:
         return
-    let up = input.key_down(rl.KeyboardKey.KEY_UP)
-    let down = input.key_down(rl.KeyboardKey.KEY_DOWN)
-    var delta = 0
-    if up and not down:
-        delta = -1
-    else if down and not up:
-        delta = 1
+    let delta = held_row_delta(input)
     if delta == 0:
         return
     app.viewer.browse_delta(delta)
     app.nav_cooldown = NAV_REPEAT_RATE
-    let screen = layout.Layout.compute(rl.get_screen_width(), rl.get_screen_height())
-    app.viewer.browse_ensure_visible(screen.browse_rows)
+    ensure_browse_visible(ref_of(app))
 
 
 ## Open the selected navigator row.
@@ -642,10 +661,7 @@ function change_folder(
                 let _ = app.viewer.browse_select_directory_path(child_path)
             else:
                 app.viewer.browse_select_first_entry()
-            let screen = layout.Layout.compute(
-                rl.get_screen_width(), rl.get_screen_height()
-            )
-            app.viewer.browse_ensure_visible(screen.browse_rows)
+            ensure_browse_visible(ref_of(app))
 
 
 function browse_error_for(error: library.LibraryError) -> model.BrowseError:
@@ -719,8 +735,7 @@ function enter_shelf(app: ref[App]) -> void:
     app.nav_cooldown = NAV_REPEAT_DELAY
     app.last_browse_click_row = -1000
     app.last_browse_click_tick = -1000
-    let screen = layout.Layout.compute(rl.get_screen_width(), rl.get_screen_height())
-    app.viewer.shelf_ensure_visible(screen.browse_rows)
+    ensure_shelf_visible(ref_of(app))
 
 
 function leave_shelf(app: ref[App]) -> void:
@@ -807,8 +822,7 @@ function add_current_folder_to_shelf(app: ref[App]) -> void:
     app.viewer.shelf_select(added_index)
     app.viewer.clear_shelf_error()
     app.viewer.set_shelf_notice(model.ShelfNotice.saved)
-    let screen = layout.Layout.compute(rl.get_screen_width(), rl.get_screen_height())
-    app.viewer.shelf_ensure_visible(screen.browse_rows)
+    ensure_shelf_visible(ref_of(app))
 
 
 ## Remove the selected shelf entry.  The removed path is kept in RAM for one
@@ -837,8 +851,7 @@ function remove_selected_shelf_folder(app: ref[App]) -> void:
     if app.viewer.shelf.selected >= app.viewer.shelf_count():
         app.viewer.shelf_select(app.viewer.shelf_count() - 1)
     app.viewer.set_shelf_notice(model.ShelfNotice.removed)
-    let screen = layout.Layout.compute(rl.get_screen_width(), rl.get_screen_height())
-    app.viewer.shelf_ensure_visible(screen.browse_rows)
+    ensure_shelf_visible(ref_of(app))
 
 
 ## Restore the last removed folder.  The undo slot is session-only and is
@@ -863,8 +876,7 @@ function undo_shelf_removal(app: ref[App]) -> void:
     app.shelf_undo_path = string.String.create()
     app.viewer.shelf.undo_available = false
     app.viewer.set_shelf_notice(model.ShelfNotice.restored)
-    let screen = layout.Layout.compute(rl.get_screen_width(), rl.get_screen_height())
-    app.viewer.shelf_ensure_visible(screen.browse_rows)
+    ensure_shelf_visible(ref_of(app))
 
 
 ## Open the selected saved folder.  A failure keeps the shelf visible and shows
@@ -907,10 +919,7 @@ function open_shelf_selection(app: ref[App]) -> void:
             else:
                 app.viewer.enter_browse()
             app.viewer.reveal.lock(core_reveal.RevealLock.shelf)
-            let screen = layout.Layout.compute(
-                rl.get_screen_width(), rl.get_screen_height()
-            )
-            app.viewer.browse_ensure_visible(screen.browse_rows)
+            ensure_browse_visible(ref_of(app))
 
 
 ## One-shot shelf keys.  B/FOLDER and V are handled before the source branch;
@@ -953,7 +962,7 @@ function handle_shelf_input(app: ref[App], input: ref[inp.InputSnapshot]) -> voi
     else if wheel < 0.0:
         app.viewer.shelf_delta(1)
 
-    let screen = layout.Layout.compute(rl.get_screen_width(), rl.get_screen_height())
+    let screen = current_layout()
     app.viewer.shelf_ensure_visible(screen.browse_rows)
     if input.mouse_just_pressed(0):
         handle_shelf_click(ref_of(app), input, screen)
@@ -963,19 +972,12 @@ function handle_shelf_input(app: ref[App], input: ref[inp.InputSnapshot]) -> voi
 function repeat_shelf_navigation(app: ref[App], input: ref[inp.InputSnapshot]) -> void:
     if app.nav_cooldown != 0 or app.viewer.help_open:
         return
-    let up = input.key_down(rl.KeyboardKey.KEY_UP)
-    let down = input.key_down(rl.KeyboardKey.KEY_DOWN)
-    var delta = 0
-    if up and not down:
-        delta = -1
-    else if down and not up:
-        delta = 1
+    let delta = held_row_delta(input)
     if delta == 0:
         return
     app.viewer.shelf_delta(delta)
     app.nav_cooldown = NAV_REPEAT_RATE
-    let screen = layout.Layout.compute(rl.get_screen_width(), rl.get_screen_height())
-    app.viewer.shelf_ensure_visible(screen.browse_rows)
+    ensure_shelf_visible(ref_of(app))
 
 
 ## A click selects a shelf row; a second click on the same row opens it, using
@@ -985,34 +987,23 @@ function handle_shelf_click(
     input: ref[inp.InputSnapshot],
     screen: layout.Layout,
 ) -> void:
-    let pointer = input.pointer_position()
-    var row: int = 0
-    while row < screen.browse_rows:
-        let index = app.viewer.shelf.scroll + row
-        if index >= app.viewer.shelf_count():
-            break
-        let row_rect = screen.browse_row_rect(row)
-        if mosaic.rect_contains(
-            mosaic.Rect(
-                x = row_rect.x,
-                y = row_rect.y,
-                width = row_rect.width,
-                height = row_rect.height,
-            ),
-            pointer.x,
-            pointer.y,
-        ):
-            let is_double = (
-                app.last_browse_click_row == index
-                and app.browse_ticks - app.last_browse_click_tick <= BROWSE_DOUBLE_TICKS
-            )
-            app.viewer.shelf_select(index)
-            app.last_browse_click_row = index
-            app.last_browse_click_tick = app.browse_ticks
-            if is_double:
-                open_shelf_selection(ref_of(app))
-            return
-        row += 1
+    let index = list_view.row_at_pointer(
+        screen,
+        app.viewer.shelf.scroll,
+        app.viewer.shelf_count(),
+        input.pointer_position(),
+    )
+    if index < 0:
+        return
+    let is_double = (
+        app.last_browse_click_row == index
+        and app.browse_ticks - app.last_browse_click_tick <= BROWSE_DOUBLE_TICKS
+    )
+    app.viewer.shelf_select(index)
+    app.last_browse_click_row = index
+    app.last_browse_click_tick = app.browse_ticks
+    if is_double:
+        open_shelf_selection(ref_of(app))
 
 
 ## A click selects a row; a second click on the same row within the window opens
@@ -1022,34 +1013,23 @@ function handle_browse_click(
     input: ref[inp.InputSnapshot],
     screen: layout.Layout,
 ) -> void:
-    let pointer = input.pointer_position()
-    var row: int = 0
-    while row < screen.browse_rows:
-        let index = app.viewer.browse_scroll + row
-        if index >= app.viewer.browse_row_count():
-            break
-        let row_rect = screen.browse_row_rect(row)
-        if mosaic.rect_contains(
-            mosaic.Rect(
-                x = row_rect.x,
-                y = row_rect.y,
-                width = row_rect.width,
-                height = row_rect.height,
-            ),
-            pointer.x,
-            pointer.y,
-        ):
-            let is_double = (
-                app.last_browse_click_row == index
-                and app.browse_ticks - app.last_browse_click_tick <= BROWSE_DOUBLE_TICKS
-            )
-            app.viewer.browse_select(index)
-            app.last_browse_click_row = index
-            app.last_browse_click_tick = app.browse_ticks
-            if is_double:
-                open_browse_selection(ref_of(app))
-            return
-        row += 1
+    let index = list_view.row_at_pointer(
+        screen,
+        app.viewer.browse_scroll,
+        app.viewer.browse_row_count(),
+        input.pointer_position(),
+    )
+    if index < 0:
+        return
+    let is_double = (
+        app.last_browse_click_row == index
+        and app.browse_ticks - app.last_browse_click_tick <= BROWSE_DOUBLE_TICKS
+    )
+    app.viewer.browse_select(index)
+    app.last_browse_click_row = index
+    app.last_browse_click_tick = app.browse_ticks
+    if is_double:
+        open_browse_selection(ref_of(app))
 
 
 ## A reveal needs a deliberate double press: the first press only records the
@@ -1098,17 +1078,14 @@ function apply_reveal_change(app: ref[App], change: core_reveal.RevealChange) ->
 function ensure_mosaics(app: ref[App], viewer: ref[model.Viewer]) -> void:
     if viewer.image_count() == 0:
         return
-    let screen = layout.Layout.compute(rl.get_screen_width(), rl.get_screen_height())
-    let first_index = screen.first_visible(
-        viewer.image_count(), viewer.selected, viewer.scroll_first
+    let screen = current_layout()
+    let (first_index, visible_rows) = scroll_ops.visible_range(
+        viewer.scroll_first,
+        viewer.selected,
+        screen.visible_rows,
+        viewer.image_count(),
     )
     viewer.scroll_first = first_index
-    var visible_rows = screen.visible_rows
-    let visible_count = viewer.image_count() - first_index
-    if visible_count < visible_rows:
-        visible_rows = visible_count
-    if visible_rows < 0:
-        visible_rows = 0
     for row in 0..visible_rows:
         let index = first_index + row
         let _ = app.mosaic_cache.ensure(
@@ -1121,7 +1098,7 @@ function ensure_mosaics(app: ref[App], viewer: ref[model.Viewer]) -> void:
     )
 
 
-## One-shot navigation keys.  Held Left/Right repeat in `repeat_horizontal`.
+## One-shot navigation keys.  Held arrows repeat in `repeat_navigation`.
 function handle_navigation(
     app: ref[App],
     viewer: ref[model.Viewer],

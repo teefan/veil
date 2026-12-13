@@ -19,7 +19,6 @@
 
 import std.fs as fs
 import std.path as path
-import std.str as text
 import std.string as string
 import std.vec as vec
 

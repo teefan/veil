@@ -5,39 +5,12 @@
 import model
 import std.path as path
 import std.raylib as rl
-import std.str as text
 import ui.font as font
 import ui.layout as layout
+import ui.list as list_view
 import ui.theme as theme
 
-## 48 bytes of a UTF-8 name fit a row at the minimum window width.
-const NAME_BYTES: ptr_uint = 48
 const BREADCRUMB_BYTES: ptr_uint = 32
-
-
-## A UTF-8 prefix that never cuts a codepoint.  `str.slice` traps on a
-## mid-codepoint bound, so walk back to a lead byte before slicing.
-function utf8_prefix(value: str, max_bytes: ptr_uint) -> str:
-    if value.len <= max_bytes:
-        return value
-    var end = max_bytes
-    while end > 0 and text.utf8_continuation_byte(value.byte_at(end)):
-        end -= 1
-    return value.slice(0, end)
-
-
-## Linux allows control bytes in folder names.  A raw newline would break the row
-## layout, so replace every byte below 0x20 with a space in the display copy.
-## `str_buffer` exposes its writable bytes through `as_cstr`; the pointer is
-## borrowed from the local buffer and lives for this call.
-function sanitize_buffer(data: ptr[char], length: ptr_uint) -> void:
-    unsafe:
-        var index: ptr_uint = 0
-        while index < length:
-            let value_byte = ubyte<-read(data + index)
-            if value_byte < 32:
-                read(data + index) = 32
-            index += 1
 
 
 function error_text(error: model.BrowseError) -> str:
@@ -98,19 +71,7 @@ function draw_row_glyph(
             color,
         )
     else if viewer.browse_directory_index(row) >= 0:
-        rl.draw_rectangle(x + 1, y + 4, 7, 3, color)
-        rl.draw_rectangle_rounded_lines_ex(
-            rl.Rectangle(
-                x = x + 1.0,
-                y = y + 7.0,
-                width = 17.0,
-                height = 10.0,
-            ),
-            0.15,
-            3,
-            2.0,
-            color,
-        )
+        list_view.draw_folder_glyph(rect, color)
     else:
         rl.draw_rectangle_rounded_lines_ex(
             rl.Rectangle(
@@ -163,7 +124,7 @@ public function breadcrumb_target(
     if not parent.equal(root):
         var parent_name: str_buffer[192]
         let parent_raw = path.basename(parent)
-        let parent_prefix = utf8_prefix(parent_raw, BREADCRUMB_BYTES)
+        let parent_prefix = list_view.utf8_prefix(parent_raw, BREADCRUMB_BYTES)
         parent_name.assign(parent_prefix)
         if parent_prefix.len < parent_raw.len:
             parent_name.append("...")
@@ -195,7 +156,7 @@ public function draw(viewer: ref[model.Viewer], screen: layout.Layout) -> void:
         draw_row(ref_of(viewer), screen, row, index)
         row += 1
     if row_count > screen.browse_rows:
-        draw_scrollbar(screen, viewer.browse_scroll, row_count)
+        list_view.draw_scrollbar(screen, viewer.browse_scroll, row_count)
     draw_empty_state(ref_of(viewer), screen)
     draw_error(ref_of(viewer), screen)
 
@@ -212,11 +173,13 @@ function draw_header(viewer: ref[model.Viewer], screen: layout.Layout) -> void:
     if not current.equal(root):
         let current_raw = path.basename(current)
         var current_name: str_buffer[192]
-        let current_prefix = utf8_prefix(current_raw, BREADCRUMB_BYTES)
+        let current_prefix = list_view.utf8_prefix(current_raw, BREADCRUMB_BYTES)
         current_name.assign(current_prefix)
         if current_prefix.len < current_raw.len:
             current_name.append("...")
-        sanitize_buffer(unsafe: ptr[char]<-current_name.as_cstr(), current_name.len())
+        list_view.sanitize_buffer(
+            unsafe: ptr[char]<-current_name.as_cstr(), current_name.len()
+        )
         let parent = path.dirname(current)
         let has_parent = not parent.equal(root)
         cursor += 8.0
@@ -225,11 +188,13 @@ function draw_header(viewer: ref[model.Viewer], screen: layout.Layout) -> void:
         if has_parent:
             let parent_raw = path.basename(parent)
             var parent_name: str_buffer[192]
-            let parent_prefix = utf8_prefix(parent_raw, BREADCRUMB_BYTES)
+            let parent_prefix = list_view.utf8_prefix(parent_raw, BREADCRUMB_BYTES)
             parent_name.assign(parent_prefix)
             if parent_prefix.len < parent_raw.len:
                 parent_name.append("...")
-            sanitize_buffer(unsafe: ptr[char]<-parent_name.as_cstr(), parent_name.len())
+            list_view.sanitize_buffer(
+                unsafe: ptr[char]<-parent_name.as_cstr(), parent_name.len()
+            )
             rl.draw_text("...", int<-cursor, int<-y, 20, theme.DIM)
             cursor += rl.measure_text("...", 20) + 8.0
             rl.draw_text("/", int<-cursor, int<-y, 20, theme.MUTED)
@@ -255,14 +220,7 @@ function draw_header(viewer: ref[model.Viewer], screen: layout.Layout) -> void:
         counts.append_format(
             f"  #{int<-viewer.folder.skipped_unreadable} unreadable"
         )
-    let counts_width = rl.measure_text(counts.as_str(), 10)
-    rl.draw_text(
-        counts.as_str(),
-        int<-screen.browse.x + int<-screen.browse.width - 14 - counts_width,
-        int<-screen.browse.y + 38,
-        10,
-        theme.MUTED,
-    )
+    list_view.draw_header_counts(screen, counts.as_str())
 
 
 function draw_row(
@@ -273,83 +231,34 @@ function draw_row(
 ) -> void:
     let rect = screen.browse_row_rect(visible_row)
     let selected = row == viewer.browse_selected
-    if selected:
-        rl.draw_rectangle_rounded(rect, 0.15, 4, theme.PANEL_RAISED)
-        rl.draw_rectangle_rounded_lines_ex(rect, 0.15, 4, 1.0, theme.ACCENT)
-    else:
-        rl.draw_line(
-            int<-rect.x,
-            int<-rect.y + int<-rect.height - 1,
-            int<-rect.x + int<-rect.width,
-            int<-rect.y + int<-rect.height - 1,
-            theme.LINE,
-        )
+    list_view.draw_row_frame(rect, selected)
 
     draw_row_glyph(ref_of(viewer), row, rect, selected)
 
-    var label: str_buffer[192]
     if viewer.browse_is_parent(row):
-        label.assign("..")
+        list_view.draw_row_text("..", rect, selected)
     else:
         let directory_index = viewer.browse_directory_index(row)
         if directory_index >= 0:
-            let name = viewer.folder.directory_name_at(directory_index)
-            let prefix = utf8_prefix(name, NAME_BYTES)
-            label.assign(prefix)
-            if prefix.len < name.len:
-                label.append("...")
-            sanitize_buffer(unsafe: ptr[char]<-label.as_cstr(), label.len())
+            list_view.draw_name_label(
+                viewer.folder.directory_name_at(directory_index),
+                list_view.ROW_NAME_BYTES,
+                rect,
+                selected,
+            )
         else:
             let image_index = viewer.browse_image_index(row)
+            var label: str_buffer[24]
             label.assign_format(f"#{image_index + 1}")
             label.append(" ")
             label.append(viewer.folder.extension_at(image_index))
-    font.draw(
-        label.as_str(),
-        rect.x + 44.0,
-        rect.y + 7.0,
-        20.0,
-        if selected: theme.ACCENT else: theme.TEXT,
-    )
+            list_view.draw_row_text(label.as_str(), rect, selected)
     let badge = row_badge(ref_of(viewer), row)
-    let badge_width = rl.measure_text(badge, 10)
-    rl.draw_text(
+    list_view.draw_row_badge(
+        rect,
         badge,
-        int<-rect.x + int<-rect.width - 14 - badge_width,
-        int<-rect.y + 12,
-        10,
         if selected: theme.ACCENT else: theme.DIM,
     )
-
-
-function draw_scrollbar(
-    screen: layout.Layout,
-    first: int,
-    count: int,
-) -> void:
-    let track_top = screen.browse_row_rect(0).y + 4.0
-    let track = rl.Rectangle(
-        x = screen.browse.x + screen.browse.width - 7.0,
-        y = track_top,
-        width = 3.0,
-        height = screen.browse.y + screen.browse.height - track_top - 8.0,
-    )
-    rl.draw_rectangle_rec(track, theme.PANEL_RAISED)
-    var fraction = float<-screen.browse_rows / float<-count
-    if fraction > 1.0:
-        fraction = 1.0
-    var thumb_height = track.height * fraction
-    if thumb_height < 24.0:
-        thumb_height = 24.0
-    let max_first = count - screen.browse_rows
-    var progress = 0.0
-    if max_first > 0:
-        progress = float<-first / float<-max_first
-    let thumb = track.with(
-        y = track.y + (track.height - thumb_height) * progress,
-        height = thumb_height,
-    )
-    rl.draw_rectangle_rec(thumb, theme.ACCENT)
 
 
 function draw_empty_state(

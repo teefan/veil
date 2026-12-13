@@ -1,7 +1,8 @@
 # Veil browsing design
 
-**Status:** implemented in Veil 0.2.0; recursive mode added in 0.3.0; current in
-0.6.0 · **Date:** 2026-12-12 · **Verified on:** Milk Tea 0.29.9
+**Status:** implemented in Veil 0.2.0; recursive mode added in 0.3.0; shelf
+added in 0.6.2 · **Current:** 0.6.2 · **Date:** 2026-12-12 · **Verified on:**
+Milk Tea 0.30.3
 
 > The saved-folder **shelf** is a separate source with its own design in
 > [`shelf.md`](shelf.md). It reuses the folder viewer but not this navigator's
@@ -33,10 +34,10 @@ file stay as they are.
 - The breadcrumb root and parent labels are clickable; the current label and
   intermediate `...` marker are display-only. The `..` row, Backspace, and Left
   are the primary navigation.
-- Tests: 59 pure/in-language tests across 7 files; the tour adds navigator
+- Tests: 80 pure/in-language tests across 9 files; the tour adds navigator
   start/open/up, empty folder, `--root` clamp, outside-root symlink,
   double-click, navigator help/decoy, file argument, navigator panic, and the
-  recursive subtree cases.
+  recursive subtree cases. Shelf coverage lives in the same suite.
 - The new navigation exposed a negative-index bug in the decoy animation's
   `int<-next_random() % N` arithmetic; `random_below` now keeps every offset
   non-negative.
@@ -61,6 +62,9 @@ veil [options] [folder|image]
   --root PATH          bound navigation to PATH (default: the filesystem)
   --browse             start in the navigator even when images exist
   --recursive          include images from subfolders
+  --shelf              start in the saved-folder shelf
+  --shelf-file PATH    use a specific shelf index
+  --no-shelf           disable the shelf for this session
   --mosaic N           mosaic long-edge size (default 16)
   --reveal-seconds N   reveal lease per hold, 0 disables (default 180)
   --fullscreen         start fullscreen
@@ -81,8 +85,10 @@ veil [options] [folder|image]
 - `--root` is canonicalized once at startup. Every folder open canonicalizes the
   target and re-checks `path.is_within_root`; a symlink that resolves outside the
   root is refused with `OUTSIDE ROOT`.
-- The only persisted value remains the four-integer window geometry. Browsing
-  never writes the current folder or a recent list.
+- The only automatic persisted value remains the four-integer window geometry.
+  Browsing never writes the current folder or a recent list; the shelf index is
+  written only by an explicit save/remove and is documented in
+  [`shelf.md`](shelf.md).
 
 ## Model
 
@@ -268,7 +274,7 @@ renders names in a real TTF and also registers it with Raygui.
   so the old warning-then-C-failure path cannot recur.
 
 
-## Upstream verification (pinned 0.29.9)
+## Upstream verification (current pin 0.30.3; original probes on 0.29.9)
 
 Every API this design needs was exercised with a compiled probe against the
 installed compiler, not just read from the signatures.
@@ -306,6 +312,7 @@ and `str.slice`'s hard boundary check (now documented).
 | `src/app.mt` | folder-change sequence, browse keys, mode-aware reveal/mosaics/decoy; reveal lock on browse exit |
 | `src/main.mt` | optional path, current directory, `--root`, `--browse`, image-file argument, help |
 | `src/ui/layout.mt` | full-width browse rectangle; browse row height |
+| `src/ui/list.mt` | shared row frame, name label, folder glyph, counts, scrollbar, and hit testing for the navigator and shelf |
 | `src/ui/browse.mt` (new) | list, breadcrumb, empty/error states, hit testing, scrolling |
 | `src/ui/draw.mt` | mode branch, top/bottom hints, font load/unload, help page, browse lock hint |
 | `src/ui/script.mt` | `enter`, `backspace`, `tab`, `d` keys; tests |
@@ -355,9 +362,11 @@ When this lands, `design/privacy-model.md` gains a "Browsing" section:
   visible names can describe unrelated parts of the filesystem. `--root` bounds
   that exposure.
 - **Unchanged:** image filenames never appear; the title stays `Veil`; no
-  thumbnails or pixels are decoded while browsing; the only persisted value is
-  window geometry; there is no recent-folder list; the decoy still drops every
-  texture, and a screenshot taken before it still shows what was on screen.
+  thumbnails or pixels are decoded while browsing; the only automatic persisted
+  value is window geometry; there is no automatic recent-folder list (the
+  explicit shelf index writes folder paths only, see [`shelf.md`](shelf.md)); the
+  decoy still drops every texture, and a screenshot taken before it still shows
+  what was on screen.
 - **Not a sandbox:** `--root` is enforced by canonical path checks, but the
   process still has the user's file access and the start path is in argv.
 - **Listing failures:** non-UTF-8 names are skipped by `list_entries_lossy` and

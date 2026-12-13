@@ -276,9 +276,6 @@ extending Viewer:
     public function is_shelf() -> bool:
         return this.source == Source.shelf
 
-    public function is_folder_source() -> bool:
-        return this.source == Source.folder
-
     ## Switch the source.  The app drops the full texture and every mosaic
     ## before calling these; the model only owns the mode and the reveal state.
     public editable function begin_shelf() -> void:
@@ -606,6 +603,3 @@ extending Viewer:
 
     public editable function set_browse_error(error: BrowseError) -> void:
         this.browse_error = error
-
-    public editable function clear_browse_error() -> void:
-        this.browse_error = BrowseError.none

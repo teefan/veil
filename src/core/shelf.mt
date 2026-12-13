@@ -13,7 +13,9 @@ import std.path as path
 import std.string as string
 import std.vec as vec
 
-public const VERSION: int = 1
+## The one header line accepted by `parse` and written by `render`.
+const HEADER: str = "veil-shelf 1"
+
 public const MAX_PATH_BYTES: ptr_uint = 4096
 
 ## A path longer than this cannot be represented by the format.
@@ -267,7 +269,7 @@ public function parse(content: str) -> Result[Shelf, ParseError]:
         if line.len > 0:
             saw_line = true
             if not saw_header:
-                if line.equal("veil-shelf 1"):
+                if line.equal(HEADER):
                     saw_header = true
                 else if line.starts_with("veil-shelf "):
                     result.release()
@@ -316,7 +318,8 @@ public function parse(content: str) -> Result[Shelf, ParseError]:
 ## format; `missing` flags are runtime-only.
 public function render(shelf: ref[Shelf]) -> string.String:
     var output = string.String.with_capacity(32 + ptr_uint<-shelf.count() * 32)
-    output.append("veil-shelf 1\n")
+    output.append(HEADER)
+    output.push_byte(10)
     var index: ptr_uint = 0
     while index < shelf.entries.len():
         let entry = shelf.entries.get(index) else:

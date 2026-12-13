@@ -212,13 +212,14 @@ function test_shelf_source_and_selection() -> void:
     var viewer = model.Viewer.create(opened, 24, 10)
     defer: viewer.release()
 
-    expect_eq(viewer.is_folder_source(), true)
+    expect_eq(viewer.source, model.Source.folder)
     expect_eq(viewer.is_shelf(), false)
     viewer.begin_shelf()
     expect_eq(viewer.is_shelf(), true)
+    expect_eq(viewer.source, model.Source.shelf)
     expect_eq(viewer.enter_viewer(), false)
     viewer.begin_folder()
-    expect_eq(viewer.is_folder_source(), true)
+    expect_eq(viewer.source, model.Source.folder)
 
     expect(viewer.shelf.values.add("/home/u/Pictures/2024"))
     expect(viewer.shelf.values.add("/home/u/Pictures/Gia đình"))

@@ -8,6 +8,7 @@
 
 import core.mosaic as mosaic
 import core.reveal as core_reveal
+import core.scroll as scroll_ops
 import media.mosaics as mosaics
 import media.reveal_image as reveal_image
 import model
@@ -19,6 +20,7 @@ import ui.browse as browse
 import ui.decoy as decoy
 import ui.font as font
 import ui.layout as layout
+import ui.list as list_view
 import ui.script as script
 import ui.shelf as shelf_view
 import ui.theme as theme
@@ -47,11 +49,10 @@ const LENS_RIM_DARK: rl.Color = rl.Color(r = 6, g = 12, b = 12, a = 145)
 const LENS_RIM_LIGHT: rl.Color = rl.Color(r = 250, g = 255, b = 252, a = 150)
 const LENS_RIM_SHADOW: rl.Color = rl.Color(r = 0, g = 0, b = 0, a = 105)
 
-## The upscaler used when the lens magnifies past the source density.  Lanczos3
-## is the default; bicubic remains available by changing this constant.
-const LENS_FILTER_BICUBIC: int = 0
-const LENS_FILTER_LANCZOS3: int = 1
-const LENS_UPSCALER: int = LENS_FILTER_LANCZOS3
+## The upscaler used when the lens magnifies past the source density.  The
+## shader's branch 1 is Lanczos3 and branch 0 is bicubic; Lanczos3 is the
+## default, and switching is a one-line change to this value.
+const LENS_UPSCALER: int = 1
 
 ## GLSL 330 matches raylib's default vertex shader.  The built-in vertex shader
 ## supplies fragTexCoord; this fragment shader samples the sharp full texture at
@@ -899,16 +900,13 @@ function draw_rail(
     clicked: bool,
 ) -> void:
     theme.panel(screen.rail)
-    let first_index = screen.first_visible(
-        viewer.image_count(), viewer.selected, viewer.scroll_first
+    let (first_index, visible_rows) = scroll_ops.visible_range(
+        viewer.scroll_first,
+        viewer.selected,
+        screen.visible_rows,
+        viewer.image_count(),
     )
     viewer.scroll_first = first_index
-    let visible_count = viewer.image_count() - first_index
-    var visible_rows = screen.visible_rows
-    if visible_count < visible_rows:
-        visible_rows = visible_count
-    if visible_rows < 0:
-        visible_rows = 0
     for row in 0..visible_rows:
         let index = first_index + row
         let row_rect = screen.thumb_rect(row)
@@ -953,37 +951,15 @@ function draw_rail(
             viewer.select(index)
 
     if viewer.image_count() > screen.visible_rows:
-        draw_scrollbar(screen, first_index, viewer.image_count(), screen.visible_rows)
-
-
-function draw_scrollbar(
-    screen: layout.Layout,
-    first_index: int,
-    count: int,
-    visible_rows: int,
-) -> void:
-    let track = rl.Rectangle(
-        x = screen.rail.x + screen.rail.width - 6.0,
-        y = screen.rail.y + 8.0,
-        width = 3.0,
-        height = screen.rail.height - 16.0,
-    )
-    rl.draw_rectangle_rec(track, theme.PANEL_RAISED)
-    var fraction = float<-visible_rows / float<-count
-    if fraction > 1.0:
-        fraction = 1.0
-    var thumb_height = track.height * fraction
-    if thumb_height < 24.0:
-        thumb_height = 24.0
-    let max_first_index = count - visible_rows
-    var progress = 0.0
-    if max_first_index > 0:
-        progress = float<-first_index / float<-max_first_index
-    let thumb = track.with(
-        y = track.y + (track.height - thumb_height) * progress,
-        height = thumb_height,
-    )
-    rl.draw_rectangle_rec(thumb, theme.ACCENT)
+        let track = rl.Rectangle(
+            x = screen.rail.x + screen.rail.width - 6.0,
+            y = screen.rail.y + 8.0,
+            width = 3.0,
+            height = screen.rail.height - 16.0,
+        )
+        list_view.draw_track_scrollbar(
+            track, first_index, screen.visible_rows, viewer.image_count()
+        )
 
 
 function draw_pane(

@@ -50,7 +50,7 @@ traps and one app bug:
 
 ## Repros
 
-The seven fixed defects have reproductions below; the remaining workarounds are
+The eight fixed defects have reproductions below; the remaining workarounds are
 listed at the end.
 
 ### 1. `std.fs` on an installed compiler

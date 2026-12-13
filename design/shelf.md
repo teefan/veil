@@ -98,7 +98,7 @@ directory are not fsynced, so a power loss can lose the newest mutation; the
 previous file remains valid. Viewing the shelf, opening a folder, entering the
 decoy, and panicking never write.
 
-No categories are exposed in 0.6.0. The file is deliberately versioned so flat
+No categories are exposed in 0.6.2. The file is deliberately versioned so flat
 category tags can be added later without a path-list migration.
 
 ## Privacy delta
@@ -142,7 +142,7 @@ left byte-for-byte unchanged.
   folder. A future optional image-pin layer can reuse the same source switch.
 - No folder relinking when a path moves. A content hash or an inode match is a
   later feature, not part of a path bookmark.
-- No nested categories in 0.6.0. Flat tags are the planned next step.
+- No nested categories in 0.6.2. Flat tags are the planned next step.
 - Multiple Veil instances are last-write-wins. The index is tiny and writes only
   on an explicit mutation; a lock or mtime check can be added if that becomes
   real usage.
