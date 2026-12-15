@@ -1,8 +1,8 @@
 # PeekTea browsing design
 
 **Status:** implemented in PeekTea 0.2.0; recursive mode added in 0.3.0; shelf
-added in 0.6.2 · **Current:** 1.0.0 · **Date:** 2026-12-13 · **Verified on:**
-Milk Tea 0.31.0
+added in 0.6.2 · **Current:** 1.0.0 · **Date:** 2026-12-15 · **Verified on:**
+Milk Tea 0.34.3
 
 > The saved-folder **shelf** is a separate source with its own design in
 > [`shelf.md`](shelf.md). It reuses the folder viewer but not this navigator's
@@ -276,7 +276,7 @@ renders names in a real TTF and also registers it with Raygui.
   so the old warning-then-C-failure path cannot recur.
 
 
-## Upstream verification (current pin 0.31.0; original probes on 0.29.9)
+## Upstream verification (current pin 0.34.3; original probes on 0.29.9)
 
 Every API this design needs was exercised with a compiled probe against the
 installed compiler, not just read from the signatures.
@@ -290,7 +290,7 @@ installed compiler, not just read from the signatures.
 | Sorting | `Vec.sort_by` with a basename comparator produced the expected case-insensitive directory order. |
 | Path ops | `dirname("/") == "/"`, `basename("/") == "/"`, `path.join` preserves `..` (no normalization), and `path.extension` returns the leading dot. |
 | Current directory | `fs.current_directory` works and returns a canonical absolute path. |
-| Input keys | `std.app.latch_input` already latches Enter, Backspace, Tab, and D. Only the script driver needs new bindings. |
+| Input keys | `app_shell.latch_input` (formerly `std.app.latch_input`) already latches Enter, Backspace, Tab, and D. Only the script driver needs new bindings. |
 | Font load/measure/draw | `load_font_ex` with a codepoint array, `measure_text_ex`, and `draw_text_ex` all work. Static Inter, InterVariable, and DejaVu render Vietnamese; `Inter.ttc` silently falls back to the default font. |
 | UTF-8 slicing | `str.slice` enforces codepoint boundaries and traps on a mid-codepoint bound; `get_codepoint_count` counts UTF-8 codepoints correctly. Walk with `utf8_continuation_byte` before slicing. |
 | `ref[array]` indexing | **Fixed in 0.29.7:** direct `values[0]` on a `ref[array[T, N]]` is now a hard `ref cannot be indexed directly; use read(ref)[index]` error. `read(values)[0]` works and is the idiom to use. |

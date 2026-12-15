@@ -91,7 +91,7 @@ public struct App:
     right_press: core_reveal.DoublePress
     last_browse_click_row: int
     last_browse_click_tick: int
-    ## The last displayed-frame latch consumed by `step`.  `std.app` may run
+    ## The last displayed-frame latch consumed by `step`.  `app_shell` may run
     ## several fixed steps for one latched snapshot; one-shot keys and the wheel
     ## must only apply to the first.
     last_latch_generation: int
@@ -112,7 +112,7 @@ var latch_generation: int = 0
 
 
 ## Fill the snapshot from a UI script when one is active, otherwise from Raylib.
-## `std.app.latch_input` covers the common movement keys; the viewer adds the
+## `app_shell.latch_input` covers the common movement keys; the viewer adds the
 ## keys it needs (Home/End/Page, F1, F12, M) on top.
 public function latch(snapshot: ref[inp.InputSnapshot], dt: double) -> void:
     if script.active():

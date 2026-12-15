@@ -25,7 +25,7 @@ jobs:
       # compat package so the runtime contract is exercised.
       - name: Run checks in Arch
         env:
-          MTC_VERSION: "0.31.0"
+          MTC_VERSION: "0.34.3"
         run: |
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/work" \
@@ -56,7 +56,7 @@ jobs:
 
       - name: Run the hidden-window tour in Arch
         env:
-          MTC_VERSION: "0.31.0"
+          MTC_VERSION: "0.34.3"
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
           docker run --rm \

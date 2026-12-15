@@ -1,14 +1,16 @@
 # Milk Tea dogfooding - PeekTea
 
-**Date:** 2026-12-13 · **Toolchain:** `mtc 0.31.0` (`mt-lang` commit `7428189c`)
-**Context:** a privacy-first image viewer using `std.app`, `std.raylib`,
-`std.raygui`, `std.fs`, `std.path`, `std.string`, and `std.input`.
+**Date:** 2026-12-15 · **Toolchain:** `mtc 0.34.3` (`mt-lang` commit `ee56ceb6`)
+**Context:** a privacy-first image viewer using the local app shell
+(`src/app_shell.mt`, `src/input_state.mt`; formerly `std.app`, `std.input`),
+`std.raylib`, `std.raygui`, `std.fs`, `std.path`, and `std.string`.
 
 PeekTea found eight upstream defects; the other findings are library/API behavior
 the app handles directly. The defects were fixed in `mt-lang` with regressions
 and released as 0.29.5 through 0.30.2. Finding 14, the missing read-only view,
-was resolved in 0.31.0 with `const_span[T]`. Nothing is forked or vendored into
-the app.
+was resolved in 0.31.0 with `const_span[T]`. Since 0.33.0 removed `std.app` and
+reduced `std.input` to digital state only, the app also carries its own local
+shell and rich input snapshot. Nothing is forked or vendored into the app.
 
 ## Findings
 
@@ -234,6 +236,17 @@ reflection meta-variables stay exempt.  The regression is
 
 ## Resolutions
 
+### 0.34.3
+
+Local app shell and rich input snapshot; no new PeekTea defect.
+
+- Milk Tea 0.33.0 removed `std.app` and reduced `std.input` to digital state
+  only. PeekTea now carries the fixed-timestep shell and rich input snapshot in
+  `src/app_shell.mt` and `src/input_state.mt`.
+- 0.34.3 also fixes `std.crypto`, `std.io`, and the `mtc test` isolation
+  defects. PeekTea's checks, 11 test files / 89 tests, and hidden-window UI tour
+  pass on the pin.
+
 ### 0.31.0
 
 Read-only views; resolves finding 14's open design question.
@@ -425,7 +438,8 @@ Validation:
   navigator loads a 20-pixel Inter/DejaVu atlas and registers it with
   `GuiSetFont` for folder names and the status bar.
 - Finding 6: `app.latch` extends the conventional latch with Home/End/Page,
-  F1/F12, and M; Enter/Backspace/Tab/D are already in `std.app.latch_input`.
+  F1/F12, and M; Enter/Backspace/Tab/D are already in
+  `app_shell.latch_input` (formerly `std.app.latch_input`).
 - Finding 12: `ui/theme.mt` draws the plain panel frame itself; the app never
   calls `GuiPanel` with an empty string.
 - Finding 14: `is_supported_image` and `ui/font.try_default_paths` use `for`
@@ -441,9 +455,9 @@ Validation:
 
 ## What went well
 
-- `std.app.run` supplied the window, fixed step, headless budget, and finish
-  verdict exactly as documented. The hidden-window mode needed only
-  `FLAG_WINDOW_HIDDEN` before `run`.
+- `app_shell.run` (formerly `std.app.run`) supplied the window, fixed step,
+  headless budget, and finish verdict exactly as documented. The hidden-window
+  mode needed only `FLAG_WINDOW_HIDDEN` before `run`.
 - `std.raylib` image decode, `image_resize`, `load_texture_from_image`,
   `set_texture_filter`, `draw_texture_pro`, and `take_screenshot` all worked
   first try.

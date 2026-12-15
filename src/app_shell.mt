@@ -1,6 +1,6 @@
 ## Local application shell for the window loop.
 ##
-## Milk Tea 0.33.0 removed the `the local app shell` 2D framework. This module keeps the
+## Milk Tea 0.33.0 removed the `std.app` 2D framework. This module keeps the
 ## fixed-timestep shell the apps already use: FrameClock, AppConfig, Frame,
 ## run, request_exit, and the conventional input latch. It drives
 ## `std.raylib` directly and uses the local `input_state` snapshot.

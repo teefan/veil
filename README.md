@@ -26,10 +26,10 @@ reveal gesture, folder navigation, the shelf, the decoy, and panic without
 assuming any prior knowledge.
 
 Written in **[Milk Tea](https://github.com/teefan/mt-lang) 0.34.3**, using
-`std.raylib`, `std.raygui`, and the local app shell (`src/app_shell.mt`, formerly
-`std.app`). The compiler emits C; there is no
-hand-written C in the app. The upstream fixes are tagged `v0.29.5` through
-`v0.34.3`.
+`std.raylib`, `std.raygui`, and the local app shell (`src/app_shell.mt` and
+`src/input_state.mt`, formerly `std.app` / `std.input`). The compiler emits C;
+there is no hand-written C in the app. The PeekTea-driven upstream fixes landed
+in releases `v0.29.5` through `v0.31.0`; the current toolchain pin is `v0.34.3`.
 
 The running version is shown as `v1.0.0` next to the top-bar wordmark, in the
 help overlay, and by `peektea --version`.
@@ -370,6 +370,8 @@ memory matters.
 |---|---|
 | `src/main.mt` | CLI, window flags, state path, local app shell entry |
 | `src/version.mt` | The single app version used by the CLI, top bar, and help |
+| `src/app_shell.mt` | Local fixed-timestep window loop, smoke harness, and input latch (formerly `std.app`) |
+| `src/input_state.mt` | Local rich input snapshot for the app shell (formerly `std.input`) |
 | `src/app.mt` | Input latch, reveal/decoy/folder transitions, lazy decode, panic, finish, window placement |
 | `src/model.mt` | Selection, filmstrip position, viewer/navigator mode, settings, decoy/panic flags |
 | `src/core/reveal.mt` | The double-press/hold/release/focus/lease/decoy/browse state machine |

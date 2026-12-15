@@ -32,7 +32,7 @@
 ##   <frame> right <0|1>          right mouse button (the alternate reveal hold)
 ##   <frame> wheel <x> <y>        wheel delta for this frame
 ##   <frame> shot <path>          screenshot after this frame is drawn
-##   <frame> quit                 ask `std.app` to exit after this frame
+##   <frame> quit                 ask `app_shell` to exit after this frame
 ##
 ## Example:
 ##
