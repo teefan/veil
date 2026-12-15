@@ -32,7 +32,7 @@ import app as viewer_app
 import core.library as library
 import core.mosaic as mosaic
 import core.window_state as window_state
-import std.app as sapp
+import app_shell as sapp
 import std.env as env
 import std.fs as fs
 import std.libc as libc

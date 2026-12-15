@@ -27,17 +27,19 @@ MTC_ROOT="$(cd "$(dirname "$MTC_REAL")/.." && pwd)"
 [ -d "$MTC_ROOT/std" ] || fail "std/ not found under $MTC_ROOT"
 
 for module in \
-    std/app.mt \
     std/raylib.mt \
     std/raygui.mt \
     std/rlgl.mt \
     std/fs.linux.mt \
     std/path.mt \
     std/string.mt \
-    std/input.mt \
     std/env.mt \
     std/stdio.mt; do
     [ -f "$MTC_ROOT/$module" ] || fail "missing $module in $MTC_ROOT"
+done
+
+for module in src/app_shell.mt src/input_state.mt; do
+    [ -f "$ROOT/$module" ] || fail "missing local module $module"
 done
 
 "$MTC_BIN" check "$ROOT/src/main.mt" -Werror

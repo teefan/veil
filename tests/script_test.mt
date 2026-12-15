@@ -1,7 +1,7 @@
 ## The hidden-window script driver: parsing, held state, wheel, and screenshots.
 
-import std.app as sapp
-import std.input as inp
+import app_shell as sapp
+import input_state as inp
 import std.raylib as rl
 import ui.script as script
 

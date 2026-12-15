@@ -6,8 +6,8 @@ general image framework.
 
 ## Stack
 
-- **Milk Tea 0.31.0** (`mtc`), emitting C.
-- `std.app` for the window, fixed timestep, input latch, and smoke harness.
+- **Milk Tea 0.34.3** (`mtc`), emitting C.
+- the local app shell (`src/app_shell.mt` + `src/input_state.mt`, formerly `std.app` / `std.input`) for the window, fixed timestep, input latch, and smoke harness.
 - `std.raylib` for window, textures, drawing, and screenshots.
 - `std.raygui` for the status bar and reveal-lease progress bar; the plain panel
   frames are drawn from the shared palette.
@@ -28,7 +28,7 @@ project: the upstream defects it found were fixed in `mt-lang` and released as
 | Media | `src/media/image_source.mt`, `mosaics.mt`, `reveal_image.mt` | The one decode path (EXIF-aware, no texture) and the only texture owners; one transient full texture |
 | UI | `src/ui/layout.mt`, `list.mt`, `draw.mt`, `browse.mt`, `shelf.mt`, `font.mt`, `theme.mt`, `decoy.mt`, `script.mt` | Layout, shared list chrome, frame composition, navigator list/breadcrumb, shelf list, Unicode names, shared palette and plain panel frame, decoy screen, hidden-window input and screenshots |
 | App | `src/app.mt` | Input latch, reveal/decoy transitions, folder/shelf source switches, folder changes, shelf load/save/undo, lazy decode, panic, finish, window placement and persistence |
-| Entry | `src/main.mt`, `src/version.mt` | CLI, folder open, window flags, state path, the shared app version, `std.app` run |
+| Entry | `src/main.mt`, `src/version.mt` | CLI, folder open, window flags, state path, the shared app version, local app shell run |
 
 The dependency direction is one-way: `main -> app -> ui/media -> model -> core`.
 `ui/draw.mt` imports the model and media types but not `app`, so the app can call

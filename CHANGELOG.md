@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Pin Milk Tea 0.34.3. Since 0.33.0 removed `std.app` and reduced
+  `std.input`, the viewer now carries `src/app_shell.mt` and
+  `src/input_state.mt` with the same fixed-timestep shell and rich input
+  snapshot.
+
 All notable changes to PeekTea are recorded here. The version in `package.toml`
 and `src/version.mt` is the single source of truth.
 

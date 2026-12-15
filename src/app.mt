@@ -11,9 +11,9 @@ import core.shelf_store as shelf_store
 import media.mosaics as mosaics
 import media.reveal_image as reveal_image
 import model
-import std.app as sapp
+import app_shell as sapp
 import std.fs as fs
-import std.input as inp
+import input_state as inp
 import std.path as path
 import std.raylib as rl
 import std.stdio as io

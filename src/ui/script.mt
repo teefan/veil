@@ -38,9 +38,9 @@
 ##
 ##   MT_PEEKTEA_UI_SCRIPT="4 key space 1;20 shot /tmp/peektea.png;24 key space 0"
 
-import std.app as sapp
+import app_shell as sapp
 import std.env as env
-import std.input as inp
+import input_state as inp
 import std.libc as libc
 import std.raylib as rl
 

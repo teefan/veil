@@ -12,7 +12,7 @@ import core.scroll as scroll_ops
 import media.mosaics as mosaics
 import media.reveal_image as reveal_image
 import model
-import std.app as sapp
+import app_shell as sapp
 import std.raylib as rl
 import std.raygui as gui
 import std.rlgl as rlgl

@@ -5,7 +5,7 @@
 ## so the decoy holds no photo pixels.  The return gestures are handled in
 ## `app.step`; this module only owns the screen and its animation state.
 
-import std.app as sapp
+import app_shell as sapp
 import std.raylib as rl
 import std.str as text
 

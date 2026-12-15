@@ -25,10 +25,11 @@ and exits.
 reveal gesture, folder navigation, the shelf, the decoy, and panic without
 assuming any prior knowledge.
 
-Written in **[Milk Tea](https://github.com/teefan/mt-lang) 0.31.0**, using
-`std.raylib`, `std.raygui`, and `std.app`. The compiler emits C; there is no
+Written in **[Milk Tea](https://github.com/teefan/mt-lang) 0.34.3**, using
+`std.raylib`, `std.raygui`, and the local app shell (`src/app_shell.mt`, formerly
+`std.app`). The compiler emits C; there is no
 hand-written C in the app. The upstream fixes are tagged `v0.29.5` through
-`v0.31.0`.
+`v0.34.3`.
 
 The running version is shown as `v1.0.0` next to the top-bar wordmark, in the
 help overlay, and by `peektea --version`.
@@ -178,7 +179,7 @@ threat model is in [`design/privacy-model.md`](design/privacy-model.md).
 - Linux with a desktop OpenGL driver (the vendored raylib target is OpenGL 4.3).
 - GLFW 3 and the usual X11 runtime libraries (`libglfw.so.3`, `libX11`), or an
   XWayland session. The build links the system GLFW.
-- [Milk Tea 0.31.0](https://github.com/teefan/mt-lang/releases/tag/v0.31.0)
+- [Milk Tea 0.34.3](https://github.com/teefan/mt-lang/releases/tag/v0.34.3)
   (`mtc`), from the pin in [`toolchain.env`](toolchain.env). Put `mtc` on `PATH`
   or set `MTC_BIN` to its absolute path. The compiler needs glibc 2.38+ plus
   OpenSSL 3 (`libssl.so.3`); on Arch/Manjaro, install `openssl-3` because the
@@ -204,9 +205,9 @@ development packages, and `python3-pil`.
 Install the pinned compiler from its public release:
 
 ```bash
-curl -LO https://github.com/teefan/mt-lang/releases/download/v0.31.0/mtc-0.31.0-linux-x86_64.tar.gz
-tar -xzf mtc-0.31.0-linux-x86_64.tar.gz
-./mtc-0.31.0-linux-x86_64/install.sh
+curl -LO https://github.com/teefan/mt-lang/releases/download/v0.34.3/mtc-0.34.3-linux-x86_64.tar.gz
+tar -xzf mtc-0.34.3-linux-x86_64.tar.gz
+./mtc-0.34.3-linux-x86_64/install.sh
 export PATH="$HOME/.local/bin:$PATH"   # if install.sh reports it is not on PATH
 ```
 
@@ -367,7 +368,7 @@ memory matters.
 
 | Path | Purpose |
 |---|---|
-| `src/main.mt` | CLI, window flags, state path, `std.app` entry |
+| `src/main.mt` | CLI, window flags, state path, local app shell entry |
 | `src/version.mt` | The single app version used by the CLI, top bar, and help |
 | `src/app.mt` | Input latch, reveal/decoy/folder transitions, lazy decode, panic, finish, window placement |
 | `src/model.mt` | Selection, filmstrip position, viewer/navigator mode, settings, decoy/panic flags |
@@ -408,7 +409,7 @@ memory matters.
 | `scripts/make-demo-images.py` | Reproducible abstract demo folder |
 | `scripts/ui-tour.sh` | Hidden-window screenshots, navigator, shelf, recursive, lease, panic, broken, soak |
 | `.github/workflows/ci.yml` | Check/lint/format/test/build and hidden-window tour |
-| `toolchain.env` | Pinned Milk Tea 0.31.0 |
+| `toolchain.env` | Pinned Milk Tea 0.34.3 |
 
 ## Development
 
@@ -428,7 +429,7 @@ PEEKTEA_DOCS=1 ./scripts/ui-tour.sh   # also refresh docs/*.png
 ```
 
 The tour sets `MT_PEEKTEA_UI_SCRIPT` and `MT_PEEKTEA_SMOKE_FRAMES`; the app sets
-`FLAG_WINDOW_HIDDEN` before `std.app.run`, so no window is mapped and the OS
+`FLAG_WINDOW_HIDDEN` before the local `app_shell.run`, so no window is mapped and the OS
 pointer is never read. It also points `XDG_STATE_HOME` at its own state
 directory, so the shelf and window geometry never touch the user's files. It
 covers:
@@ -532,7 +533,7 @@ CLI surfaces, **0.30.1** made tuple identity and the strict-C self-build
 honest, **0.30.2** closed the unresolved-annotation gap, **0.30.3** tightened
 the reflection and const-span diagnostics, and **0.31.0** introduced
 `const_span[T]` as the canonical read-only view. PeekTea's checks and UI tour pass
-on the pinned 0.31.0.
+on the pinned 0.34.3.
 
 The const-storage rule is deliberate: a `const` array cannot form a mutable
 span. `const_span[T]` is the read-only answer: a `const` array's `as_span()`
