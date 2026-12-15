@@ -25,7 +25,7 @@ jobs:
       # compat package so the runtime contract is exercised.
       - name: Run checks in Arch
         env:
-          MTC_VERSION: "0.34.3"
+          MTC_VERSION: "0.34.6"
         run: |
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/work" \
@@ -34,7 +34,7 @@ jobs:
             archlinux:base-devel \
             bash -euxo pipefail -c '
               pacman -Syu --noconfirm --needed \
-                alsa-lib cmake curl git glfw libglvnd libx11 libxcursor \
+                alsa-lib cmake curl git libglvnd libx11 libxext libxcursor \
                 libxi libxinerama libxrandr libxkbcommon mesa openssl openssl-3 \
                 ninja pkgconf python python-pillow ttf-dejavu
               mkdir -p .toolchain
@@ -56,7 +56,7 @@ jobs:
 
       - name: Run the hidden-window tour in Arch
         env:
-          MTC_VERSION: "0.34.3"
+          MTC_VERSION: "0.34.6"
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
           docker run --rm \
@@ -67,7 +67,7 @@ jobs:
             archlinux:base-devel \
             bash -euxo pipefail -c '
               pacman -Syu --noconfirm --needed \
-                alsa-lib cmake curl git glfw libglvnd libx11 libxcursor \
+                alsa-lib cmake curl git libglvnd libx11 libxext libxcursor \
                 libxi libxinerama libxrandr libxkbcommon mesa openssl openssl-3 \
                 ninja pkgconf python python-pillow ttf-dejavu xorg-server-xvfb
               mkdir -p .toolchain

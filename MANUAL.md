@@ -21,7 +21,7 @@ only while you hold it.
 
 ## Install and start
 
-PeekTea currently targets Linux and is built with Milk Tea 0.34.3. The full build
+PeekTea currently targets Linux and is built with Milk Tea 0.34.6. The full build
 steps are in [`README.md`](README.md#quick-start). Once `peektea` is installed:
 
 ```bash

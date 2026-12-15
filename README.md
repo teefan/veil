@@ -25,11 +25,11 @@ and exits.
 reveal gesture, folder navigation, the shelf, the decoy, and panic without
 assuming any prior knowledge.
 
-Written in **[Milk Tea](https://github.com/teefan/mt-lang) 0.34.3**, using
+Written in **[Milk Tea](https://github.com/teefan/mt-lang) 0.34.6**, using
 `std.raylib`, `std.raygui`, and the local app shell (`src/app_shell.mt` and
 `src/input_state.mt`, formerly `std.app` / `std.input`). The compiler emits C;
 there is no hand-written C in the app. The PeekTea-driven upstream fixes landed
-in releases `v0.29.5` through `v0.31.0`; the current toolchain pin is `v0.34.3`.
+in releases `v0.29.5` through `v0.31.0`; the current toolchain pin is `v0.34.6`.
 
 The running version is shown as `v1.0.0` next to the top-bar wordmark, in the
 help overlay, and by `peektea --version`.
@@ -177,37 +177,38 @@ threat model is in [`design/privacy-model.md`](design/privacy-model.md).
 ## Requirements
 
 - Linux with a desktop OpenGL driver (the vendored raylib target is OpenGL 4.3).
-- GLFW 3 and the usual X11 runtime libraries (`libglfw.so.3`, `libX11`), or an
-  XWayland session. The build links the system GLFW.
-- [Milk Tea 0.34.3](https://github.com/teefan/mt-lang/releases/tag/v0.34.3)
+- The usual X11 runtime libraries (`libX11`), or an XWayland session. The
+  0.34.5+ vendored raylib target compiles raylib's bundled GLFW into the build,
+  so no system GLFW package is needed.
+- [Milk Tea 0.34.6](https://github.com/teefan/mt-lang/releases/tag/v0.34.6)
   (`mtc`), from the pin in [`toolchain.env`](toolchain.env). Put `mtc` on `PATH`
-  or set `MTC_BIN` to its absolute path. The compiler needs glibc 2.38+ plus
-  OpenSSL 3 (`libssl.so.3`); on Arch/Manjaro, install `openssl-3` because the
-  default is now OpenSSL 4.
+  or set `MTC_BIN` to its absolute path. The compiler needs glibc 2.38+, zlib
+  (`libz.so.1`), and OpenSSL 3 (`libssl.so.3`); on Arch/Manjaro, install
+  `openssl-3` because the default is now OpenSSL 4.
 - Bash, Python 3, and Pillow for the demo-image, screenshot, and tour scripts.
   The app itself is compiled, with no Python at runtime.
 
 On Arch Linux, the build dependencies are:
 
 ```bash
-sudo pacman -S --needed base-devel cmake ninja glfw mesa libglvnd \
-  libx11 libxcursor libxi libxinerama libxrandr libxkbcommon alsa-lib \
+sudo pacman -S --needed base-devel cmake ninja mesa libglvnd \
+  libx11 libxext libxcursor libxi libxinerama libxrandr libxkbcommon alsa-lib \
   openssl-3 python python-pillow ttf-dejavu
 ```
 
 For the headless tour, add `xorg-server-xvfb`.
 
-On Debian/Ubuntu the names differ: `libglfw3-dev`, `libgl1-mesa-dev`, the X11
-development packages, and `python3-pil`.
+On Debian/Ubuntu the names differ: `libgl1-mesa-dev`, the X11 development
+packages, and `python3-pil`.
 
 ## Quick start
 
 Install the pinned compiler from its public release:
 
 ```bash
-curl -LO https://github.com/teefan/mt-lang/releases/download/v0.34.3/mtc-0.34.3-linux-x86_64.tar.gz
-tar -xzf mtc-0.34.3-linux-x86_64.tar.gz
-./mtc-0.34.3-linux-x86_64/install.sh
+curl -LO https://github.com/teefan/mt-lang/releases/download/v0.34.6/mtc-0.34.6-linux-x86_64.tar.gz
+tar -xzf mtc-0.34.6-linux-x86_64.tar.gz
+./mtc-0.34.6-linux-x86_64/install.sh
 export PATH="$HOME/.local/bin:$PATH"   # if install.sh reports it is not on PATH
 ```
 
@@ -411,7 +412,7 @@ memory matters.
 | `scripts/make-demo-images.py` | Reproducible abstract demo folder |
 | `scripts/ui-tour.sh` | Hidden-window screenshots, navigator, shelf, recursive, lease, panic, broken, soak |
 | `.github/workflows/ci.yml` | Check/lint/format/test/build and hidden-window tour |
-| `toolchain.env` | Pinned Milk Tea 0.34.3 |
+| `toolchain.env` | Pinned Milk Tea 0.34.6 |
 
 ## Development
 
@@ -534,8 +535,13 @@ Eight upstream defects found here are fixed in **0.29.5**, **0.29.6**,
 CLI surfaces, **0.30.1** made tuple identity and the strict-C self-build
 honest, **0.30.2** closed the unresolved-annotation gap, **0.30.3** tightened
 the reflection and const-span diagnostics, and **0.31.0** introduced
-`const_span[T]` as the canonical read-only view. PeekTea's checks and UI tour pass
-on the pinned 0.34.3.
+`const_span[T]` as the canonical read-only view. **0.33.0** removed `std.app`
+and reduced `std.input`; PeekTea now carries its local app shell and rich input
+snapshot (`src/app_shell.mt`, `src/input_state.mt`). **0.34.4-0.34.6** are
+tea-suite fixes (streaming SHA-256 and sequential file reads, bundled-GLFW
+raylib builds, named-constant `match` lowering, mutable `str_buffer` foreign
+arguments, literal-brace f-strings). PeekTea's checks and UI tour pass on the
+pinned 0.34.6.
 
 The const-storage rule is deliberate: a `const` array cannot form a mutable
 span. `const_span[T]` is the read-only answer: a `const` array's `as_span()`

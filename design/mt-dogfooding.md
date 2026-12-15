@@ -1,6 +1,6 @@
 # Milk Tea dogfooding - PeekTea
 
-**Date:** 2026-12-15 · **Toolchain:** `mtc 0.34.3` (`mt-lang` commit `ee56ceb6`)
+**Date:** 2026-12-15 · **Toolchain:** `mtc 0.34.6` (`mt-lang` commit `b90718ec`)
 **Context:** a privacy-first image viewer using the local app shell
 (`src/app_shell.mt`, `src/input_state.mt`; formerly `std.app`, `std.input`),
 `std.raylib`, `std.raygui`, `std.fs`, `std.path`, and `std.string`.
@@ -10,7 +10,9 @@ the app handles directly. The defects were fixed in `mt-lang` with regressions
 and released as 0.29.5 through 0.30.2. Finding 14, the missing read-only view,
 was resolved in 0.31.0 with `const_span[T]`. Since 0.33.0 removed `std.app` and
 reduced `std.input` to digital state only, the app also carries its own local
-shell and rich input snapshot. Nothing is forked or vendored into the app.
+shell and rich input snapshot. Nothing is forked or vendored into the app. The
+current pin is 0.34.6; 0.34.4 through 0.34.6 are tea-suite fixes and need no
+PeekTea changes.
 
 ## Findings
 
@@ -235,6 +237,18 @@ reflection meta-variables stay exempt.  The regression is
 `test/mt/diagnostics/unresolved_annotation_type.mt`.
 
 ## Resolutions
+
+### 0.34.6
+
+Toolchain pin; no new PeekTea defect.
+
+- 0.34.4 adds streaming `Sha256` and sequential `fs.File` reads; 0.34.5
+  compiles raylib's bundled GLFW into the vendored build so no system GLFW
+  package is needed; 0.34.6 fixes named-constant `match` lowering, mutable
+  `str_buffer[N]` foreign arguments behind `ref[T]`, and literal-brace
+  f-strings.
+- PeekTea compiles, passes 11 test files / 89 tests, and passes the
+  hidden-window UI tour on the pin.
 
 ### 0.34.3
 

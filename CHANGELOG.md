@@ -5,6 +5,11 @@ and `src/version.mt` is the single source of truth.
 
 ## Unreleased
 
+- Pin Milk Tea 0.34.6 (`mt-lang` `b90718ec`). Includes the 0.34.4-0.34.6
+  tea-suite fixes (streaming SHA-256 and sequential file reads, bundled-GLFW
+  raylib builds, named-constant `match` lowering, mutable `str_buffer`
+  foreign arguments, literal-brace f-strings). The build no longer needs a
+  system GLFW package.
 - Pin Milk Tea 0.34.3. Since 0.33.0 removed `std.app` and reduced
   `std.input`, the viewer now carries `src/app_shell.mt` and
   `src/input_state.mt` with the same fixed-timestep shell and rich input

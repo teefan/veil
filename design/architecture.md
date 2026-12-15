@@ -6,7 +6,7 @@ general image framework.
 
 ## Stack
 
-- **Milk Tea 0.34.3** (`mtc`), emitting C.
+- **Milk Tea 0.34.6** (`mtc`), emitting C.
 - the local app shell (`src/app_shell.mt` + `src/input_state.mt`, formerly `std.app` / `std.input`) for the window, fixed timestep, input latch, and smoke harness.
 - `std.raylib` for window, textures, drawing, and screenshots.
 - `std.raygui` for the status bar and reveal-lease progress bar; the plain panel
@@ -17,8 +17,8 @@ general image framework.
 The compiler pin lives in `toolchain.env`. PeekTea is a first-party dogfooding
 project: the upstream defects it found were fixed in `mt-lang` and released as
 0.29.5 through 0.30.2; 0.30.3 tightened the diagnostics, 0.31.0 added
-`const_span[T]` as the canonical read-only view, and 0.34.3 is the current pin
-with the local app shell. Nothing is forked or vendored.
+`const_span[T]` as the canonical read-only view. 0.34.3 is the local-shell
+baseline, and 0.34.6 is the current pin. Nothing is forked or vendored.
 
 ## Layers
 

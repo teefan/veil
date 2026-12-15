@@ -18,23 +18,24 @@ changes that weaken it need an explicit design discussion first.
 
 ## Toolchain
 
-PeekTea is pinned to Milk Tea 0.34.3 in [`toolchain.env`](toolchain.env). Install
+PeekTea is pinned to Milk Tea 0.34.6 in [`toolchain.env`](toolchain.env). Install
 the compiler from the public
-[v0.34.3 release](https://github.com/teefan/mt-lang/releases/tag/v0.34.3):
+[v0.34.6 release](https://github.com/teefan/mt-lang/releases/tag/v0.34.6):
 
 ```bash
-curl -LO https://github.com/teefan/mt-lang/releases/download/v0.34.3/mtc-0.34.3-linux-x86_64.tar.gz
-tar -xzf mtc-0.34.3-linux-x86_64.tar.gz
-./mtc-0.34.3-linux-x86_64/install.sh
+curl -LO https://github.com/teefan/mt-lang/releases/download/v0.34.6/mtc-0.34.6-linux-x86_64.tar.gz
+tar -xzf mtc-0.34.6-linux-x86_64.tar.gz
+./mtc-0.34.6-linux-x86_64/install.sh
 ```
 
-The compiler needs glibc 2.38+ and OpenSSL 3 (`libssl.so.3`). On Arch/Manjaro,
-install `openssl-3`; those distros default to OpenSSL 4.
+The compiler needs glibc 2.38+, zlib (`libz.so.1`), and OpenSSL 3
+(`libssl.so.3`). On Arch/Manjaro, install `openssl-3`; those distros default
+to OpenSSL 4.
 
 Put `mtc` on `PATH`, or point `MTC_BIN` at it:
 
 ```bash
-export MTC_BIN="$HOME/.local/opt/mtc/0.34.3/bin/mtc"
+export MTC_BIN="$HOME/.local/opt/mtc/0.34.6/bin/mtc"
 ./scripts/check-toolchain.sh
 ```
 
