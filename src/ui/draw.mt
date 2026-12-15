@@ -382,23 +382,33 @@ function draw_lens(
 
 ## Draw the whole revealed image scaled around the pane centre and clipped to
 ## the pane.  Unlike the focus lens, this scales every pixel uniformly instead
-## of magnifying a circle; the pan offset is clamped so the image edges cannot
-## be dragged inside the pane.
+## of magnifying a circle; the pointer position derives the pan so moving the
+## cursor pans toward the part of the photo it points at.
 function draw_image_zoom(
     full_image: ref[reveal_image.RevealImage],
     fitted: rl.Rectangle,
     inner_rect: rl.Rectangle,
     zoom: float,
-    pan_x: float,
-    pan_y: float,
+    pointer: vec2,
 ) -> void:
     let zoomed_width = fitted.width * zoom
     let zoomed_height = fitted.height * zoom
-    let clamped_x = mosaic.clamp_pan(pan_x, zoomed_width, inner_rect.width)
-    let clamped_y = mosaic.clamp_pan(pan_y, zoomed_height, inner_rect.height)
+    let pan = mosaic.cursor_pan(
+        pointer.x,
+        pointer.y,
+        mosaic.Rect(
+            x = inner_rect.x,
+            y = inner_rect.y,
+            width = inner_rect.width,
+            height = inner_rect.height,
+        ),
+        zoomed_width,
+        zoomed_height,
+    )
+    let (pan_x, pan_y) = pan
     let dest = rl.Rectangle(
-        x = fitted.x - (zoomed_width - fitted.width) * 0.5 + clamped_x,
-        y = fitted.y - (zoomed_height - fitted.height) * 0.5 + clamped_y,
+        x = fitted.x - (zoomed_width - fitted.width) * 0.5 + pan_x,
+        y = fitted.y - (zoomed_height - fitted.height) * 0.5 + pan_y,
         width = zoomed_width,
         height = zoomed_height,
     )
@@ -1058,12 +1068,7 @@ function draw_pane(
                 )
         else if viewer.image_zoom_active():
             draw_image_zoom(
-                ref_of(full_image),
-                fitted,
-                inner_rect,
-                viewer.image_zoom,
-                viewer.image_pan_x,
-                viewer.image_pan_y,
+                ref_of(full_image), fitted, inner_rect, viewer.image_zoom, pointer
             )
         else:
             draw_fit(

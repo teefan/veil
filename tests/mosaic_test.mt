@@ -129,11 +129,34 @@ function test_native_zoom_limit() -> void:
 
 
 @[test]
-function test_pan_clamp() -> void:
-    expect_eq(mosaic.clamp_pan(0.0, 1200.0, 1008.0), 0.0)
-    expect_eq(mosaic.clamp_pan(500.0, 1200.0, 1008.0), 96.0)
-    expect_eq(mosaic.clamp_pan(-500.0, 1200.0, 1008.0), -96.0)
-    expect_eq(mosaic.clamp_pan(50.0, 900.0, 1008.0), 0.0)
+function test_cursor_pan() -> void:
+    let inner = mosaic.Rect(x = 0.0, y = 0.0, width = 1008.0, height = 640.0)
+    let (center_x, center_y) = mosaic.cursor_pan(
+        504.0, 320.0, inner, 1200.0, 800.0
+    )
+    expect_eq(center_x, 0.0)
+    expect_eq(center_y, 0.0)
+    let (right_x, right_y) = mosaic.cursor_pan(
+        1008.0, 0.0, inner, 1200.0, 800.0
+    )
+    expect_eq(right_x, -96.0)
+    expect_eq(right_y, 80.0)
+    let (left_x, left_y) = mosaic.cursor_pan(
+        0.0, 640.0, inner, 1200.0, 800.0
+    )
+    expect_eq(left_x, 96.0)
+    expect_eq(left_y, -80.0)
+    # A non-overflowing axis stays centered.
+    let (flat_x, _) = mosaic.cursor_pan(
+        1008.0, 320.0, inner, 900.0, 800.0
+    )
+    expect_eq(flat_x, 0.0)
+    # A pointer outside the pane clamps to the nearest edge.
+    let (out_x, out_y) = mosaic.cursor_pan(
+        2000.0, -100.0, inner, 1200.0, 800.0
+    )
+    expect_eq(out_x, -96.0)
+    expect_eq(out_y, 80.0)
 
 
 @[test]

@@ -155,12 +155,12 @@ expect_line zoom "image_zoom=100"
 
 # 3b. Wheel down zooms the whole revealed image up to its native 1:1 size
 #     (1.25x fit for the 1200x800 demo in the 1280x800 hidden window) without
-#     the lens.  A left-drag pans the scaled image; the case ends while the
-#     reveal is held so the smoke line pins the final image_zoom.
-WHOLE_ZOOM="2 key space 1;3 key space 0;4 key space 1;4 move 640 400"
+#     the lens.  The pointer position pans the scaled image relative to the
+#     cursor; the case ends while the reveal is held so the smoke line pins
+#     the final image_zoom.
+WHOLE_ZOOM="2 key space 1;3 key space 0;4 key space 1;4 move 756 396"
 WHOLE_ZOOM="$WHOLE_ZOOM;96 wheel 0 -2;100 shot $TARGET/whole-zoom.png"
-WHOLE_ZOOM="$WHOLE_ZOOM;102 move 700 400;102 left 1;104 move 760 430;106 left 0"
-WHOLE_ZOOM="$WHOLE_ZOOM;108 shot $TARGET/whole-zoom-pan.png"
+WHOLE_ZOOM="$WHOLE_ZOOM;102 move 1000 600;104 shot $TARGET/whole-zoom-pan.png"
 run_case whole_zoom 112 "$WHOLE_ZOOM" "$FIXTURES"
 expect_line whole_zoom "full_loads=1 full_unloads=1 failures=0"
 expect_line whole_zoom "full_before_release=1"

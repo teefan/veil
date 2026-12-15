@@ -178,22 +178,37 @@ public function native_zoom_limit(
     return 1.0 / scale
 
 
-## Clamp a whole-image zoom pan offset so the scaled image never leaves its
-## own edges inside the pane.  A non-overflowing axis has no pan range.
-public function clamp_pan(
-    offset: float,
-    content_size: float,
-    view_size: float,
-) -> float:
-    if content_size <= view_size or view_size <= 0.0:
-        return 0.0
-    let limit = (content_size - view_size) * 0.5
-    var clamped = offset
-    if clamped < -limit:
-        clamped = -limit
-    if clamped > limit:
-        clamped = limit
-    return clamped
+## Pointer-driven pan offset for a whole-image zoom that overflows the pane.
+## The pointer is mapped across the pane so the source point under the cursor
+## matches the fitted view; a non-overflowing axis has no pan range.
+public function cursor_pan(
+    pointer_x: float,
+    pointer_y: float,
+    inner: Rect,
+    content_width: float,
+    content_height: float,
+) -> (float, float):
+    if inner.width <= 0.0 or inner.height <= 0.0:
+        return (0.0, 0.0)
+    let center_x = inner.x + inner.width * 0.5
+    let center_y = inner.y + inner.height * 0.5
+    var normalized_x = (pointer_x - center_x) / (inner.width * 0.5)
+    var normalized_y = (pointer_y - center_y) / (inner.height * 0.5)
+    if normalized_x < -1.0:
+        normalized_x = -1.0
+    if normalized_x > 1.0:
+        normalized_x = 1.0
+    if normalized_y < -1.0:
+        normalized_y = -1.0
+    if normalized_y > 1.0:
+        normalized_y = 1.0
+    var max_x = (content_width - inner.width) * 0.5
+    var max_y = (content_height - inner.height) * 0.5
+    if max_x < 0.0:
+        max_x = 0.0
+    if max_y < 0.0:
+        max_y = 0.0
+    return (-normalized_x * max_x, -normalized_y * max_y)
 
 
 ## True when `x, y` is inside a rectangle.

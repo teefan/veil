@@ -130,10 +130,13 @@ to the sharp full image, so the lens is never on the privacy path.
 
 Wheel down uses no shader for whole-image zoom: it scales the fitted image
 rectangle around the pane centre, clips it to the pane, and stops at the native
-1:1 factor returned by `core.mosaic.native_zoom_limit`. Left-drag pans the scaled
-image within `core.mosaic.clamp_pan`'s bounds. It samples the one full texture
-through the normal textured quad path, so it creates no derived texture or image
-data. The two zoom modes are mutually exclusive and reset when the reveal hides.
+1:1 factor returned by `core.mosaic.native_zoom_limit`. `core.mosaic.cursor_pan`
+maps the pointer across the pane to pan the scaled image inside its bounds,
+keeping the source point under the cursor consistent with the fitted view; a
+central wheel deadzone (`model.zoom_wheel_direction`) separates the two zoom
+directions. It samples the one full texture through the normal textured quad
+path, so it creates no derived texture or image data. The two zoom modes are
+mutually exclusive and reset when the reveal hides.
 
 While veiled, there is no full-resolution copy anywhere in the process. The cost
 is a decode per new filmstrip item; the benefit is the guarantee.
@@ -293,8 +296,9 @@ that creates a full texture.
 - **Centre:** focused mosaic or the transient full image; during the first 1.5
   seconds of a reveal, the mosaic tiles fade while the full texture refines.
   After the dissolve, wheel up enables the focus lens and wheel down enables
-  whole-image zoom up to native 1:1 size, with left-drag pan while zoomed. The
-  pane carries a VEILED/REVEALING/REVEALED badge and a decode-failure badge.
+  whole-image zoom up to native 1:1 size, with pointer-driven pan while zoomed.
+  The pane carries a VEILED/REVEALING/REVEALED badge and a decode-failure
+  badge.
 - **Bottom:** status bar, the reveal-lease progress bar, and the lens or
   whole-image zoom readout. The lease counts whole seconds as `M:SS`, so the
   text updates once per second; the status line never contains a filename.
@@ -315,7 +319,7 @@ hidden-window tour able to click buttons without moving the OS pointer.
   loss, lease expiry and whole-second countdown, abort, decoy lock, browse lock,
   zero-limit, lock reasons, and dissolve progress.
 - `tests/mosaic_test.mt` — target sizes, tone mapping, aspect fit, native zoom
-  limit, pan clamp, rect hit test, cycle.
+  limit, cursor pan, rect hit test, cycle.
 - `tests/scroll_test.mt` — filmstrip visibility, selection clamping, and the
   visible window used by both the rail and the mosaic prefetch.
 - `tests/library_test.mt` — extension filter, hidden files, directories, sorting,
@@ -324,8 +328,8 @@ hidden-window tour able to click buttons without moving the OS pointer.
 - `tests/window_state_test.mt` — window-state parsing, negative positions,
   malformed and out-of-range rejection.
 - `tests/model_test.mt` — selection, navigation lock, decoy mode, mosaic cycle,
-  lens and whole-image zoom clamping, zoom-mode switching and reset, navigator
-  row mapping, mode round-trips, empty-folder start.
+  lens and whole-image zoom clamping, wheel deadzone, zoom-mode switching and
+  reset, navigator row mapping, mode round-trips, empty-folder start.
 - `tests/script_test.mt` — command parsing, held keys, wheel, pointer, right
   button, navigator keys, shelf keys, quit.
 - `tests/shelf_test.mt` — the versioned format, percent codec, dedupe, labels,
@@ -338,7 +342,7 @@ hidden-window tour able to click buttons without moving the OS pointer.
   `0600` permissions, and missing-folder marking.
 - `scripts/ui-tour.sh` — hidden-window screenshots, single-press and slow-double
   rejection, the 1.5-second dissolve, focus-lens zoom, whole-image zoom to native
-  1:1 with left-drag pan, decoy screen and both return gestures, lease,
+  1:1 with pointer-driven pan, decoy screen and both return gestures, lease,
   exit-while-revealed, panic, broken image, navigator start/open/up, empty
   folder, `--root` clamp, outside-root symlink, double-click, held Up/Down
   repeat, top-bar mode toggle, navigator help/decoy, file argument, navigator

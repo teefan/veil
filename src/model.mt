@@ -17,6 +17,19 @@ public const MAX_REVEAL_ZOOM: float = 3.0
 ## One wheel notch adds this much to either zoom factor.
 const REVEAL_ZOOM_STEP: float = 0.25
 
+## Wheel deltas inside this symmetric central deadzone do not select either zoom
+## mode, so touchpad noise cannot flip between lens and whole-image zoom.
+public const ZOOM_WHEEL_DEADZONE: float = 0.2
+
+
+## Map a wheel delta to the zoom mode: +1 lens, -1 whole image, 0 deadzone.
+public function zoom_wheel_direction(wheel: float) -> int:
+    if wheel > ZOOM_WHEEL_DEADZONE:
+        return 1
+    if wheel < -ZOOM_WHEEL_DEADZONE:
+        return -1
+    return 0
+
 ## Which full-window mode the app is showing.
 public enum ViewerMode: ubyte
     viewer = 0
@@ -173,11 +186,9 @@ public struct Viewer:
     ## whole-image zoom.
     reveal_zoom: float
     ## Whole-image zoom relative to the fitted rect; 1.0 when veiled or in
-    ## lens zoom.  The caller clamps it to the source's native pixel size.
+    ## lens zoom.  The caller clamps it to the source's native pixel size, and
+    ## pan is derived from the pointer while drawing.
     image_zoom: float
-    ## Pan offset of the whole-image zoom in screen pixels from the pane centre.
-    image_pan_x: float
-    image_pan_y: float
     ## Long-edge pixel count of the mosaic texture.
     mosaic_dim: int
     help_open: bool
@@ -222,8 +233,6 @@ extending Viewer:
             reveal = core_reveal.Reveal.create(reveal_seconds),
             reveal_zoom = MIN_REVEAL_ZOOM,
             image_zoom = MIN_REVEAL_ZOOM,
-            image_pan_x = 0.0,
-            image_pan_y = 0.0,
             mosaic_dim = mosaic.clamp_dim(mosaic_dim),
             help_open = false,
             decoy = false,
@@ -439,8 +448,6 @@ extending Viewer:
     public editable function adjust_reveal_zoom(wheel: float) -> void:
         if wheel > 0.0:
             this.image_zoom = MIN_REVEAL_ZOOM
-            this.image_pan_x = 0.0
-            this.image_pan_y = 0.0
         var next = this.reveal_zoom + wheel * REVEAL_ZOOM_STEP
         if next < MIN_REVEAL_ZOOM:
             next = MIN_REVEAL_ZOOM
@@ -463,19 +470,10 @@ extending Viewer:
         if next > limit:
             next = limit
         this.image_zoom = next
-        if this.image_zoom <= MIN_REVEAL_ZOOM:
-            this.image_pan_x = 0.0
-            this.image_pan_y = 0.0
-
-    public editable function set_image_pan(x: float, y: float) -> void:
-        this.image_pan_x = x
-        this.image_pan_y = y
 
     public editable function reset_reveal_zoom() -> void:
         this.reveal_zoom = MIN_REVEAL_ZOOM
         this.image_zoom = MIN_REVEAL_ZOOM
-        this.image_pan_x = 0.0
-        this.image_pan_y = 0.0
 
     ## True only when the wheel has magnified the focus lens past 1x.  At 1x the
     ## pane draws the sharp full image; above it the magnifier lens warps the

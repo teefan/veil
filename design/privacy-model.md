@@ -127,11 +127,14 @@ Scrolling the wheel down switches to whole-image zoom with no shader: the whole
 revealed photo scales uniformly from the fitted size up to its native 1:1 pixel
 size and no further. If the fitted image is already at or above its native size,
 the limit is 1.0 and wheel down does not enlarge it. The zoomed image is clipped
-to the pane and left-drag pans it inside its bounds. This also samples only the
-one full texture and creates no derived image, shader, or copy. The two zoom
-modes are mutually exclusive; switching direction switches mode, and releasing
-the reveal, focus loss, lease expiry, the decoy, or a folder/source switch
-resets both. The wheel never navigates while the reveal is held. Where the lens
+to the pane and the pointer position pans it inside its bounds, keeping the
+source point under the cursor consistent with the fitted view. A symmetric
+central wheel deadzone separates wheel-up lens zoom from wheel-down whole-image
+zoom so touchpad noise cannot flip the modes. This also samples only the one
+full texture and creates no derived image, shader, or copy. The two zoom modes
+are mutually exclusive; switching direction switches mode, and releasing the
+reveal, focus loss, lease expiry, the decoy, or a folder/source switch resets
+both. The wheel never navigates while the reveal is held. Where the lens
 magnifies past the source's native pixel density it uses Lanczos3 interpolation
 by default (bicubic is a compile-time alternative), not a generative upscaler:
 it invents no detail.

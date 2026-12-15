@@ -89,9 +89,11 @@ full texture directly.*
 
 *Scroll down while revealed to zoom the whole image instead, with no magnifier.
 It grows from the fitted size up to its native 1:1 pixel size and stops there; a
-photo already fitted at or above native size does not zoom further. Left-drag
-pans the zoomed image inside the pane. Switching wheel direction switches zoom
-mode, and releasing the reveal resets both.*
+photo already fitted at or above native size does not zoom further. Moving the
+pointer pans the zoomed image: the area under the cursor stays anchored to the
+same part of the photo as in the fitted view. Switching wheel direction switches
+zoom mode, and releasing the reveal resets both. A small deadzone at the centre
+of the wheel keeps scroll noise from flipping between the two zoom modes.*
 
 ![PeekTea help](docs/help.png)
 
@@ -144,7 +146,10 @@ The consequences shape the whole app:
   embossed metallic rim; the photo outside the lens stays sharp, so the lens
   reads as glass rather than a second image. Scrolling down scales the whole
   photo without the lens, stopping at its native 1:1 pixel size (one screen pixel
-  per source pixel). Left-drag pans the zoomed image inside the pane. Both zooms
+  per source pixel). Moving the pointer pans the zoomed image toward the area it
+  points at, keeping the source point under the cursor consistent with the
+  fitted view. A symmetric central deadzone on the wheel separates the lens and
+  whole-image zoom directions so touchpad noise cannot flip them. Both zooms
   sample the one full texture and create no second texture or image copy. When
   the source still has more pixels than the screen, the lens samples it directly;
   past native density it switches to a Lanczos3 resample by default (bicubic is
@@ -274,7 +279,7 @@ parent folder with that image focused. A file that fails to decode shows
 | **Up / Down** | Previous / next image. Hold to repeat. |
 | **Home / End** | First / last image. |
 | **Page Up / Page Down** | Jump 10 images. |
-| **Mouse wheel** | Previous / next. While revealed: scroll up zooms the lens; scroll down zooms the whole image (max native 1:1). Left-drag pans the whole-image zoom. |
+| **Mouse wheel** | Previous / next. While revealed: scroll up zooms the lens; scroll down zooms the whole image (max native 1:1); a small central deadzone separates them. Move the pointer to pan the whole-image zoom. |
 | **Click a filmstrip item** | Focus it. |
 | **Click the photo pane** | Show the decoy terminal screen. |
 | **D** | Show the decoy from any viewer state. |
@@ -453,7 +458,7 @@ covers:
 2. a single-press and slow-double case that must load no full texture;
 3. a right-mouse-button double-press reveal;
 4. a focus-lens wheel-up zoom, a whole-image wheel-down zoom to native 1:1 size
-   with left-drag pan, and release reset;
+   with pointer-driven pan, and release reset;
 5. the decoy screen and both return gestures (double right-click and double Space);
 6. a lease expiry while Space is still held;
 7. leaving the window while Space is held (the final unload in `finish`);

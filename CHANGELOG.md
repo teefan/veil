@@ -8,9 +8,10 @@ and `src/version.mt` is the single source of truth.
 - Reveal zoom now has two wheel directions: wheel up keeps the 1x-3x focus-lens
   magnifier, while wheel down zooms the whole image without the lens, capped at
   its native 1:1 pixel size and doing nothing if the fitted image is already
-  larger than native. Left-drag pans the whole-image zoom inside the pane;
-  switching wheel direction switches zoom mode and releasing the reveal resets
-  both.
+  larger than native. Moving the pointer pans the whole-image zoom relative to
+  the cursor, and a small central wheel deadzone keeps scroll noise from
+  flipping modes; switching wheel direction switches zoom mode and releasing
+  the reveal resets both.
 - Pin Milk Tea 0.34.6 (`mt-lang` `b90718ec`). Includes the 0.34.4-0.34.6
   tea-suite fixes (streaming SHA-256 and sequential file reads, bundled-GLFW
   raylib builds, named-constant `match` lowering, mutable `str_buffer`
