@@ -3,8 +3,11 @@
 All notable changes to PeekTea are recorded here. The version in `package.toml`
 and `src/version.mt` is the single source of truth.
 
-## Unreleased
+## 1.1.0 - 2026-12-15
 
+- Renamed from Veil to PeekTea; the state directory (`$XDG_STATE_HOME/veil`)
+  and `veil-shelf` format keep their historical names so saved shelves and
+  window state survive.
 - Reveal zoom now has two wheel directions: wheel up keeps the 1x-3x focus-lens
   magnifier, while wheel down zooms the whole image without the lens, capped at
   its native 1:1 pixel size and doing nothing if the fitted image is already
@@ -17,16 +20,15 @@ and `src/version.mt` is the single source of truth.
   raylib builds, named-constant `match` lowering, mutable `str_buffer`
   foreign arguments, literal-brace f-strings). The build no longer needs a
   system GLFW package.
-- Pin Milk Tea 0.34.3. Since 0.33.0 removed `std.app` and reduced
-  `std.input`, the viewer now carries `src/app_shell.mt` and
-  `src/input_state.mt` with the same fixed-timestep shell and rich input
-  snapshot.
-- Renamed from Veil to PeekTea; the state directory (`$XDG_STATE_HOME/veil`)
-  and `veil-shelf` format keep their historical names so saved shelves and
-  window state survive.
+- Carry the local app shell and rich input snapshot in `src/app_shell.mt` and
+  `src/input_state.mt`, replacing the removed `std.app` and reduced `std.input`
+  (0.34.3 also fixes `std.crypto`, `stdio`, and test isolation).
 - Pin Milk Tea 0.31.0 (`mt-lang` `7428189c`) and migrate the EXIF reader to
   `const_span[ubyte]`. The compiler now links OpenSSL 3, so CI installs the
   `openssl-3` compat package on Arch.
+- 11 test files / 92 in-language tests; the hidden-window tour adds wheel-up
+  lens zoom, wheel-down whole-image zoom with pointer pan, and the
+  `image_zoom` smoke field.
 
 ## 1.0.0 - 2026-12-13
 

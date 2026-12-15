@@ -31,7 +31,7 @@ Written in **[Milk Tea](https://github.com/teefan/mt-lang) 0.34.6**, using
 there is no hand-written C in the app. The PeekTea-driven upstream fixes landed
 in releases `v0.29.5` through `v0.31.0`; the current toolchain pin is `v0.34.6`.
 
-The running version is shown as `v1.0.0` next to the top-bar wordmark, in the
+The running version is shown as `v1.1.0` next to the top-bar wordmark, in the
 help overlay, and by `peektea --version`.
 
 ![PeekTea, veiled](docs/veiled.png)
@@ -606,6 +606,8 @@ Security reports follow [`SECURITY.md`](SECURITY.md).
       missing/read-only states, `--shelf`/`--shelf-file`/`--no-shelf`, tour
 - [x] 1.0.0 public release: EXIF orientation, mixed-format tour, shelf size cap,
       minimum window, CI, newcomer manual, MIT license
+- [x] 1.1.0 release: PeekTea rename, local app shell on Milk Tea 0.34.6,
+      wheel-up lens and wheel-down whole-image zoom with pointer pan
 - [ ] Manual usability pass on a real photo library and shelf of folders
 - [ ] Optional per-image "safe" marker that never reveals (e.g. skip on hold)
 - [ ] A real Raygui font if non-ASCII labels beyond the navigator are needed
