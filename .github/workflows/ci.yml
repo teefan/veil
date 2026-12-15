@@ -77,5 +77,5 @@ jobs:
               export MTC_BIN="/work/.toolchain/mtc-${MTC_VERSION}-linux-x86_64/bin/mtc"
               "$MTC_BIN" version
               xvfb-run -a -s "-screen 0 1280x800x24" \
-                ./scripts/ui-tour.sh /tmp/veil-ui-tour
+                ./scripts/ui-tour.sh /tmp/peektea-ui-tour
             '

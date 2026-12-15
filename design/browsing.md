@@ -1,6 +1,6 @@
-# Veil browsing design
+# PeekTea browsing design
 
-**Status:** implemented in Veil 0.2.0; recursive mode added in 0.3.0; shelf
+**Status:** implemented in PeekTea 0.2.0; recursive mode added in 0.3.0; shelf
 added in 0.6.2 · **Current:** 1.0.0 · **Date:** 2026-12-13 · **Verified on:**
 Milk Tea 0.31.0
 
@@ -8,7 +8,7 @@ Milk Tea 0.31.0
 > [`shelf.md`](shelf.md). It reuses the folder viewer but not this navigator's
 > image list.
 
-Before 0.2.0, `veil <folder>` exited 3 before creating a window when the folder
+Before 0.2.0, `peektea <folder>` exited 3 before creating a window when the folder
 had no supported images. This design removed that startup dead end and added a
 keyboard-first navigator: a full-window list of folders and images that lets the
 user walk the filesystem, open a folder, and switch back to the existing mosaic
@@ -58,7 +58,7 @@ wandering, not an attacker with process access.
 ## Startup and CLI
 
 ```text
-veil [options] [folder|image]
+peektea [options] [folder|image]
 
   --root PATH          bound navigation to PATH (default: the filesystem)
   --browse             start in the navigator even when images exist
@@ -180,7 +180,7 @@ of browse mode:
   directory names with a leading `...`. The boundary is labelled `ROOT` (bounded
   by `--root`) or `SYSTEM` (free). The root and parent labels are clickable; the
   current label and the `...` marker are display-only. No absolute path is drawn,
-  and the window title never changes from `Veil` except on the decoy screen.
+  and the window title never changes from `PeekTea` except on the decoy screen.
   Counts and the skip summary sit on a second header line, so a long breadcrumb
   cannot collide with them; an inline error uses the left side of that line.
 - **Rows:** `..` (except at the root), directories, then images. Image rows are
@@ -243,7 +243,7 @@ renders names in a real TTF and also registers it with Raygui.
   on this machine: `/usr/share/fonts/inter/InterVariable.ttf`,
   `~/.local/share/fonts/Inter/Inter-Regular.ttf`, then
   `/usr/share/fonts/TTF/DejaVuSans.ttf` (Debian path as a second DejaVu
-  fallback). `VEIL_FONT` overrides the path for tests.
+  fallback). `PEEKTEA_FONT` overrides the path for tests.
 - **Do not use `Inter.ttc`.** Raylib cannot open a font collection; it logs a
   warning and silently returns the *default* font, and `is_font_valid` still
   reports true. Accept a candidate only when its `baseSize` equals the requested
@@ -254,7 +254,7 @@ renders names in a real TTF and also registers it with Raygui.
   pixels is a small atlas.
 - Folder names, the breadcrumb, and the inline errors use `draw_text_ex` with
   this font. Register it with Raygui (`GuiSetFont`) as well; Raygui's default
-  `TEXT_SIZE` is 10, and Veil's `configure_styles` raises it to 20, so the same
+  `TEXT_SIZE` is 10, and PeekTea's `configure_styles` raises it to 20, so the same
   20-pixel TTF draws the status bar at 1:1. The top bar, filmstrip labels, and
   help keep the pixel font.
 - If no font can be loaded, non-ASCII bytes become `?` in the default-font
@@ -363,7 +363,7 @@ When this lands, `design/privacy-model.md` gains a "Browsing" section:
   to a shoulder-surfer, screen share, or recording. Free navigation means the
   visible names can describe unrelated parts of the filesystem. `--root` bounds
   that exposure.
-- **Unchanged:** image filenames never appear; the title stays `Veil`; no
+- **Unchanged:** image filenames never appear; the title stays `PeekTea`; no
   thumbnails or pixels are decoded while browsing; the only automatic persisted
   value is window geometry; there is no automatic recent-folder list (the
   explicit shelf index writes folder paths only, see [`shelf.md`](shelf.md)); the

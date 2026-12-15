@@ -14,7 +14,7 @@ source "$ROOT/toolchain.env"
 
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/package.toml" | head -n1)"
 OUT="${1:-$ROOT/dist}"
-NAME="veil-$VERSION-linux-x86_64"
+NAME="peektea-$VERSION-linux-x86_64"
 STAGE="$OUT/$NAME"
 
 [ -x "$MTC_BIN" ] || {
@@ -30,13 +30,13 @@ mkdir -p "$OUT"
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
 
-echo "building veil $VERSION with $("$MTC_BIN" version)"
+echo "building peektea $VERSION with $("$MTC_BIN" version)"
 (
     cd "$ROOT"
-    "$MTC_BIN" build . --profile release -o "$STAGE/veil"
+    "$MTC_BIN" build . --profile release -o "$STAGE/peektea"
 )
-chmod 755 "$STAGE/veil"
-rm -f "$STAGE/veil.mtdbg.json"
+chmod 755 "$STAGE/peektea"
+rm -f "$STAGE/peektea.mtdbg.json"
 cp "$ROOT/README.md" "$ROOT/MANUAL.md" "$ROOT/CHANGELOG.md" "$ROOT/LICENSE" "$STAGE/"
 
 tar -C "$OUT" -czf "$OUT/$NAME.tar.gz" "$NAME"

@@ -1,6 +1,6 @@
 ## Frame-scripted input and screenshot driver for hidden-window UI runs.
 ##
-## Set `MT_VEIL_UI_SCRIPT` to a semicolon-separated command list and the app uses
+## Set `MT_PEEKTEA_UI_SCRIPT` to a semicolon-separated command list and the app uses
 ## this driver instead of the OS pointer/keyboard.  `main` sets
 ## `FLAG_WINDOW_HIDDEN` first, so a tour never maps a window or takes focus.
 ##
@@ -36,7 +36,7 @@
 ##
 ## Example:
 ##
-##   MT_VEIL_UI_SCRIPT="4 key space 1;20 shot /tmp/veil.png;24 key space 0"
+##   MT_PEEKTEA_UI_SCRIPT="4 key space 1;20 shot /tmp/peektea.png;24 key space 0"
 
 import std.app as sapp
 import std.env as env
@@ -177,10 +177,10 @@ public function use(source_text: str) -> bool:
     return active_script.active
 
 
-## Read `MT_VEIL_UI_SCRIPT` and install it.  Returns true when a script is active.
+## Read `MT_PEEKTEA_UI_SCRIPT` and install it.  Returns true when a script is active.
 public function start_from_env() -> bool:
     reset()
-    match env.get("MT_VEIL_UI_SCRIPT"):
+    match env.get("MT_PEEKTEA_UI_SCRIPT"):
         Option.some as value:
             return use(value.value)
         Option.none:

@@ -24,10 +24,10 @@ function test_script_drives_held_keys() -> void:
 
 @[test]
 function test_script_reports_a_screenshot() -> void:
-    expect(script.use("0 shot /tmp/opencode/veil-shot.png"))
+    expect(script.use("0 shot /tmp/opencode/peektea-shot.png"))
     match script.shot_at(0):
         Option.some as path:
-            expect_eq(path.value, "/tmp/opencode/veil-shot.png")
+            expect_eq(path.value, "/tmp/opencode/peektea-shot.png")
         Option.none:
             fatal(c"script_test: screenshot was not parsed")
 

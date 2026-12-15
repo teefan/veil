@@ -1,6 +1,6 @@
-# Veil architecture
+# PeekTea architecture
 
-Veil is a small, synchronous Milk Tea application. The design goal is to make the
+PeekTea is a small, synchronous Milk Tea application. The design goal is to make the
 privacy guarantee obvious in the type and module boundaries, not to build a
 general image framework.
 
@@ -14,7 +14,7 @@ general image framework.
 - `std.fs` / `std.path` for the immediate and recursive folder scans.
 - No Python at runtime. The design and demo-image scripts are dev tools only.
 
-The compiler pin lives in `toolchain.env`. Veil is a first-party dogfooding
+The compiler pin lives in `toolchain.env`. PeekTea is a first-party dogfooding
 project: the upstream defects it found were fixed in `mt-lang` and released as
 0.29.5 through 0.30.2; 0.30.3 tightened the diagnostics, and 0.31.0 added
 `const_span[T]` as the canonical read-only view. Nothing is forked or vendored.
@@ -82,7 +82,7 @@ screenshot.
 
 A fragment shader can pixelate a full-resolution texture cheaply, but it still
 requires the full texture in VRAM for as long as the image is displayed. That
-violates the core guarantee. Veil instead:
+violates the core guarantee. PeekTea instead:
 
 1. decodes the image,
 2. resizes it to 16 pixels on the long edge in CPU memory,
@@ -134,20 +134,20 @@ is a decode per new filmstrip item; the benefit is the guarantee.
 
 An asynchronous decoder would have to hold the full image in memory before the
 user holds the reveal input, or decode during the first frames of a reveal while
-showing a stale texture. Both weaken the model. Veil stays synchronous:
+showing a stale texture. Both weaken the model. PeekTea stays synchronous:
 
 - a new filmstrip item decodes once, then its tiny texture is cached;
 - a reveal decodes on the reveal-down step, so the first revealed frame is correct;
 - a slow decode stalls one frame rather than showing the wrong pixels.
 
-The trade-off is a visible hitch on very large images. Veil accepts it; a
+The trade-off is a visible hitch on very large images. PeekTea accepts it; a
 future version could use a worker that returns only the **mosaic** and never
 exposes the full image to the UI process.
 
 ## Why no disk cache
 
 Every thumbnail cache is a copy of the thing the viewer is trying to hide.
-Veil's cache is in RAM only. The folder scan stores paths, not pixels. There is
+PeekTea's cache is in RAM only. The folder scan stores paths, not pixels. There is
 no image cache, viewing history, or log. Two small values can persist: the
 four-integer window geometry (`$XDG_STATE_HOME/veil/window`) and, when the user
 explicitly saves folders, a versioned list of folder paths
@@ -229,7 +229,7 @@ shows the window, so there is no visible jump. A saved rectangle that no longer
 intersects a monitor is centred on the primary monitor and clamped to it.
 `finish` writes the geometry on interactive exits, including panic; scripted and
 headless runs use the default 1280x800 window and never read or write the file.
-Wayland clients cannot set their window position, so there Veil restores the size
+Wayland clients cannot set their window position, so there PeekTea restores the size
 only; `--x11` forces XWayland when position memory is wanted. The shelf file
 lives beside the geometry and is independent of `--no-window-state`; it is
 written only by a shelf mutation.
@@ -245,7 +245,7 @@ image data. The animation uses a small LCG seeded from the entry frame, random
 hold intervals, and bounded random-walk bars; real entries vary, while a
 fixed-frame tour screenshot is reproducible. Returning sets `Viewer.decoy =
 false`, locks the reveal with `RevealLock.decoy` until the final gesture press is
-released, restores the `Veil` title, and re-decodes the visible mosaics. The decoy
+released, restores the `PeekTea` title, and re-decodes the visible mosaics. The decoy
 is a cover, not a security boundary.
 
 ## Reveal state machine

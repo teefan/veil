@@ -1,6 +1,6 @@
-# Contributing to Veil
+# Contributing to PeekTea
 
-Thanks for helping. Veil is a small, privacy-first image viewer written in
+Thanks for helping. PeekTea is a small, privacy-first image viewer written in
 Milk Tea, a compiler that emits C. The reveal lifecycle is the product, so
 changes that weaken it need an explicit design discussion first.
 
@@ -18,7 +18,7 @@ changes that weaken it need an explicit design discussion first.
 
 ## Toolchain
 
-Veil is pinned to Milk Tea 0.31.0 in [`toolchain.env`](toolchain.env). Install
+PeekTea is pinned to Milk Tea 0.31.0 in [`toolchain.env`](toolchain.env). Install
 the compiler from the public
 [v0.31.0 release](https://github.com/teefan/mt-lang/releases/tag/v0.31.0):
 
@@ -42,7 +42,7 @@ The check runs `mtc check -Werror`, lint, format, the in-language tests, a build
 and a hidden-window smoke when a display is available. For UI changes, also run:
 
 ```bash
-./scripts/ui-tour.sh /tmp/veil-ui-tour
+./scripts/ui-tour.sh /tmp/peektea-ui-tour
 ```
 
 The tour never maps a window and writes only to its own `XDG_STATE_HOME`, so it
@@ -50,7 +50,7 @@ is safe on a live desktop.
 
 ## Upstream first
 
-Veil dogfoods Milk Tea. If the app exposes a real gap in the compiler or `std/`:
+PeekTea dogfoods Milk Tea. If the app exposes a real gap in the compiler or `std/`:
 
 1. Reproduce it with a minimal case.
 2. Fix it in the sibling `mt-lang` checkout with a regression test, release it,

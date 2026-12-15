@@ -94,6 +94,15 @@ public function ensure() -> void:
     let count = fill_codepoints(ref_of(codepoints))
     let codepoint_ptr = ptr_of(codepoints[0])
 
+    match env.get("PEEKTEA_FONT"):
+        Option.some as value:
+            if value.value.len > 0:
+                if try_load(value.value, codepoint_ptr, count):
+                    return
+        Option.none:
+            pass
+
+    # Keep the pre-rename override working for existing setups.
     match env.get("VEIL_FONT"):
         Option.some as value:
             if value.value.len > 0:

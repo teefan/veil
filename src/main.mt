@@ -1,4 +1,4 @@
-## Veil - a privacy-first folder image viewer.
+## PeekTea - a privacy-first folder image viewer.
 ##
 ## Every supported image is shown as a mosaic.  Double-press Space or the right
 ## mouse button, then hold the second press, to reveal the focused image; the
@@ -6,7 +6,7 @@
 ## lease and it is unloaded again.  A folder with no images, or Tab, opens the
 ## folder navigator.  Esc or F12 hides the window and quits immediately.
 ##
-## Usage: veil [options] [folder|image]
+## Usage: peektea [options] [folder|image]
 ##   --root PATH          bound navigation to PATH (default: filesystem)
 ##   --browse             start in the navigator even when images exist
 ##   --recursive          include images from subfolders
@@ -51,15 +51,15 @@ const MOSAIC_CACHE_CAPACITY: int = 48
 
 
 function print_usage() -> void:
-    io.print_line(f"Veil #{version.VALUE} - privacy-first image viewer")
+    io.print_line(f"PeekTea #{version.VALUE} - privacy-first image viewer")
     io.print_line("")
-    io.print_line("Usage: veil [options] [folder|image]")
+    io.print_line("Usage: peektea [options] [folder|image]")
     io.print_line("")
     io.print_line("Every supported image in the folder is shown as a mosaic. Double-")
     io.print_line("press Space or the right mouse button, then hold the second")
     io.print_line("press: the mosaic resolves to the photo over 1.5 seconds. Release")
     io.print_line("to veil it again. Esc or F12 hides the window and quits")
-    io.print_line("immediately. With no path, Veil starts in the current directory;")
+    io.print_line("immediately. With no path, PeekTea starts in the current directory;")
     io.print_line("a folder without images opens in the folder navigator.")
     io.print_line("With --recursive, the filmstrip also includes images from")
     io.print_line("subfolders; the scan reads names only, never pixels.")
@@ -84,7 +84,7 @@ function print_usage() -> void:
     io.print_line("  -h, --help           show this help")
     io.print_line("  -V, --version        show the version")
     io.print_line("")
-    io.print_line("Veil never modifies your photos. It writes the window geometry")
+    io.print_line("PeekTea never modifies your photos. It writes the window geometry")
     io.print_line("and, when you save folders, a shelf index of folder paths. The")
     io.print_line("shelf stores no image paths, thumbnails, pixels, or history; use")
     io.print_line("--no-window-state or --no-shelf to disable either file. It never")
@@ -106,7 +106,7 @@ function all_digits(value: str) -> bool:
 
 
 function usage_error(message: str) -> int:
-    io.print_line(f"veil: #{message}")
+    io.print_line(f"peektea: #{message}")
     print_usage()
     return 2
 
@@ -114,7 +114,7 @@ function usage_error(message: str) -> int:
 ## A path that Linux accepts but the text UI cannot represent.  This is a
 ## normal open failure, not a CLI usage mistake.
 function path_error(message: str) -> int:
-    io.print_line(f"veil: #{message}")
+    io.print_line(f"peektea: #{message}")
     return 3
 
 
@@ -203,7 +203,7 @@ function main(args: span[str]) -> int:
             print_usage()
             return 0
         else if not end_of_options and (arg.equal("-V") or arg.equal("--version")):
-            io.print_line(f"veil #{version.VALUE}")
+            io.print_line(f"peektea #{version.VALUE}")
             return 0
         else if not end_of_options and arg.equal("--fullscreen"):
             fullscreen = true
@@ -248,7 +248,7 @@ function main(args: span[str]) -> int:
                 return usage_error("--reveal-seconds needs a non-negative integer")
             reveal_seconds = libc.parse_int(value)
         else if not end_of_options and arg.len > 1 and arg.byte_at(0) == 45:
-            io.print_line(f"veil: unknown option #{arg}")
+            io.print_line(f"peektea: unknown option #{arg}")
             print_usage()
             return 2
         else:
@@ -312,13 +312,13 @@ function main(args: span[str]) -> int:
                     start = string.String.from_str(path.dirname(canonical.as_str()))
                 else:
                     canonical.release()
-                    io.print_line("veil: cannot open that folder")
+                    io.print_line("peektea: cannot open that folder")
                     return 3
                 canonical.release()
             Result.failure as failure:
                 var error = failure.error
                 error.release()
-                io.print_line("veil: cannot open that folder")
+                io.print_line("peektea: cannot open that folder")
                 return 3
     else:
         if root_arg.len > 0:
@@ -330,7 +330,7 @@ function main(args: span[str]) -> int:
                 Result.failure as failure:
                     var error = failure.error
                     error.release()
-                    io.print_line("veil: cannot read the current directory")
+                    io.print_line("peektea: cannot read the current directory")
                     return 3
 
     if not start.as_str().is_valid_utf8():
@@ -341,8 +341,8 @@ function main(args: span[str]) -> int:
         return usage_error("the start folder is outside --root")
 
     let scripted = script.start_from_env()
-    var app_config = sapp.AppConfig.create(WINDOW_W, WINDOW_H, "Veil")
-    app_config.env_var = "MT_VEIL_SMOKE_FRAMES"
+    var app_config = sapp.AppConfig.create(WINDOW_W, WINDOW_H, "PeekTea")
+    app_config.env_var = "MT_PEEKTEA_SMOKE_FRAMES"
     let headless = app_config.resolve_headless() > 0
     let use_state = remember_window and not fullscreen and not scripted and not headless
     var state_path = string.String.create()
@@ -388,11 +388,11 @@ function main(args: span[str]) -> int:
         Result.failure as failure:
             match failure.error:
                 library.LibraryError.cannot_open:
-                    io.print_line("veil: cannot open that folder")
+                    io.print_line("peektea: cannot open that folder")
                 library.LibraryError.cannot_read:
-                    io.print_line("veil: cannot read that folder")
+                    io.print_line("peektea: cannot read that folder")
                 library.LibraryError.outside_root:
-                    io.print_line("veil: that folder is outside the root")
+                    io.print_line("peektea: that folder is outside the root")
             return 3
         Result.success as payload:
             var state = payload.value

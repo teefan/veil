@@ -1,15 +1,15 @@
-# Veil user manual
+# PeekTea user manual
 
-Veil is a folder image viewer for a screen someone else might see. Every photo is
+PeekTea is a folder image viewer for a screen someone else might see. Every photo is
 shown as a small, colourless mosaic until you deliberately ask to see it. A single
 key press or click never reveals a photo; you have to double-press and hold.
 
-This manual is for using Veil. For building it, see [`README.md`](README.md) and
+This manual is for using PeekTea. For building it, see [`README.md`](README.md) and
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## The idea in one paragraph
 
-You point Veil at a folder. It lists the folder's images as 16-pixel duotone
+You point PeekTea at a folder. It lists the folder's images as 16-pixel duotone
 mosaics: enough to recognize a composition, not enough to read a face, text, or a
 detail. When you want to see the focused photo, tap Space (or right-click) twice
 quickly and keep the second press down. The mosaic resolves into the sharp photo
@@ -17,28 +17,28 @@ over 1.5 seconds. Let go and it is a mosaic again immediately. The filmstrip, th
 navigator, and the shelf never become sharp; only the one focused image does, and
 only while you hold it.
 
-![Veil showing a folder as mosaics](docs/veiled.png)
+![PeekTea showing a folder as mosaics](docs/veiled.png)
 
 ## Install and start
 
-Veil currently targets Linux and is built with Milk Tea 0.31.0. The full build
-steps are in [`README.md`](README.md#quick-start). Once `veil` is installed:
+PeekTea currently targets Linux and is built with Milk Tea 0.31.0. The full build
+steps are in [`README.md`](README.md#quick-start). Once `peektea` is installed:
 
 ```bash
-veil ~/Pictures/some-folder
+peektea ~/Pictures/some-folder
 ```
 
 You can also run it with no path to open the current directory:
 
 ```bash
 cd ~/Pictures
-veil
+peektea
 ```
 
-Or point it at one image; Veil opens that image's folder with the image focused:
+Or point it at one image; PeekTea opens that image's folder with the image focused:
 
 ```bash
-veil ~/Pictures/some-folder/photo.jpg
+peektea ~/Pictures/some-folder/photo.jpg
 ```
 
 A folder with at least one supported image opens in the **viewer**. A folder with
@@ -53,7 +53,7 @@ cannot be decoded shows `NO PREVIEW` and stays veiled.
 
 ### 1. Open a folder and look around
 
-![Veil showing a folder as mosaics](docs/veiled.png)
+![PeekTea showing a folder as mosaics](docs/veiled.png)
 
 The left column is the **filmstrip**: one mosaic per image, in sorted order. The
 large area on the right is the **focused image**, also a mosaic. The top bar has
@@ -174,11 +174,11 @@ keys, and the honest limit of a mosaic.
 
 ## Everyday recipes
 
-### Open a private folder without leaving a trail in Veil
+### Open a private folder without leaving a trail in PeekTea
 
-Veil writes no recent-folder list, image thumbnails, or viewing history. The
+PeekTea writes no recent-folder list, image thumbnails, or viewing history. The
 folder comes from the command line. If the folder path itself is sensitive, use a
-shell alias or wrapper; Veil cannot hide the path from your shell history or the
+shell alias or wrapper; PeekTea cannot hide the path from your shell history or the
 process argv.
 
 ### Show one photo on a shared screen
@@ -187,7 +187,7 @@ Open the folder, focus the image, then double-press and hold. Release as soon as
 the other person has seen it. If you need to keep it up longer, the reveal lease
 (default 3 minutes) counts down in the status line and re-veils on its own.
 
-### Leave the desk with Veil open
+### Leave the desk with PeekTea open
 
 The viewer is veiled by default, and the shelf and navigator contain no image
 pixels. Press **Esc** or **F12** if you want to close it entirely.
@@ -204,9 +204,9 @@ Press **M** to cycle the mosaic strength: 8 / 16 / 24 / 32 / 48 pixels on the lo
 edge. Lower is more private; higher is easier to recognize. The setting is
 session-only.
 
-## Privacy: what Veil does and does not protect
+## Privacy: what PeekTea does and does not protect
 
-Veil's one guarantee:
+PeekTea's one guarantee:
 
 > While browsing, the process holds only tiny mosaic textures. A full-resolution
 > image exists only during a deliberate, held reveal, and it is unloaded on
@@ -219,18 +219,18 @@ while browsing. It does **not** protect against:
 - A screenshot or camera pointed at a revealed image.
 - A screenshot taken before the decoy.
 - Root, a debugger, GPU memory inspection, swap, or core dumps.
-- Disk forensics: Veil reads the original files and does not encrypt them.
+- Disk forensics: PeekTea reads the original files and does not encrypt them.
 - A malicious image decoder.
 - The command line and shell history.
 - A keylogger.
 
 A mosaic is a glance deterrent, not redaction. If a photo is too sensitive to show
-as a 16-pixel duotone mosaic, do not open that folder in Veil. The full threat
+as a 16-pixel duotone mosaic, do not open that folder in PeekTea. The full threat
 model is in [`design/privacy-model.md`](design/privacy-model.md).
 
-### What Veil writes
+### What PeekTea writes
 
-Veil never modifies photos. It can write two small values:
+PeekTea never modifies photos. It can write two small values:
 
 - `$XDG_STATE_HOME/veil/window` (or `$HOME/.local/state/veil/window`): four
   integers for the window size and position.
@@ -258,7 +258,7 @@ seconds; releasing at any point veils it immediately.
 
 ### Why are all my photos blurry and colourless?
 
-Veil shows mosaics by default. That is the privacy model, not a broken image or a
+PeekTea shows mosaics by default. That is the privacy model, not a broken image or a
 missing thumbnail. Double-press and hold to reveal one focused image.
 
 ### Why can't I see filenames?
@@ -283,20 +283,20 @@ error.
 ### A folder with photos opened in the navigator
 
 The files are probably not one of the supported extensions, or they are hidden
-entries. Veil opens the viewer only when the folder has at least one supported,
+entries. PeekTea opens the viewer only when the folder has at least one supported,
 non-hidden image. Check the extension list above, and use **Backspace** or the
 navigator to pick another folder.
 
 ### A phone photo appears sideways
 
-Veil applies the JPEG EXIF orientation before it builds the mosaic or uploads the
-full texture. If a file has no orientation tag, or a broken one, Veil uses the
+PeekTea applies the JPEG EXIF orientation before it builds the mosaic or uploads the
+full texture. If a file has no orientation tag, or a broken one, PeekTea uses the
 neutral orientation (1). Re-export the photo from an editor that writes the EXIF
 orientation tag if it still looks wrong.
 
 ### The image count is lower than the number of files
 
-Veil counts only supported, non-hidden image files. Other files, hidden entries,
+PeekTea counts only supported, non-hidden image files. Other files, hidden entries,
 and unreadable subfolders are skipped; the navigator header shows the skip counts
 when they matter. With `--recursive`, the count also includes supported images in
 subfolders.
@@ -307,19 +307,19 @@ That is the decoy screen. Click the photo pane again only if you mean to; to
 return, double right-click or double-press Space. **Esc** or **F12** is the real
 panic quit.
 
-### `veil` is not found after installing
+### `peektea` is not found after installing
 
 `install-local.sh` links the binary into `~/.local/bin`. Add that directory to
 `PATH`, or run the versioned binary directly:
 
 ```bash
-~/.local/opt/veil/<version>/veil ~/Pictures
+~/.local/opt/peektea/<version>/peektea ~/Pictures
 ```
 
 ### The window opens on the wrong monitor or position
 
-Wayland compositors own window placement. Veil remembers the size but cannot set
-the position there. Run `veil --x11` to go through XWayland when position memory
+Wayland compositors own window placement. PeekTea remembers the size but cannot set
+the position there. Run `peektea --x11` to go through XWayland when position memory
 matters.
 
 ### The shelf says `MISSING` or `SHELF FILE DAMAGED`
@@ -331,23 +331,23 @@ use `--shelf-file PATH` to point at another index.
 
 ### Vietnamese or other non-ASCII folder names render badly
 
-Veil loads Inter or DejaVu for the navigator and status bar. If no usable font is
-found, non-ASCII characters fall back to `?`. Set `VEIL_FONT=/path/to/font.ttf` to
+PeekTea loads Inter or DejaVu for the navigator and status bar. If no usable font is
+found, non-ASCII characters fall back to `?`. Set `PEEKTEA_FONT=/path/to/font.ttf` (the historical `VEIL_FONT` still works) to
 override the font. The path itself is unchanged.
 
 ### A folder with a non-UTF-8 name is refused
 
-Linux allows raw non-UTF-8 bytes in a path, but Veil's text UI requires UTF-8.
+Linux allows raw non-UTF-8 bytes in a path, but PeekTea's text UI requires UTF-8.
 Rename the folder before opening it.
 
-### Does Veil work on macOS or Windows?
+### Does PeekTea work on macOS or Windows?
 
 The app is built and tested on Linux with Raylib. The core model is portable, but
 window placement, the state directory, and the UI tour currently target Linux.
 
 ## Command-line options
 
-Run `veil --help` for the full list. The most useful options:
+Run `peektea --help` for the full list. The most useful options:
 
 ```text
 --root PATH          bound navigation to PATH
@@ -369,4 +369,4 @@ Open an issue for a reproducible bug or a documentation gap. For a security or
 privacy-boundary report, follow [`SECURITY.md`](SECURITY.md) instead of opening a
 public issue. Contributions follow [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-Veil is released under the [MIT License](LICENSE).
+PeekTea is released under the [MIT License](LICENSE).

@@ -21,7 +21,7 @@ function make_directory(dir: str, name: str) -> bool:
 
 
 function make_folder() -> string.String:
-    match fs.create_temporary_directory_in_system_temp("veil-model-"):
+    match fs.create_temporary_directory_in_system_temp("peektea-model-"):
         Result.success as payload:
             var dir = payload.value  # lint: ignore(prefer-let)
             for index in 0..5:
@@ -45,7 +45,7 @@ function make_folder() -> string.String:
 
 
 function make_empty_folder() -> string.String:
-    match fs.create_temporary_directory_in_system_temp("veil-model-empty-"):
+    match fs.create_temporary_directory_in_system_temp("peektea-model-empty-"):
         Result.success as payload:
             var dir = payload.value  # lint: ignore(prefer-let)
             let _ = make_directory(dir.as_str(), "album")

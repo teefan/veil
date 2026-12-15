@@ -1,10 +1,13 @@
 # Changelog
 
-All notable changes to Veil are recorded here. The version in `package.toml`
+All notable changes to PeekTea are recorded here. The version in `package.toml`
 and `src/version.mt` is the single source of truth.
 
 ## Unreleased
 
+- Renamed from Veil to PeekTea; the state directory (`$XDG_STATE_HOME/veil`)
+  and `veil-shelf` format keep their historical names so saved shelves and
+  window state survive.
 - Pin Milk Tea 0.31.0 (`mt-lang` `7428189c`) and migrate the EXIF reader to
   `const_span[ubyte]`. The compiler now links OpenSSL 3, so CI installs the
   `openssl-3` compat package on Arch.

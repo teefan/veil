@@ -33,7 +33,7 @@ function make_directory(dir: str, name: str) -> bool:
 
 
 function make_temp_dir() -> string.String:
-    match fs.create_temporary_directory_in_system_temp("veil-test-"):
+    match fs.create_temporary_directory_in_system_temp("peektea-test-"):
         Result.success as payload:
             return payload.value
         Result.failure as failure:
@@ -110,7 +110,7 @@ function test_library_allows_an_empty_folder() -> void:
 
 @[test]
 function test_library_rejects_a_missing_folder() -> void:
-    let missing = "/tmp/opencode/veil-no-such-folder-9f1a"
+    let missing = "/tmp/opencode/peektea-no-such-folder-9f1a"
     match library.Library.open(missing, missing, false):
         Result.success:
             fatal(c"library_test: missing folder should fail")

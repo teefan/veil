@@ -1,10 +1,10 @@
-# Milk Tea dogfooding - Veil
+# Milk Tea dogfooding - PeekTea
 
 **Date:** 2026-12-13 · **Toolchain:** `mtc 0.31.0` (`mt-lang` commit `7428189c`)
 **Context:** a privacy-first image viewer using `std.app`, `std.raylib`,
 `std.raygui`, `std.fs`, `std.path`, `std.string`, and `std.input`.
 
-Veil found eight upstream defects; the other findings are library/API behavior
+PeekTea found eight upstream defects; the other findings are library/API behavior
 the app handles directly. The defects were fixed in `mt-lang` with regressions
 and released as 0.29.5 through 0.30.2. Finding 14, the missing read-only view,
 was resolved in 0.31.0 with `const_span[T]`. Nothing is forked or vendored into
@@ -21,13 +21,13 @@ the app.
 | 5 | Raygui's default font is ASCII. A non-ASCII byte in `GuiStatusBar` (`·`, `—`) indexes past the glyph table and segfaults. | **Crash.** The first status line used typographic punctuation. | **Raygui/raylib font limitation, mitigated in 0.2.0.** The navigator loads a 20-pixel Inter/DejaVu atlas with Vietnamese coverage and registers it with `GuiSetFont`; the status bar no longer uses the 10-pixel ASCII bitmap. The remaining labels stay ASCII. |
 | 6 | `std.app.latch_input` latches a fixed movement set; the viewer also needs Home/End/Page, F1, F12, and M. | Low. The module documents the latch as game-specific. | **By design.** The viewer's `latch` calls `std.app.latch_input` and adds its keys. |
 | 7 | `std.path.extension` returns the leading dot (`".png"`), while the function name and the module summary do not say so. The first extension filter compared `"png"` and silently found no images. | Low; a one-line discoverability trap. | **Docs gap, fixed in 0.29.8.** `std.path.extension` now documents the leading dot; the viewer strips the dot before matching. |
-| 8 | The vendored raylib build defined only `PLATFORM_DESKTOP_GLFW` and `GRAPHICS_API_OPENGL_43`, so raylib's `config.h` kept JPEG, TGA, PSD, HDR, KTX, ASTC, PKM, and PVR disabled by default. `std.raylib.load_image` returned a 0x0 image for every JPEG. | **Blocking for real photo folders.** Veil advertised JPEG support and showed NO PREVIEW for every ordinary photo. | **Fixed in 0.29.6.** `prepare_vendored_raylib` defines `SUPPORT_FILEFORMAT_{TGA,JPG,PSD,HDR,KTX,ASTC,PKM,PVR}=1`. Regression: `test/mt/raylib_image_test.mt` loads an embedded JPEG. |
+| 8 | The vendored raylib build defined only `PLATFORM_DESKTOP_GLFW` and `GRAPHICS_API_OPENGL_43`, so raylib's `config.h` kept JPEG, TGA, PSD, HDR, KTX, ASTC, PKM, and PVR disabled by default. `std.raylib.load_image` returned a 0x0 image for every JPEG. | **Blocking for real photo folders.** PeekTea advertised JPEG support and showed NO PREVIEW for every ordinary photo. | **Fixed in 0.29.6.** `prepare_vendored_raylib` defines `SUPPORT_FILEFORMAT_{TGA,JPG,PSD,HDR,KTX,ASTC,PKM,PVR}=1`. Regression: `test/mt/raylib_image_test.mt` loads an embedded JPEG. |
 | 9 | `fs.list_entries` validated every name and failed the whole directory on the first non-UTF-8 name. A single `0xFF` byte in a filename made a folder unreadable. | **Blocking for free folder navigation.** A system browser would refuse a folder because of one file it cannot represent as text. | **Fixed in 0.29.7.** `list_entries_lossy` skips such names and counts them in `Entries.skipped_non_utf8`; strict `list_entries` keeps its contract. Regression: `test/mt/fs_test.mt` creates a raw `0xFF` name through C stdio and checks both modes. |
 | 10 | `values[i]` on a `ref[array[T, N]]` typed as the whole array, emitted only a strict-types warning in `mtc check`, and failed in C with `memcpy(values[0], ...)`. | **Silent miscompile trap.** The natural spelling passed the front-end gate and produced invalid C. | **Fixed in 0.29.7.** The semantic analyzer reports `ref cannot be indexed directly; use read(ref)[index]`. Regression: `test/mt/diagnostics/ref_array_index.mt` plus the positive `test/mt/ref_array_test.mt`. |
 | 11 | Builtin methods on a `ref[T]` receiver matched only the concrete type. `buffer.assign(...)` inside a `ref[str_buffer[N]]` helper, `value.add(...)` on `ref[atomic[T]]`, `values.as_span()` on `ref[array]`, `values.with(...)` on `simd`, and `point.with(...)` on a struct all passed `mtc check` and emitted undeclared `*_ref_*` calls in C. | **Silent miscompile trap.** The manual promises method calls auto-dereference `ref[T]`, so the natural helper form failed only in the generated C. | **Fixed in 0.29.8.** The builtin dispatch predicates unwrap `ref`/`own`, and each lowering dereferences the receiver before using its value or address. Regressions cover str_buffer, atomic, ref-array span, simd, and struct `.with`; `path.extension` and `str.slice` documentation traps are also fixed. |
 | 12 | Raygui's `GuiPanel` draws a 24-pixel header bar whenever its text pointer is non-NULL. `gui.panel(rect, "")` passes an empty string, so the panel's separator line cut through the navigator breadcrumb; the rail and pane carried the same hidden header. | Cosmetic, but it crosses text and shifts the panel body by 23 px. | **Raygui control behavior, not an mtc defect.** The app draws plain frames from `theme.PANEL`/`theme.LINE`; a `panel_plain` binding would be a future convenience. |
 | 13 | A return annotation used `Option[string.String]` without importing `std.string`. `mtc check -Werror` accepted the unresolved `string.String` and lowered it to `error`; the C backend emitted `Option_error`, and `cc` failed with incompatible types. | **Diagnostic gap / silent type substitution.** The front-end gate passed a type error that only the C compiler caught; the app had to add the missing import. | **Fixed in 0.30.2.** `resolve_named` reports `unknown module <alias> in type <name>` when a dotted type's qualifier names no import alias. Nested `Parent.Nested` types resolve before that arm; reflection meta-variables (`field.type` inside `inline for field in fields_of(T)`) stay exempt for the loop binding. Regression: `test/mt/diagnostics/unresolved_annotation_type.mt` plus a reflection fixture. |
-| 14 | A `const` array cannot form a span: `const X.as_span()` and passing `const X` to a `span[T]` parameter are rejected. Veil read its extension, font, and decoy tables through `as_span()`; 0.30.0's const-storage enforcement turned that into a borrow error. | **Compile break on the 0.30 line.** The natural "constant lookup table read through a span" pattern has no read-only span spelling; `const_ptr_of` gives a pointer, not a `data`/`len` view. | **By design; resolved in 0.31.0.** A mutable span over read-only storage is the hole the const rule closes. `const_span[T]` is now the canonical read-only many-element view: a `const` array's `as_span()` and range slices yield it, a writable `span[T]` widens to it, and the reverse conversion, writes, editable methods, `ref_of`/`ptr_of`, and `ref`/`span` parameters are rejected. Veil's EXIF reader takes `const_span[ubyte]`; its const lookup tables still iterate with `for`, and the decoy renderer keeps runtime content tables in `var` because `draw_lines` takes `span[str]`. See *Workarounds kept in the app*. |
+| 14 | A `const` array cannot form a span: `const X.as_span()` and passing `const X` to a `span[T]` parameter are rejected. PeekTea read its extension, font, and decoy tables through `as_span()`; 0.30.0's const-storage enforcement turned that into a borrow error. | **Compile break on the 0.30 line.** The natural "constant lookup table read through a span" pattern has no read-only span spelling; `const_ptr_of` gives a pointer, not a `data`/`len` view. | **By design; resolved in 0.31.0.** A mutable span over read-only storage is the hole the const rule closes. `const_span[T]` is now the canonical read-only many-element view: a `const` array's `as_span()` and range slices yield it, a writable `span[T]` widens to it, and the reverse conversion, writes, editable methods, `ref_of`/`ptr_of`, and `ref`/`span` parameters are rejected. PeekTea's EXIF reader takes `const_span[ubyte]`; its const lookup tables still iterate with `for`, and the decoy renderer keeps runtime content tables in `var` because `draw_lines` takes `span[str]`. See *Workarounds kept in the app*. |
 
 ### Browsing pass
 
@@ -254,7 +254,7 @@ Read-only views; resolves finding 14's open design question.
 
 ### 0.30.3
 
-Diagnostic precision; no new Veil defect.
+Diagnostic precision; no new PeekTea defect.
 
 - **Finding 14, diagnostics.** `const X.as_span()` and a range slice over a
   `const` array now say to iterate with `for` or keep a runtime view in `var`
@@ -291,10 +291,10 @@ storage.
 
 ### 0.29.9
 
-Compiler-repository format/lint hygiene release; no Veil defect. The compiler
+Compiler-repository format/lint hygiene release; no PeekTea defect. The compiler
 tree now has a 917-file formatter baseline, a checked-in `.mt-lint.yml` default,
 safe lint fixes, config-isolated linter tests, and the `format_lint` gate. The
-toolchain pin moved to exercise the release; Veil's checks and UI tour pass
+toolchain pin moved to exercise the release; PeekTea's checks and UI tour pass
 unchanged.
 
 ### 0.29.8
@@ -414,7 +414,7 @@ Validation:
   0 errors, refactor guard and its unit tests green.
 - Release artifact `dist/mtc-0.29.5-linux-x86_64.tar.gz` (**4,029,793 B**,
   sha256 `0b1824b6...b5265e5`), seed `a207cae5...b178`. The installed 0.29.5
-  built Veil from a root with no `third_party/`; it fetched raylib and libuv
+  built PeekTea from a root with no `third_party/`; it fetched raylib and libuv
   into the install root and the app ran the full UI tour.
 
 ### Workarounds kept in the app

@@ -1,12 +1,12 @@
-# Veil
+# PeekTea
 
-[![CI](https://github.com/teefan/veil/actions/workflows/ci.yml/badge.svg)](https://github.com/teefan/veil/actions/workflows/ci.yml)
+[![CI](https://github.com/teefan/peektea/actions/workflows/ci.yml/badge.svg)](https://github.com/teefan/peektea/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **A privacy-first folder image viewer. Every photo is a mosaic until you
 double-press and hold Space or the right mouse button.**
 
-Veil opens a folder from the command line (or the current directory) and shows its
+PeekTea opens a folder from the command line (or the current directory) and shows its
 images as low-resolution duotone mosaics. Double-press **Space** or the **right
 mouse button**, then hold the second press: the focused image resolves from its
 mosaic to full sharpness over 1.5 seconds, and releasing veils it instantly. A
@@ -21,7 +21,7 @@ a time. **V** (or the top-bar **SAVE** button) saves the current folder to the
 **Esc** (or **F12**) is a panic quit: it hides the window, drops every texture,
 and exits.
 
-**New to Veil?** The [user manual](MANUAL.md) walks through the first launch, the
+**New to PeekTea?** The [user manual](MANUAL.md) walks through the first launch, the
 reveal gesture, folder navigation, the shelf, the decoy, and panic without
 assuming any prior knowledge.
 
@@ -31,16 +31,16 @@ hand-written C in the app. The upstream fixes are tagged `v0.29.5` through
 `v0.31.0`.
 
 The running version is shown as `v1.0.0` next to the top-bar wordmark, in the
-help overlay, and by `veil --version`.
+help overlay, and by `peektea --version`.
 
-![Veil, veiled](docs/veiled.png)
+![PeekTea, veiled](docs/veiled.png)
 
 *The default state. The filmstrip and the focused pane are 16-pixel duotone
 mosaics: luminance is quantized onto five flat tones, so colour and smooth
 gradients do not survive. The window title and viewer badges never show an image
 filename or the folder path.*
 
-![Veil navigator](docs/browse.png)
+![PeekTea navigator](docs/browse.png)
 
 *Tab opens the folder navigator: a full-width list of the parent, subdirectories,
 and images. Directory names are visible; image rows stay `index extension`, so
@@ -48,7 +48,7 @@ image filenames remain private. `..`, Backspace, and Left go up; `--root PATH`
 bounds navigation to a subtree. Nothing is decoded for the list, and no texture is
 carried over when the folder changes.*
 
-![Veil shelf](docs/shelf.png)
+![PeekTea shelf](docs/shelf.png)
 
 *The shelf is a list of saved folders, not photos. `V` saves the current folder,
 `B` opens the shelf, and `Enter` reopens the folder in the normal viewer. Row
@@ -56,7 +56,7 @@ labels show the folder name and a short parent label; the absolute path and imag
 filenames are never drawn. The shelf stores folder paths only, not image paths,
 pixels, or copies.*
 
-![Veil, revealed while the reveal is held](docs/revealed.png)
+![PeekTea, revealed while the reveal is held](docs/revealed.png)
 
 *Double-press and hold Space or the right mouse button: the focused image only
 is decoded to a full
@@ -65,7 +65,7 @@ raises a magnifier lens around the pointer, and the photo outside the lens stays
 sharp. Releasing the hold, losing focus, or spending the reveal lease unloads the
 full texture immediately.*
 
-![Veil, mid-reveal dissolve](docs/reveal-mid.png)
+![PeekTea, mid-reveal dissolve](docs/reveal-mid.png)
 
 *The reveal is a 1.5-second dissolve, not a pop. The exact duotone mosaic breaks
 up tile by tile in a stable pseudo-random order while the full image behind it
@@ -74,7 +74,7 @@ place rather than cross-fading all at once; once they are gone, the block grid
 keeps refining to sharp. A shader failure falls back to a plain fade to the
 sharp image.*
 
-![Veil, focus lens zoomed](docs/zoom.png)
+![PeekTea, focus lens zoomed](docs/zoom.png)
 
 *Once zoomed past 1x, the mouse wheel magnifies the focus lens up to 3x. The lens
 is a circle around the pointer with a subtle barrel warp and an embossed metallic
@@ -84,13 +84,13 @@ magnifies past the source's native pixel density it uses a Lanczos3 resampler by
 default (bicubic is a compile-time switch); otherwise it samples the full texture
 directly. Scrolling back to 1x returns the whole sharp photo.*
 
-![Veil help](docs/help.png)
+![PeekTea help](docs/help.png)
 
 *F1 shows the whole contract: double-press behaviour, the focus lens, panic,
 mosaic strength, the navigator keys, and the honest limit of a mosaic. The help
 page is mode-aware.*
 
-![Veil decoy screen](docs/decoy.png)
+![PeekTea decoy screen](docs/decoy.png)
 
 *A pane left-click in the viewer, or **D** in either mode, replaces the screen
 with a fictional hacked-terminal display and drops every image texture. Double
@@ -101,7 +101,7 @@ Esc/F12 still performs the real panic exit.*
 ## Why this design
 
 A normal image viewer keeps thumbnails, recent folders, and quick-look previews.
-All of those are copies of the thing you are trying to hide. Veil starts from the
+All of those are copies of the thing you are trying to hide. PeekTea starts from the
 opposite rule:
 
 > While browsing, the process holds only tiny mosaic textures. Full-resolution
@@ -153,7 +153,7 @@ The consequences shape the whole app:
   (or `D` in either mode) switches to fake terminal text and drops every image
   texture; a double right-click or double Space returns. It cannot undo a screenshot taken before the click, and
   it does not hide the folder from the process argv.
-- **No image cache, viewing history, or recent list.** Veil can write two small
+- **No image cache, viewing history, or recent list.** PeekTea can write two small
   values: the four-integer window geometry (`$XDG_STATE_HOME/veil/window`) and,
   when the user explicitly saves folders, a versioned shelf index of folder
   paths (`$XDG_STATE_HOME/veil/shelf`). Neither holds image data or image
@@ -210,33 +210,33 @@ tar -xzf mtc-0.31.0-linux-x86_64.tar.gz
 export PATH="$HOME/.local/bin:$PATH"   # if install.sh reports it is not on PATH
 ```
 
-Then build Veil:
+Then build PeekTea:
 
 ```bash
 ./scripts/check-toolchain.sh
 ./scripts/install-local.sh
-veil ~/Pictures/some-folder
+peektea ~/Pictures/some-folder
 ```
 
 `install-local.sh` builds a release binary at
-`~/.local/opt/veil/<version>/veil` and points `~/.local/bin/veil` at it. Bump
+`~/.local/opt/peektea/<version>/peektea` and points `~/.local/bin/peektea` at it. Bump
 the version in `package.toml` and `src/version.mt` to keep multiple builds side
-by side; the symlink is repointed on each install. Run `veil --version` to check
+by side; the symlink is repointed on each install. Run `peektea --version` to check
 the active build; the same number is drawn in the top bar and help.
 
 Then any folder works from any directory:
 
 ```bash
 cd /tmp
-veil ~/Pictures/some-folder
+peektea ~/Pictures/some-folder
 ```
 
 For development without reinstalling:
 
 ```bash
 mtc run . -- ~/Pictures/some-folder
-mtc build . -o /tmp/veil-dev
-/tmp/veil-dev ~/Pictures/some-folder
+mtc build . -o /tmp/peektea-dev
+/tmp/peektea-dev ~/Pictures/some-folder
 ```
 
 The folder may be empty: a folder with supported images starts in the viewer, a
@@ -317,7 +317,7 @@ stays listed and shows an inline error when opened; it is never auto-pruned.
 ## CLI
 
 ```text
-veil [options] [folder|image]
+peektea [options] [folder|image]
 
   --root PATH          bound navigation to PATH (default: the filesystem)
   --browse             start in the navigator even when images exist
@@ -334,7 +334,7 @@ veil [options] [folder|image]
   -V, --version        show the version
 ```
 
-With no path, Veil starts in the current directory. A folder with images starts
+With no path, PeekTea starts in the current directory. A folder with images starts
 in the viewer; a folder without images starts in the navigator. An image path
 opens its parent folder with that image focused. `--shelf` starts in the saved
 folder list; a positional folder remains the folder `FOLDER` returns to.
@@ -348,7 +348,7 @@ or was already visited, and counts an unreadable subfolder instead of failing
 the whole tree. The scan is synchronous, so on a very large tree start deeper or
 bound it with `--root`.
 
-The folder and its images are read only. Veil writes the window-geometry state
+The folder and its images are read only. PeekTea writes the window-geometry state
 (`$XDG_STATE_HOME/veil/window`, disable with `--no-window-state`) and, when you
 save folders, a versioned shelf index (`$XDG_STATE_HOME/veil/shelf`, disable with
 `--no-shelf`). The index stores canonical folder paths only; display labels are derived. It
@@ -356,10 +356,10 @@ contains no image paths, image filenames, thumbnails, pixels, copies, or viewing
 history, and it is written `0600`. It is not encrypted: use full-disk
 encryption, or point `--shelf-file` at an encrypted volume, if that metadata
 matters. Directory names are shown only in the navigator and shelf; image
-filenames and the absolute path are never shown. The window title stays `Veil`
+filenames and the absolute path are never shown. The window title stays `PeekTea`
 except while the decoy screen is active.
 
-On Wayland the compositor owns window placement: Veil remembers the size, but it
+On Wayland the compositor owns window placement: PeekTea remembers the size, but it
 cannot restore the position. Add `--x11` to run through XWayland when position
 memory matters.
 
@@ -396,14 +396,14 @@ memory matters.
 | `design/architecture.md` | Layers, data flow, why no shader cache, testing |
 | `design/browsing.md` | The folder-navigator design and verified upstream notes |
 | `design/shelf.md` | The saved-folder model, format, controls, privacy delta, and limits |
-| `design/mt-dogfooding.md` | The upstream defects Veil found and their fixes |
+| `design/mt-dogfooding.md` | The upstream defects PeekTea found and their fixes |
 | `MANUAL.md` | Newcomer-focused user manual with a five-minute tour and FAQ |
 | `CHANGELOG.md` | Release notes and user-visible changes |
 | `CONTRIBUTING.md` | Build/test instructions and the upstream-first contribution rule |
 | `SECURITY.md` | Private vulnerability reporting and the documented limits |
 | `LICENSE` | MIT license |
 | `scripts/check-toolchain.sh` | Pin, modules, check, lint, format, tests, build smoke |
-| `scripts/install-local.sh` | Release build + versioned `~/.local/bin/veil` link |
+| `scripts/install-local.sh` | Release build + versioned `~/.local/bin/peektea` link |
 | `scripts/package-release.sh` | Release tarball + checksum for a GitHub release |
 | `scripts/make-demo-images.py` | Reproducible abstract demo folder |
 | `scripts/ui-tour.sh` | Hidden-window screenshots, navigator, shelf, recursive, lease, panic, broken, soak |
@@ -423,11 +423,11 @@ mtc test tests
 Screenshots and the GPU lifetime soak without touching the desktop:
 
 ```bash
-./scripts/ui-tour.sh /tmp/opencode/veil-ui-tour
-VEIL_DOCS=1 ./scripts/ui-tour.sh   # also refresh docs/*.png
+./scripts/ui-tour.sh /tmp/opencode/peektea-ui-tour
+PEEKTEA_DOCS=1 ./scripts/ui-tour.sh   # also refresh docs/*.png
 ```
 
-The tour sets `MT_VEIL_UI_SCRIPT` and `MT_VEIL_SMOKE_FRAMES`; the app sets
+The tour sets `MT_PEEKTEA_UI_SCRIPT` and `MT_PEEKTEA_SMOKE_FRAMES`; the app sets
 `FLAG_WINDOW_HIDDEN` before `std.app.run`, so no window is mapped and the OS
 pointer is never read. It also points `XDG_STATE_HOME` at its own state
 directory, so the shelf and window geometry never touch the user's files. It
@@ -464,7 +464,7 @@ write the window-state file, so the tour is deterministic.
 A headless run prints one line and exits 0:
 
 ```text
-veil smoke: frames=1800 full_loads=... full_unloads=... failures=... mosaics_before_release=... full_before_release=... full_width=... full_height=... images=... lens=... dissolve=... browse_row=... shelf_folders=... shelf_writes=... shelf_error=...
+peektea smoke: frames=1800 full_loads=... full_unloads=... failures=... mosaics_before_release=... full_before_release=... full_width=... full_height=... images=... lens=... dissolve=... browse_row=... shelf_folders=... shelf_writes=... shelf_error=...
 ```
 
 The tour fails if `full_loads != full_unloads` or a full texture survives a
@@ -480,7 +480,7 @@ must show zero writes, the damaged index must keep its exact bytes, and
 
 ## Dogfooding Milk Tea
 
-Veil is a first-party Milk Tea project. The language and `std/` are ours to
+PeekTea is a first-party Milk Tea project. The language and `std/` are ours to
 change when the app exposes a real gap. The fixes land in `mt-lang` with tests,
 then `toolchain.env` moves.
 
@@ -531,13 +531,13 @@ Eight upstream defects found here are fixed in **0.29.5**, **0.29.6**,
 CLI surfaces, **0.30.1** made tuple identity and the strict-C self-build
 honest, **0.30.2** closed the unresolved-annotation gap, **0.30.3** tightened
 the reflection and const-span diagnostics, and **0.31.0** introduced
-`const_span[T]` as the canonical read-only view. Veil's checks and UI tour pass
+`const_span[T]` as the canonical read-only view. PeekTea's checks and UI tour pass
 on the pinned 0.31.0.
 
 The const-storage rule is deliberate: a `const` array cannot form a mutable
 span. `const_span[T]` is the read-only answer: a `const` array's `as_span()`
 and range slices yield it, a writable `span[T]` widens to it, and the reverse
-conversion plus editable methods are rejected. Veil's EXIF reader takes
+conversion plus editable methods are rejected. PeekTea's EXIF reader takes
 `const_span[ubyte]`. Its const lookup tables iterate with `for`, and the decoy
 renderer's content tables stay in module `var` because `draw_lines` takes a
 mutable `span[str]`. The app-side choice is recorded in
@@ -545,7 +545,7 @@ mutable `span[str]`. The app-side choice is recorded in
 
 One Raygui lifecycle quirk is documented, not patched upstream: style setup must
 happen after `InitWindow`. Raygui also treats an empty string as a real
-`GuiPanel` header, so Veil draws its plain panel frames itself instead of
+`GuiPanel` header, so PeekTea draws its plain panel frames itself instead of
 passing `""`. The navigator loads a 20-pixel Inter/DejaVu atlas
 and registers it with Raygui, so the status bar uses a real TTF instead of the
 10-pixel ASCII bitmap. See [`design/mt-dogfooding.md`](design/mt-dogfooding.md)
@@ -585,4 +585,4 @@ Security reports follow [`SECURITY.md`](SECURITY.md).
 
 ## License
 
-Veil is released under the [MIT License](LICENSE).
+PeekTea is released under the [MIT License](LICENSE).

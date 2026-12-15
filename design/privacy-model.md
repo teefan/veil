@@ -1,11 +1,11 @@
-# Veil privacy model
+# PeekTea privacy model
 
-Veil is a *shoulder-surfing* control, not an encryption tool. This document
+PeekTea is a *shoulder-surfing* control, not an encryption tool. This document
 states the guarantee, the threat model, and the places where the guarantee stops.
 
 ## The one-sentence guarantee
 
-> While browsing, Veil's long-lived state contains only tiny mosaic textures (or
+> While browsing, PeekTea's long-lived state contains only tiny mosaic textures (or
 > no image pixels at all in the navigator). A full-resolution image is decoded
 > into a texture only while the reveal input (Space or the right mouse button) is
 > double-pressed and the second press is held, and that texture is unloaded on
@@ -20,7 +20,7 @@ geometry and, if the user saves folders, a shelf index of folder paths
 (with display labels derived at runtime). Neither contains image data, image
 filenames, or pixels.
 
-## What Veil protects against
+## What PeekTea protects against
 
 1. **Someone glancing at the screen.** Every image is a low-resolution duotone
    mosaic in the filmstrip and the main pane; the navigator lists image rows as
@@ -42,22 +42,22 @@ filenames, or pixels.
    double right-click or double Space returns. It is a screen cover, not
    encryption.
 
-## What Veil does not protect against
+## What PeekTea does not protect against
 
 - **A screenshot or camera pointed at a revealed image.** No user-space app can
   prevent the OS compositor or a phone camera from capturing a visible frame.
 - **A screenshot taken before the decoy.** The decoy covers the live window after
   the click; it does not erase earlier frames, OS captures, or the folder in argv.
 - **An attacker with root, debugger, or GPU memory access.** A revealed texture
-  is plain GPU memory. Veil is not a trusted-display system.
-- **Disk forensics.** Veil reads the original files and writes only the
+  is plain GPU memory. PeekTea is not a trusted-display system.
+- **Disk forensics.** PeekTea reads the original files and writes only the
   four-integer window geometry; it does not encrypt, delete, or sanitize the
   folder. Use disk encryption.
 - **A malicious image decoder.** Raylib's image loaders are C code. A malformed
   image could crash or exploit the process; the same risk exists in any viewer.
 - **A keylogger.** Space, the right mouse button, and Esc are normal input events.
 - **The command line itself.** The folder path is visible in the process argv
-  and in shell history. Veil does not rewrite either. Pass the folder with a
+  and in shell history. PeekTea does not rewrite either. Pass the folder with a
   shell alias or a wrapper if that matters.
 - **Swap, core dumps, and GPU memory.** A crash dump or suspended-to-disk page
   can retain decoded pixels. Disable core dumps and use disk encryption for a
@@ -131,12 +131,12 @@ alternative), not a generative upscaler: it invents no detail.
 ## What is deliberately absent
 
 - No thumbnail cache. A thumbnail is a full-pixel cache on disk, often synced
-  and indexed by other software. Veil derives a tiny mosaic in RAM every session.
+  and indexed by other software. PeekTea derives a tiny mosaic in RAM every session.
 - **No automatic recent list or viewing history.** The folder comes from argv.
   The shelf is the one explicit, user-curated exception: a list of folder paths
   (with derived short display labels), written only when the user presses `V`. It is never
   populated by viewing, and it stores no image paths, filenames, or pixels.
-- **Window geometry and the shelf index are the only persisted values.** Veil
+- **Window geometry and the shelf index are the only persisted values.** PeekTea
   writes `$XDG_STATE_HOME/veil/window` (or `$HOME/.local/state/veil/window`) with
   four integers: width, height, x, y. When the user saves folders it also writes
   `$XDG_STATE_HOME/veil/shelf` (or `$HOME/.local/state/veil/shelf`) with a
@@ -160,7 +160,7 @@ alternative), not a generative upscaler: it invents no detail.
 
 ## The navigator
 
-The navigator is the one place Veil shows names. It exists because a folder with
+The navigator is the one place PeekTea shows names. It exists because a folder with
 no images used to be an error, and because walking a folder tree should not
 require retyping a path. Its rules:
 
@@ -231,8 +231,8 @@ viewer behind a procedurally drawn fake terminal screen. It runs no commands and
 embedded text in the binary. Entering it unloads the full texture and every mosaic
 texture; the library still holds paths, but no pixels. Returning requires a double
 right-click or a double Space, locks the reveal until the gesture's final press is
-released, and restores the `Veil` title. Esc/F12 remains the real panic exit. The
-fake terminal title is the only time the window title is not `Veil`; it never
+released, and restores the `PeekTea` title. Esc/F12 remains the real panic exit. The
+fake terminal title is the only time the window title is not `PeekTea`; it never
 shows the folder or a filename.
 
 ## Mosaic strength
@@ -253,7 +253,7 @@ because low-frequency structure - where the eyes, mouth, and hair are - is exact
 what recognition uses. The tone mapping removes the colour and shading cues, but
 it is still only a reduction. A mosaic is **not redaction**. It reduces
 information; it does not remove all of it. If an image is too sensitive to show as
-a 16-pixel duotone mosaic, do not open that folder in Veil.
+a 16-pixel duotone mosaic, do not open that folder in PeekTea.
 
 ## Texture lifetime audit
 

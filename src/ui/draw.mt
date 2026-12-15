@@ -1,4 +1,4 @@
-## The whole Veil frame: top command bar, viewer rail/pane or the full-width
+## The whole PeekTea frame: top command bar, viewer rail/pane or the full-width
 ## navigator, status bar, help overlay, and scripted screenshots.
 ##
 ## Raygui supplies the status bar and the reveal-lease progress bar; the plain
@@ -647,8 +647,8 @@ function draw_top(
         layout.TOP_BAR_HEIGHT - 1,
         theme.LINE,
     )
-    rl.draw_text("VEIL", 20, 13, 30, theme.ACCENT)
-    let word_width = rl.measure_text("VEIL", 30)
+    rl.draw_text("PEEK TEA", 20, 13, 30, theme.ACCENT)
+    let word_width = rl.measure_text("PEEK TEA", 30)
     var version_text: str_buffer[16]
     version_text.assign_format(f"v#{version.VALUE}")
     let version_x = 20 + word_width + 8
@@ -1233,7 +1233,7 @@ function draw_help(viewer: ref[Viewer], screen: layout.Layout) -> void:
     )
     rl.draw_rectangle_rounded(panel, 0.02, 8, theme.PANEL)
     rl.draw_rectangle_rounded_lines_ex(panel, 0.02, 8, 1.0, theme.LINE)
-    rl.draw_text("VEIL", int<-panel.x + 32, int<-panel.y + 24, 30, theme.ACCENT)
+    rl.draw_text("PEEK TEA", int<-panel.x + 32, int<-panel.y + 24, 30, theme.ACCENT)
     var subtitle: str_buffer[128]
     if shelf_mode:
         subtitle.assign("FOLDER PATHS ONLY | NO PHOTOS OR HISTORY")

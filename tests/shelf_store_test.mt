@@ -9,7 +9,7 @@ import std.string as string
 
 
 function make_temp_dir() -> string.String:
-    match fs.create_temporary_directory_in_system_temp("veil-shelf-test-"):
+    match fs.create_temporary_directory_in_system_temp("peektea-shelf-test-"):
         Result.success as payload:
             return payload.value
         Result.failure as failure:

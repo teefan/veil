@@ -19,7 +19,7 @@ function error_text(error: model.ShelfError) -> str:
         model.ShelfError.cannot_read: "CANNOT READ FOLDER"
         model.ShelfError.outside_root: "OUTSIDE ROOT"
         model.ShelfError.bad_file: "SHELF FILE DAMAGED - READ ONLY"
-        model.ShelfError.newer_file: "SHELF NEEDS A NEWER VEIL"
+        model.ShelfError.newer_file: "SHELF NEEDS A NEWER PEEK TEA"
         model.ShelfError.disabled: "SHELF DISABLED"
         model.ShelfError.none: ""
 

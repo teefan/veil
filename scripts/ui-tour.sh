@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# Hidden-window UI tour for Veil.
+# Hidden-window UI tour for PeekTea.
 #
-# Runs the real app through `MT_VEIL_UI_SCRIPT` with a hidden window, writes the
+# Runs the real app through `MT_PEEKTEA_UI_SCRIPT` with a hidden window, writes the
 # screenshots, and checks the texture-lifetime counters from the smoke line.
 # It never maps a window, moves the pointer, or takes focus.
 #
 # Usage: ./scripts/ui-tour.sh [output-dir]
-#        VEIL_DOCS=1 ./scripts/ui-tour.sh   # also refresh docs/ screenshots
+#        PEEKTEA_DOCS=1 ./scripts/ui-tour.sh   # also refresh docs/ screenshots
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=../toolchain.env
 source "$ROOT/toolchain.env"
 
-TARGET="${1:-/tmp/opencode/veil-ui-tour}"
+TARGET="${1:-/tmp/opencode/peektea-ui-tour}"
 mkdir -p "$TARGET"
 TARGET="$(cd "$TARGET" && pwd)"
 FIXTURES="$TARGET/fixtures"
-BIN="$TARGET/veil"
+BIN="$TARGET/peektea"
 mkdir -p "$FIXTURES"
 # The app's state directory is isolated: the shelf and window geometry must not
 # touch the user's real files, and every default shelf path is predictable.
@@ -68,9 +68,9 @@ run_case() {
     shift 3
     local log="$TARGET/$name.log"
     echo "tour: $name ($frames frames)"
-    MT_VEIL_UI_SCRIPT="$script" MT_VEIL_SMOKE_FRAMES="$frames" \
+    MT_PEEKTEA_UI_SCRIPT="$script" MT_PEEKTEA_SMOKE_FRAMES="$frames" \
         timeout 180 "$BIN" "$@" >"$log" 2>&1
-    grep -q "veil smoke:" "$log" || {
+    grep -q "peektea smoke:" "$log" || {
         echo "ui-tour: $name produced no smoke line" >&2
         cat "$log" >&2
         exit 1
@@ -237,8 +237,8 @@ run_case browse_repeat 44 "$BROWSE_REPEAT" --browse "$NAV/root"
 expect_line browse_repeat "browse_row=4"
 
 # 13c. The top-bar mode button toggles viewer -> navigator -> viewer.
-MODE_TOGGLE="2 move 300 28;2 left 1;3 left 0;6 shot $TARGET/mode-browse.png"
-MODE_TOGGLE="$MODE_TOGGLE;8 move 300 28;8 left 1;9 left 0;12 shot $TARGET/mode-viewer.png"
+MODE_TOGGLE="2 move 423 28;2 left 1;3 left 0;6 shot $TARGET/mode-browse.png"
+MODE_TOGGLE="$MODE_TOGGLE;8 move 423 28;8 left 1;9 left 0;12 shot $TARGET/mode-viewer.png"
 run_case mode_toggle 14 "$MODE_TOGGLE" "$FIXTURES"
 expect_line mode_toggle "browse_row=1"
 
@@ -338,7 +338,7 @@ expect_line shelf_empty "full_loads=0 full_unloads=0 failures=0"
 
 # 22b. The visible top-bar SAVE button saves the current folder without V.
 rm -f "$SHELF_FILE"
-SHELF_BUTTON="2 move 510 28;2 left 1;3 left 0;6 shot $TARGET/shelf-save-button.png;8 quit"
+SHELF_BUTTON="2 move 600 28;2 left 1;3 left 0;6 shot $TARGET/shelf-save-button.png;8 quit"
 run_case shelf_button 10 "$SHELF_BUTTON" "$NAV/root/album"
 expect_line shelf_button "shelf_folders=1 shelf_writes=1"
 expect_shelf_line "f $NAV/root/album"
@@ -361,8 +361,8 @@ expect_shelf_line "f $NAV/root/album"
 expect_shelf_line "f $NAV/root/%E1%BA%A2nh%20Vi%E1%BB%87t"
 
 # 23b. The visible REMOVE and UNDO buttons do the same as X/U.
-SHELF_REMOVE_BUTTON="2 move 400 28;2 left 1;3 left 0;6 shot $TARGET/shelf-remove-button.png"
-SHELF_REMOVE_BUTTON="$SHELF_REMOVE_BUTTON;8 move 480 28;8 left 1;9 left 0"
+SHELF_REMOVE_BUTTON="2 move 508 28;2 left 1;3 left 0;6 shot $TARGET/shelf-remove-button.png"
+SHELF_REMOVE_BUTTON="$SHELF_REMOVE_BUTTON;8 move 594 28;8 left 1;9 left 0"
 SHELF_REMOVE_BUTTON="$SHELF_REMOVE_BUTTON;12 shot $TARGET/shelf-undo-button.png;14 quit"
 run_case shelf_remove_button 16 "$SHELF_REMOVE_BUTTON" --shelf "$NAV/root"
 expect_line shelf_remove_button "shelf_folders=2 shelf_writes=2"
@@ -398,7 +398,7 @@ seed_shelf <<EOF
 veil-shelf 1
 f $NAV/root/album
 EOF
-SHELF_CLICK="2 move 400 28;2 left 1;3 left 0;6 shot $TARGET/shelf-click.png"
+SHELF_CLICK="2 move 516 28;2 left 1;3 left 0;6 shot $TARGET/shelf-click.png"
 SHELF_CLICK="$SHELF_CLICK;8 move 640 148;8 left 1;9 left 0;10 left 1;11 left 0"
 SHELF_CLICK="$SHELF_CLICK;14 shot $TARGET/shelf-click-open.png;16 quit"
 run_case shelf_click 18 "$SHELF_CLICK" "$NAV/root"
@@ -478,7 +478,7 @@ if loads != unloads or before != 0:
 print(f"soak ok: {loads} reveal(s), all unloaded")
 PY
 
-if [ "${VEIL_DOCS:-0}" = "1" ]; then
+if [ "${PEEKTEA_DOCS:-0}" = "1" ]; then
     for shot in veiled revealed reveal-mid zoom decoy help lease no-preview browse browse-empty shelf shelf-empty; do
         install -m 644 "$TARGET/$shot.png" "$ROOT/docs/$shot.png"
     done

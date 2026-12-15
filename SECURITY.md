@@ -1,6 +1,6 @@
 # Security policy
 
-Veil is a shoulder-surfing control, not an encryption tool. Its guarantee stops
+PeekTea is a shoulder-surfing control, not an encryption tool. Its guarantee stops
 at screenshots, cameras, OS-level capture, root/debugger access, GPU memory,
 swap, core dumps, and the command line itself. The full threat model is in
 [`design/privacy-model.md`](design/privacy-model.md); please read it before

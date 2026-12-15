@@ -316,7 +316,7 @@ function leave_decoy(app: ref[App]) -> void:
     app.last_decoy_space = -1000
     app.last_decoy_right = -1000
     decoy.reset()
-    rl.set_window_title("Veil")
+    rl.set_window_title("PeekTea")
 
 
 ## Two presses of the same gesture within `DECOY_DOUBLE_TICKS` return to the
@@ -1222,7 +1222,7 @@ public function finish(app: ref[App], headless_frames: int) -> int:
     let unload_count = app.full_image.unload_count
     if headless_frames > 0:
         io.print_format(
-            "veil smoke: frames=%d full_loads=%d full_unloads=%d failures=%d mosaics_before_release=%d full_before_release=%d full_width=%d full_height=%d images=%d lens=%d dissolve=%d browse_row=%d shelf_folders=%d shelf_writes=%d shelf_error=%d\n",
+            "peektea smoke: frames=%d full_loads=%d full_unloads=%d failures=%d mosaics_before_release=%d full_before_release=%d full_width=%d full_height=%d images=%d lens=%d dissolve=%d browse_row=%d shelf_folders=%d shelf_writes=%d shelf_error=%d\n",
             headless_frames,
             load_count,
             unload_count,

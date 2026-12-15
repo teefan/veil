@@ -8,7 +8,7 @@ image filenames, thumbnails, pixels, copies, or a viewing history.
 ## Why folders
 
 Favoriting individual photos would create a curated index of exactly which
-images matter, and it would need a second image-level viewer inside Veil. A
+images matter, and it would need a second image-level viewer inside PeekTea. A
 folder bookmark instead:
 
 - keeps the index coarse: a shoulder-surfer learns which folders were saved,
@@ -147,7 +147,7 @@ left byte-for-byte unchanged.
 - No folder relinking when a path moves. A content hash or an inode match is a
   later feature, not part of a path bookmark.
 - No nested categories in 1.0.0. Flat tags are the planned next step.
-- Multiple Veil instances are last-write-wins. The index is tiny and writes only
+- Multiple PeekTea instances are last-write-wins. The index is tiny and writes only
   on an explicit mutation; a lock or mtime check can be added if that becomes
   real usage.
 - No plaintext copies and no encryption claim. A preservation copy or encrypted

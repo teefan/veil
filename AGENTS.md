@@ -1,8 +1,8 @@
-# Veil project rules
+# PeekTea project rules
 
 ## Upstream first
 
-Veil is a first-party Milk Tea dogfooding project. When the app exposes a real
+PeekTea is a first-party Milk Tea dogfooding project. When the app exposes a real
 gap in `mt-lang` or `std/`:
 
 1. Reproduce it with a minimal case and decide whether it is **verifiable** and
@@ -25,7 +25,7 @@ instead.
 
 - A compiler release is not done until the tag is pushed and the release
   artifact is published.
-- A Veil change that moves the compiler pin is not done until `check-toolchain`
+- A PeekTea change that moves the compiler pin is not done until `check-toolchain`
   and the hidden-window tour pass on the new toolchain.
 - Keep the working tree clean after a release: commit and push both repos.
 

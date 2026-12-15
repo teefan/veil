@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the Veil demo folder.
+"""Generate the PeekTea demo folder.
 
 The images are deliberately abstract: large words on gradients so a mosaic is
 recognizably a scene without being readable.  PIL and the system Inter font are

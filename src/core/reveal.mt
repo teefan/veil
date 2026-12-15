@@ -168,7 +168,7 @@ extending Reveal:
         this.revealed = false
         this.ticks = 0
 
-    ## Veil and require a fresh double press, for a mode switch such as the decoy
+    ## PeekTea and require a fresh double press, for a mode switch such as the decoy
     ## screen.  The caller chooses the reason so the UI can explain the lock.
     public editable function lock(reason: RevealLock) -> void:
         this.revealed = false
