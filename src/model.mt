@@ -1,5 +1,6 @@
 ## The viewer model: the current folder, the selected image, the navigator row,
-## the reveal state, the focus-lens zoom, and the session-only display settings.
+## the reveal state, the lens and whole-image zooms, and the session-only display
+## settings.
 ## No Raylib and no file I/O.
 
 import core.library as core_library
@@ -9,10 +10,11 @@ import core.scroll as scroll_ops
 import core.shelf as core_shelf
 import std.string as string
 
-## The focus lens while revealed: one wheel notch is a quarter of a step.
+## The unzoomed fit factor shared by the focus lens and whole-image zoom.
 public const MIN_REVEAL_ZOOM: float = 1.0
 public const MAX_REVEAL_ZOOM: float = 3.0
 
+## One wheel notch adds this much to either zoom factor.
 const REVEAL_ZOOM_STEP: float = 0.25
 
 ## Which full-window mode the app is showing.
@@ -167,8 +169,15 @@ public struct Viewer:
     ## First filmstrip item currently visible.
     scroll_first: int
     reveal: core_reveal.Reveal
-    ## Focus-lens magnification while revealed; 1.0 when veiled.
+    ## Focus-lens magnification while revealed; 1.0 when veiled or in
+    ## whole-image zoom.
     reveal_zoom: float
+    ## Whole-image zoom relative to the fitted rect; 1.0 when veiled or in
+    ## lens zoom.  The caller clamps it to the source's native pixel size.
+    image_zoom: float
+    ## Pan offset of the whole-image zoom in screen pixels from the pane centre.
+    image_pan_x: float
+    image_pan_y: float
     ## Long-edge pixel count of the mosaic texture.
     mosaic_dim: int
     help_open: bool
@@ -212,6 +221,9 @@ extending Viewer:
             scroll_first = 0,
             reveal = core_reveal.Reveal.create(reveal_seconds),
             reveal_zoom = MIN_REVEAL_ZOOM,
+            image_zoom = MIN_REVEAL_ZOOM,
+            image_pan_x = 0.0,
+            image_pan_y = 0.0,
             mosaic_dim = mosaic.clamp_dim(mosaic_dim),
             help_open = false,
             decoy = false,
@@ -421,9 +433,14 @@ extending Viewer:
     public editable function cycle_mosaic() -> void:
         this.mosaic_dim = mosaic.next_dim(this.mosaic_dim)
 
-    ## One wheel notch while revealed.  The range is [MIN_REVEAL_ZOOM,
-    ## MAX_REVEAL_ZOOM]; a large touchpad delta clamps instead of escaping it.
+    ## One wheel notch up while revealed zooms the focus lens.  The range is
+    ## [MIN_REVEAL_ZOOM, MAX_REVEAL_ZOOM]; a large touchpad delta clamps instead
+    ## of escaping it.  Zooming the lens leaves whole-image zoom.
     public editable function adjust_reveal_zoom(wheel: float) -> void:
+        if wheel > 0.0:
+            this.image_zoom = MIN_REVEAL_ZOOM
+            this.image_pan_x = 0.0
+            this.image_pan_y = 0.0
         var next = this.reveal_zoom + wheel * REVEAL_ZOOM_STEP
         if next < MIN_REVEAL_ZOOM:
             next = MIN_REVEAL_ZOOM
@@ -431,14 +448,44 @@ extending Viewer:
             next = MAX_REVEAL_ZOOM
         this.reveal_zoom = next
 
+    ## Wheel-down whole-image zoom.  `wheel` is the positive zoom-in amount and
+    ## `max_zoom` is the native-size ceiling computed from the source and pane;
+    ## the caller guarantees the two zoom modes never stack.
+    public editable function adjust_image_zoom(wheel: float, max_zoom: float) -> void:
+        var limit = max_zoom
+        if limit < MIN_REVEAL_ZOOM:
+            limit = MIN_REVEAL_ZOOM
+        if wheel > 0.0:
+            this.reveal_zoom = MIN_REVEAL_ZOOM
+        var next = this.image_zoom + wheel * REVEAL_ZOOM_STEP
+        if next < MIN_REVEAL_ZOOM:
+            next = MIN_REVEAL_ZOOM
+        if next > limit:
+            next = limit
+        this.image_zoom = next
+        if this.image_zoom <= MIN_REVEAL_ZOOM:
+            this.image_pan_x = 0.0
+            this.image_pan_y = 0.0
+
+    public editable function set_image_pan(x: float, y: float) -> void:
+        this.image_pan_x = x
+        this.image_pan_y = y
+
     public editable function reset_reveal_zoom() -> void:
         this.reveal_zoom = MIN_REVEAL_ZOOM
+        this.image_zoom = MIN_REVEAL_ZOOM
+        this.image_pan_x = 0.0
+        this.image_pan_y = 0.0
 
-    ## True only when the wheel has magnified past the full-image 1x state.  At
-    ## 1x the pane draws the sharp full image; above it the magnifier lens warps
-    ## the focused region while the rest of the photo stays sharp.
+    ## True only when the wheel has magnified the focus lens past 1x.  At 1x the
+    ## pane draws the sharp full image; above it the magnifier lens warps the
+    ## focused region while the rest of the photo stays sharp.
     public function lens_active() -> bool:
         return this.reveal_zoom > MIN_REVEAL_ZOOM
+
+    ## True when the whole revealed image is scaled above the fitted rect.
+    public function image_zoom_active() -> bool:
+        return this.image_zoom > MIN_REVEAL_ZOOM
 
     public editable function toggle_help() -> void:
         this.help_open = not this.help_open

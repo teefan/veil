@@ -116,17 +116,24 @@ fading tiles; a missing mosaic still refines from blocky to sharp. The reveal
 animation never outlives the hold: releasing still unloads the full texture in
 that fixed step.
 
-The focus lens shader is used after the dissolve. It magnifies around the
-pointer with a subtle barrel warp, so the glass reads as a lens rather than a
-flat zoom; outside the lens it samples the same texture at the unzoomed
-position, so the photo stays sharp. The shader compares the source density to
-the lens magnification: while the source still has at least one pixel per screen
-pixel it samples the full texture directly, and past that it switches to a 7×7
-Lanczos3 sample by default (a 4-tap bicubic alternative remains in the shader).
-That is interpolation, not invented detail. An embossed metallic rim marks the
-lens: a dark outer edge, a light face, and an offset highlight and shadow. It is
-cosmetic and carries no pixels. A shader compile failure falls back to the sharp
-full image, so the lens is never on the privacy path.
+The focus lens shader is used after the dissolve when the wheel zooms up. It
+magnifies around the pointer with a subtle barrel warp, so the glass reads as a
+lens rather than a flat zoom; outside the lens it samples the same texture at
+the unzoomed position, so the photo stays sharp. The shader compares the source
+density to the lens magnification: while the source still has at least one pixel
+per screen pixel it samples the full texture directly, and past that it switches
+to a 7×7 Lanczos3 sample by default (a 4-tap bicubic alternative remains in the
+shader). That is interpolation, not invented detail. An embossed metallic rim
+marks the lens: a dark outer edge, a light face, and an offset highlight and
+shadow. It is cosmetic and carries no pixels. A shader compile failure falls back
+to the sharp full image, so the lens is never on the privacy path.
+
+Wheel down uses no shader for whole-image zoom: it scales the fitted image
+rectangle around the pane centre, clips it to the pane, and stops at the native
+1:1 factor returned by `core.mosaic.native_zoom_limit`. Left-drag pans the scaled
+image within `core.mosaic.clamp_pan`'s bounds. It samples the one full texture
+through the normal textured quad path, so it creates no derived texture or image
+data. The two zoom modes are mutually exclusive and reset when the reveal hides.
 
 While veiled, there is no full-resolution copy anywhere in the process. The cost
 is a decode per new filmstrip item; the benefit is the guarantee.
@@ -208,7 +215,7 @@ state. The app decides when to load (first `V`/`B`, or `--shelf`), and switches
 `Viewer.source` between `folder` and `shelf`.
 
 Entering the shelf calls `full_image.veil()`, `mosaic_cache.drop_all()`, resets
-the lens, and locks reveal with `RevealLock.shelf` until the held input is
+both zooms, and locks reveal with `RevealLock.shelf` until the held input is
 released. The shelf list decodes no pixels. Enter selects a bookmark, opens it
 with the session root/recursive, adopts the `Library`, and returns to folder
 source; a failure keeps the shelf and shows a generic inline error. The folder
@@ -284,12 +291,13 @@ that creates a full texture.
 - **Left rail (viewer):** as many mosaic thumbnails as fit (five at the default
   800-pixel height), index labels, scrollbar.
 - **Centre:** focused mosaic or the transient full image; during the first 1.5
-  seconds of a reveal, the mosaic tiles fade while the full texture refines,
-  then the focus lens is available above 1x. The pane carries a
-  VEILED/REVEALING/REVEALED badge and a decode-failure badge.
-- **Bottom:** status bar, the reveal-lease progress bar, and the lens zoom. The
-  lease counts whole seconds as `M:SS`, so the text updates once per second; the
-  status line never contains a filename.
+  seconds of a reveal, the mosaic tiles fade while the full texture refines.
+  After the dissolve, wheel up enables the focus lens and wheel down enables
+  whole-image zoom up to native 1:1 size, with left-drag pan while zoomed. The
+  pane carries a VEILED/REVEALING/REVEALED badge and a decode-failure badge.
+- **Bottom:** status bar, the reveal-lease progress bar, and the lens or
+  whole-image zoom readout. The lease counts whole seconds as `M:SS`, so the
+  text updates once per second; the status line never contains a filename.
 - **Help overlay:** F1, ASCII-only, click or F1 to close. It is mode-aware and
   feature-aware: the Tab line appears only when the folder has images, and the
   shelf lines and write notice adapt to `--no-shelf`.
@@ -306,8 +314,8 @@ hidden-window tour able to click buttons without moving the OS pointer.
 - `tests/reveal_test.mt` — double-press latch and window, hold, release, focus
   loss, lease expiry and whole-second countdown, abort, decoy lock, browse lock,
   zero-limit, lock reasons, and dissolve progress.
-- `tests/mosaic_test.mt` — target sizes, tone mapping, aspect fit, rect hit test,
-  cycle.
+- `tests/mosaic_test.mt` — target sizes, tone mapping, aspect fit, native zoom
+  limit, pan clamp, rect hit test, cycle.
 - `tests/scroll_test.mt` — filmstrip visibility, selection clamping, and the
   visible window used by both the rail and the mosaic prefetch.
 - `tests/library_test.mt` — extension filter, hidden files, directories, sorting,
@@ -316,7 +324,8 @@ hidden-window tour able to click buttons without moving the OS pointer.
 - `tests/window_state_test.mt` — window-state parsing, negative positions,
   malformed and out-of-range rejection.
 - `tests/model_test.mt` — selection, navigation lock, decoy mode, mosaic cycle,
-  lens zoom clamping, navigator row mapping, mode round-trips, empty-folder start.
+  lens and whole-image zoom clamping, zoom-mode switching and reset, navigator
+  row mapping, mode round-trips, empty-folder start.
 - `tests/script_test.mt` — command parsing, held keys, wheel, pointer, right
   button, navigator keys, shelf keys, quit.
 - `tests/shelf_test.mt` — the versioned format, percent codec, dedupe, labels,
@@ -328,15 +337,16 @@ hidden-window tour able to click buttons without moving the OS pointer.
 - `tests/shelf_store_test.mt` — missing/bad/newer/oversized files, round-trip
   `0600` permissions, and missing-folder marking.
 - `scripts/ui-tour.sh` — hidden-window screenshots, single-press and slow-double
-  rejection, the 1.5-second dissolve, focus-lens zoom, decoy screen
-  and both return gestures, lease, exit-while-revealed, panic, broken image,
-  navigator start/open/up, empty folder, `--root` clamp, outside-root symlink,
-  double-click, held Up/Down repeat, top-bar mode toggle, navigator help/decoy,
-  file argument, navigator panic, recursive subtree/navigation, the shelf
-  save/open/unsave/undo/missing/damaged cases, the mixed-format decode case, the
-  EXIF orientation case, and a 1,800-frame texture-lifetime soak.
+  rejection, the 1.5-second dissolve, focus-lens zoom, whole-image zoom to native
+  1:1 with left-drag pan, decoy screen and both return gestures, lease,
+  exit-while-revealed, panic, broken image, navigator start/open/up, empty
+  folder, `--root` clamp, outside-root symlink, double-click, held Up/Down
+  repeat, top-bar mode toggle, navigator help/decoy, file argument, navigator
+  panic, recursive subtree/navigation, the shelf save/open/unsave/undo/missing/
+  damaged cases, the mixed-format decode case, the EXIF orientation case, and a
+  1,800-frame texture-lifetime soak.
 
-The suite is 11 files / 89 tests. The core tests never open a window. The
+The suite is 11 files / 92 tests. The core tests never open a window. The
 orientation test uses Raylib's CPU image functions only; the tour is the only
 test that touches the GPU, and it uses `FLAG_WINDOW_HIDDEN`.
 

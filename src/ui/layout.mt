@@ -15,6 +15,7 @@ const RAIL_WIDTH: int = 220
 const GAP: int = 12
 const THUMB_WIDTH: int = 196
 const THUMB_HEIGHT: int = 112
+const PANE_INSET: float = 8.0
 
 ## The navigator is a full-width list under the top bar.  The header is two
 ## text lines (breadcrumb, then counts/errors), so it is taller than one row.
@@ -103,6 +104,15 @@ extending Layout:
             thumb_height = THUMB_HEIGHT,
             visible_rows = visible_rows,
             browse_rows = browse_rows,
+        )
+
+    ## The focused-image drawing area inside the pane frame.
+    public function pane_inner() -> rl.Rectangle:
+        return rl.Rectangle(
+            x = this.pane.x + PANE_INSET,
+            y = this.pane.y + PANE_INSET,
+            width = this.pane.width - PANE_INSET * 2.0,
+            height = this.pane.height - PANE_INSET * 2.0,
         )
 
     ## The rectangle of a navigator row, where `row` is 0-based within the

@@ -247,7 +247,7 @@ Toolchain pin; no new PeekTea defect.
   package is needed; 0.34.6 fixes named-constant `match` lowering, mutable
   `str_buffer[N]` foreign arguments behind `ref[T]`, and literal-brace
   f-strings.
-- PeekTea compiles, passes 11 test files / 89 tests, and passes the
+- PeekTea compiles, passes 11 test files / 92 tests, and passes the
   hidden-window UI tour on the pin.
 
 ### 0.34.3
@@ -258,8 +258,7 @@ Local app shell and rich input snapshot; no new PeekTea defect.
   only. PeekTea now carries the fixed-timestep shell and rich input snapshot in
   `src/app_shell.mt` and `src/input_state.mt`.
 - 0.34.3 also fixes `std.crypto`, `std.io`, and the `mtc test` isolation
-  defects. PeekTea's checks, 11 test files / 89 tests, and hidden-window UI tour
-  pass on the pin.
+  defects. PeekTea's checks and hidden-window UI tour pass on the pin.
 
 ### 0.31.0
 

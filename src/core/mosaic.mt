@@ -153,6 +153,49 @@ public function fit_rect(
     )
 
 
+## The largest whole-image zoom factor, relative to the fitted rectangle, that
+## does not enlarge the source past one screen pixel per source pixel.  An image
+## that is already fitted at or above its native size returns 1.0.
+public function native_zoom_limit(
+    source_width: int,
+    source_height: int,
+    dest_width: float,
+    dest_height: float,
+) -> float:
+    if (
+        source_width <= 0
+        or source_height <= 0
+        or dest_width <= 0.0
+        or dest_height <= 0.0
+    ):
+        return 1.0
+    var scale = dest_width / source_width
+    let vertical = dest_height / source_height
+    if vertical < scale:
+        scale = vertical
+    if scale >= 1.0:
+        return 1.0
+    return 1.0 / scale
+
+
+## Clamp a whole-image zoom pan offset so the scaled image never leaves its
+## own edges inside the pane.  A non-overflowing axis has no pan range.
+public function clamp_pan(
+    offset: float,
+    content_size: float,
+    view_size: float,
+) -> float:
+    if content_size <= view_size or view_size <= 0.0:
+        return 0.0
+    let limit = (content_size - view_size) * 0.5
+    var clamped = offset
+    if clamped < -limit:
+        clamped = -limit
+    if clamped > limit:
+        clamped = limit
+    return clamped
+
+
 ## True when `x, y` is inside a rectangle.
 public function rect_contains(rect: Rect, x: float, y: float) -> bool:
     return (

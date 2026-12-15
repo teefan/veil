@@ -138,6 +138,8 @@ function test_reveal_zoom_clamps_and_resets() -> void:
     defer: viewer.release()
     expect_eq(viewer.reveal_zoom, model.MIN_REVEAL_ZOOM)
     expect_eq(viewer.lens_active(), false)
+    expect_eq(viewer.image_zoom, model.MIN_REVEAL_ZOOM)
+    expect_eq(viewer.image_zoom_active(), false)
     viewer.adjust_reveal_zoom(1.0)
     expect_eq(viewer.reveal_zoom, 1.25)
     expect_eq(viewer.lens_active(), true)
@@ -152,6 +154,48 @@ function test_reveal_zoom_clamps_and_resets() -> void:
     viewer.reset_reveal_zoom()
     expect_eq(viewer.reveal_zoom, model.MIN_REVEAL_ZOOM)
     expect_eq(viewer.lens_active(), false)
+
+
+@[test]
+function test_image_zoom_clamps_to_native_limit_and_switches_modes() -> void:
+    var dir = make_folder()  # lint: ignore(prefer-let)
+    defer: cleanup(ref_of(dir))
+    let opened = library.Library.open(dir.as_str(), dir.as_str(), false) else:
+        fatal(c"model_test: library open failed")
+    var viewer = model.Viewer.create(opened, 16, 10)
+    defer: viewer.release()
+    expect_eq(viewer.image_zoom, model.MIN_REVEAL_ZOOM)
+    expect_eq(viewer.image_zoom_active(), false)
+    viewer.adjust_image_zoom(1.0, 1.25)
+    expect_eq(viewer.image_zoom, 1.25)
+    expect_eq(viewer.image_zoom_active(), true)
+    expect_eq(viewer.lens_active(), false)
+    viewer.adjust_image_zoom(10.0, 1.25)
+    expect_eq(viewer.image_zoom, 1.25)
+    viewer.set_image_pan(40.0, -20.0)
+    expect_eq(viewer.image_pan_x, 40.0)
+    expect_eq(viewer.image_pan_y, -20.0)
+    # Wheel-up lens zoom leaves whole-image zoom and clears its pan.
+    viewer.adjust_reveal_zoom(1.0)
+    expect_eq(viewer.reveal_zoom, 1.25)
+    expect_eq(viewer.lens_active(), true)
+    expect_eq(viewer.image_zoom, model.MIN_REVEAL_ZOOM)
+    expect_eq(viewer.image_zoom_active(), false)
+    expect_eq(viewer.image_pan_x, 0.0)
+    expect_eq(viewer.image_pan_y, 0.0)
+    # Wheel-down whole-image zoom switches back out of lens mode.
+    viewer.adjust_image_zoom(1.0, 2.0)
+    expect_eq(viewer.image_zoom, 1.25)
+    expect_eq(viewer.reveal_zoom, model.MIN_REVEAL_ZOOM)
+    expect_eq(viewer.lens_active(), false)
+    # An image already fitted at or above native size cannot whole-zoom.
+    viewer.adjust_image_zoom(1.0, 1.0)
+    expect_eq(viewer.image_zoom, model.MIN_REVEAL_ZOOM)
+    expect_eq(viewer.image_zoom_active(), false)
+    viewer.set_image_pan(10.0, 10.0)
+    viewer.reset_reveal_zoom()
+    expect_eq(viewer.image_pan_x, 0.0)
+    expect_eq(viewer.image_pan_y, 0.0)
 
 
 @[test]

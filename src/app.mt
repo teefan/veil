@@ -89,6 +89,10 @@ public struct App:
     reveal_ticks: int
     space_press: core_reveal.DoublePress
     right_press: core_reveal.DoublePress
+    ## Left-button drag state for panning the whole-image zoom.
+    pan_dragging: bool
+    pan_last_x: float
+    pan_last_y: float
     last_browse_click_row: int
     last_browse_click_tick: int
     ## The last displayed-frame latch consumed by `step`.  `app_shell` may run
@@ -161,6 +165,9 @@ public function open(folder: str, config: Config) -> Result[App, library.Library
         reveal_ticks = 0,
         space_press = core_reveal.DoublePress.create(),
         right_press = core_reveal.DoublePress.create(),
+        pan_dragging = false,
+        pan_last_x = 0.0,
+        pan_last_y = 0.0,
         last_browse_click_row = -1000,
         last_browse_click_tick = -1000,
         last_latch_generation = -1,
@@ -290,6 +297,7 @@ function save_window_state(app: ref[App]) -> void:
 function reset_reveal_press(app: ref[App]) -> void:
     app.space_press = core_reveal.DoublePress.create()
     app.right_press = core_reveal.DoublePress.create()
+    app.pan_dragging = false
 
 
 ## Replace the viewer with the fake terminal screen.  Every image texture is
@@ -504,12 +512,19 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
     apply_reveal_change(ref_of(app), change)
 
     if app.viewer.reveal.revealed:
-        # The wheel is an event: consume it once per displayed frame.  While
-        # revealed it drives the focus lens; navigation is intentionally dead.
+        # The wheel is an event: consume it once per displayed frame.  Wheel up
+        # zooms the focus lens; wheel down zooms the whole image up to its
+        # native pixel size.  Navigation is intentionally dead while revealed.
         if new_frame:
             let wheel = input.wheel_delta().y
-            if wheel != 0.0:
+            if wheel > 0.0:
                 app.viewer.adjust_reveal_zoom(wheel)
+            else if wheel < 0.0:
+                let max_zoom = image_zoom_limit(ref_of(app))
+                app.viewer.adjust_image_zoom(-wheel, max_zoom)
+        if app.viewer.image_zoom_active():
+            app.viewer.adjust_image_zoom(0.0, image_zoom_limit(ref_of(app)))
+        update_image_pan(ref_of(app), input, new_frame)
         ensure_mosaics(ref_of(app), ref_of(app.viewer))
         return
     if app.viewer.help_open:
@@ -1073,6 +1088,7 @@ function update_reveal_press(
 function apply_reveal_change(app: ref[App], change: core_reveal.RevealChange) -> void:
     match change:
         core_reveal.RevealChange.show:
+            app.pan_dragging = false
             if app.viewer.image_count() == 0:
                 let _ = app.viewer.reveal.abort()
                 return
@@ -1082,8 +1098,84 @@ function apply_reveal_change(app: ref[App], change: core_reveal.RevealChange) ->
         core_reveal.RevealChange.hide:
             app.full_image.veil()
             app.viewer.reset_reveal_zoom()
+            app.pan_dragging = false
         core_reveal.RevealChange.none:
             pass
+
+
+## The largest whole-image zoom factor for the current source and pane.  A
+## source already displayed at or above its native size returns 1.0, so wheel
+## down cannot upscale past one screen pixel per source pixel.
+function image_zoom_limit(app: ref[App]) -> float:
+    if (
+        not app.full_image.loaded
+        or app.full_image.source_width <= 0
+        or app.full_image.source_height <= 0
+    ):
+        return model.MIN_REVEAL_ZOOM
+    let screen = current_layout()
+    let inner = screen.pane_inner()
+    return mosaic.native_zoom_limit(
+        app.full_image.source_width,
+        app.full_image.source_height,
+        inner.width,
+        inner.height,
+    )
+
+
+## Left-drag pans the whole-image zoom inside the pane.  The reveal gesture
+## uses Space or the right mouse button, so the left button is free while the
+## image is revealed and cannot enter the decoy until the reveal is released.
+function update_image_pan(
+    app: ref[App],
+    input: ref[inp.InputSnapshot],
+    new_frame: bool,
+) -> void:
+    if not new_frame:
+        return
+    let active = (
+        app.viewer.image_zoom_active()
+        and app.viewer.reveal.reveal_progress() >= 1.0
+    )
+    if not active:
+        app.pan_dragging = false
+        return
+    let pointer = input.pointer_position()
+    if input.mouse_just_pressed(0):
+        app.pan_dragging = true
+        app.pan_last_x = pointer.x
+        app.pan_last_y = pointer.y
+        return
+    if not input.mouse_button_down(0):
+        app.pan_dragging = false
+        return
+    if not app.pan_dragging:
+        return
+    let delta_x = pointer.x - app.pan_last_x
+    let delta_y = pointer.y - app.pan_last_y
+    app.pan_last_x = pointer.x
+    app.pan_last_y = pointer.y
+    if delta_x == 0.0 and delta_y == 0.0:
+        return
+    let screen = current_layout()
+    let inner = screen.pane_inner()
+    let fitted = mosaic.fit_rect(
+        app.full_image.source_width,
+        app.full_image.source_height,
+        inner.x,
+        inner.y,
+        inner.width,
+        inner.height,
+    )
+    let zoomed_width = fitted.width * app.viewer.image_zoom
+    let zoomed_height = fitted.height * app.viewer.image_zoom
+    let next_x = mosaic.clamp_pan(
+        app.viewer.image_pan_x + delta_x, zoomed_width, inner.width
+    )
+    let next_y = mosaic.clamp_pan(
+        app.viewer.image_pan_y + delta_y, zoomed_height, inner.height
+    )
+    app.viewer.set_image_pan(next_x, next_y)
 
 
 ## Decode the focused image and every visible filmstrip item into tiny textures.
@@ -1208,6 +1300,7 @@ public function finish(app: ref[App], headless_frames: int) -> int:
     let shelf_folders = app.viewer.shelf_count()
     let shelf_writes = app.shelf_writes
     let shelf_error = int<-app.viewer.shelf.error
+    let image_zoom = int<-(app.viewer.image_zoom * 100.0 + 0.5)
     let lens_valid = ui.lens_valid()
     let dissolve_valid = ui.dissolve_valid()
     app.full_image.release()
@@ -1222,7 +1315,7 @@ public function finish(app: ref[App], headless_frames: int) -> int:
     let unload_count = app.full_image.unload_count
     if headless_frames > 0:
         io.print_format(
-            "peektea smoke: frames=%d full_loads=%d full_unloads=%d failures=%d mosaics_before_release=%d full_before_release=%d full_width=%d full_height=%d images=%d lens=%d dissolve=%d browse_row=%d shelf_folders=%d shelf_writes=%d shelf_error=%d\n",
+            "peektea smoke: frames=%d full_loads=%d full_unloads=%d failures=%d mosaics_before_release=%d full_before_release=%d full_width=%d full_height=%d images=%d lens=%d dissolve=%d browse_row=%d shelf_folders=%d shelf_writes=%d shelf_error=%d image_zoom=%d\n",
             headless_frames,
             load_count,
             unload_count,
@@ -1238,6 +1331,7 @@ public function finish(app: ref[App], headless_frames: int) -> int:
             shelf_folders,
             shelf_writes,
             shelf_error,
+            image_zoom,
         )
         if load_count != unload_count:
             return 1

@@ -34,7 +34,7 @@ file stay as they are.
 - The breadcrumb root and parent labels are clickable; the current label and
   intermediate `...` marker are display-only. The `..` row, Backspace, and Left
   are the primary navigation.
-- Tests: 89 pure/in-language tests across 11 files; the tour adds navigator
+- Tests: 92 pure/in-language tests across 11 files; the tour adds navigator
   start/open/up, empty folder, `--root` clamp, outside-root symlink,
   double-click, navigator help/decoy, file argument, navigator panic, and the
   recursive subtree cases. Shelf, EXIF, and format coverage live in the same
@@ -221,7 +221,7 @@ the navigator.
 The privacy-critical part, in this order:
 
 1. Refuse the change if `reveal.revealed` (or panic/decoy).
-2. `full_image.veil()` defensively; reset the lens zoom.
+2. `full_image.veil()` defensively; reset both zoom modes.
 3. Scan the target. This reads names and metadata only.
 4. On success: `mosaic_cache.drop_all()`, swap the folder, reset
    `selected`/`browse_selected`/both scroll positions, keep `mosaic_dim`. On

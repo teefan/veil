@@ -119,6 +119,24 @@ function test_fit_rect_degenerate() -> void:
 
 
 @[test]
+function test_native_zoom_limit() -> void:
+    # 1200x800 fitted into 1008x640 is downscaled 0.8x; 100% native is 1.25x.
+    expect_eq(mosaic.native_zoom_limit(1200, 800, 1008.0, 640.0), 1.25)
+    # A small image fitted larger than its source cannot zoom past 1.0.
+    expect_eq(mosaic.native_zoom_limit(400, 300, 1008.0, 640.0), 1.0)
+    expect_eq(mosaic.native_zoom_limit(0, 300, 1008.0, 640.0), 1.0)
+    expect_eq(mosaic.native_zoom_limit(400, 300, 0.0, 640.0), 1.0)
+
+
+@[test]
+function test_pan_clamp() -> void:
+    expect_eq(mosaic.clamp_pan(0.0, 1200.0, 1008.0), 0.0)
+    expect_eq(mosaic.clamp_pan(500.0, 1200.0, 1008.0), 96.0)
+    expect_eq(mosaic.clamp_pan(-500.0, 1200.0, 1008.0), -96.0)
+    expect_eq(mosaic.clamp_pan(50.0, 900.0, 1008.0), 0.0)
+
+
+@[test]
 function test_rect_contains() -> void:
     let r = mosaic.Rect(x = 10.0, y = 20.0, width = 100.0, height = 50.0)
     expect_eq(mosaic.rect_contains(r, 10.0, 20.0), true)

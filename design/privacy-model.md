@@ -10,9 +10,9 @@ states the guarantee, the threat model, and the places where the guarantee stops
 > into a texture only while the reveal input (Space or the right mouse button) is
 > double-pressed and the second press is held, and that texture is unloaded on
 > release, focus loss, lease expiry, folder
-> change, or panic. The magnifier lens samples that one texture and creates no
-> derived copy. The reveal resolves from the mosaic over 1.5 seconds; the veil is
-> immediate.
+> change, or panic. The magnifier lens and whole-image zoom sample that one
+> texture and create no derived copy. The reveal resolves from the mosaic over
+> 1.5 seconds; the veil is immediate.
 
 The guarantee is architectural, not a setting. There is no "show all" mode and
 no thumbnail cache on disk. The only on-disk values are the four-integer window
@@ -111,22 +111,30 @@ Rules:
 - **Panic is unconditional.** Esc or F12 hides the window, drops every texture,
   and exits. There is no confirmation dialog; a confirmation is a delay.
 
-## The focus lens
+## Zoom while revealed
 
-At 1x, once the 1.5-second dissolve finishes, holding the reveal shows the whole
-photo sharp. Raising the wheel above
-1x activates one fragment shader: the pointer becomes the centre of a circular
-magnifier, the lens magnifies from just above 1x up to 3x (a wheel notch is
-0.25x) with a subtle barrel warp, and the photo outside the lens stays sharp.
-Scrolling back to 1x returns the full sharp image. An embossed metallic rim
-(dark outer edge, light face, top-left highlight and bottom-right shadow) marks
-the lens boundary; it is cosmetic and adds no data. The lens samples the one
-full texture and creates no derived blur copy, so there is no extra image data
-to unload. A shader failure falls back to the sharp
-full image; the privacy guarantee is unchanged. The wheel never navigates while
-the reveal is held. Where the lens magnifies past the source's native pixel
-density it uses Lanczos3 interpolation by default (bicubic is a compile-time
-alternative), not a generative upscaler: it invents no detail.
+Once the 1.5-second dissolve finishes, holding the reveal shows the whole photo
+sharp. Scrolling the wheel up activates one fragment shader: the pointer becomes
+the centre of a circular magnifier, the lens magnifies from just above 1x up to
+3x (a wheel notch is 0.25x) with a subtle barrel warp, and the photo outside the
+lens stays sharp. An embossed metallic rim (dark outer edge, light face, top-left
+highlight and bottom-right shadow) marks the lens boundary; it is cosmetic and
+adds no data. The lens samples the one full texture and creates no derived blur
+copy, so there is no extra image data to unload. A shader failure falls back to
+the sharp full image; the privacy guarantee is unchanged.
+
+Scrolling the wheel down switches to whole-image zoom with no shader: the whole
+revealed photo scales uniformly from the fitted size up to its native 1:1 pixel
+size and no further. If the fitted image is already at or above its native size,
+the limit is 1.0 and wheel down does not enlarge it. The zoomed image is clipped
+to the pane and left-drag pans it inside its bounds. This also samples only the
+one full texture and creates no derived image, shader, or copy. The two zoom
+modes are mutually exclusive; switching direction switches mode, and releasing
+the reveal, focus loss, lease expiry, the decoy, or a folder/source switch
+resets both. The wheel never navigates while the reveal is held. Where the lens
+magnifies past the source's native pixel density it uses Lanczos3 interpolation
+by default (bicubic is a compile-time alternative), not a generative upscaler:
+it invents no detail.
 
 ## What is deliberately absent
 
@@ -206,7 +214,7 @@ exactly which images matter. Its rules:
   it; `U` restores the last removal for the session. Browsing the shelf, opening
   a saved folder, the decoy, and panic write nothing.
 - **A source switch is a texture wipe.** Entering or leaving the shelf unloads
-  the full texture, drops every mosaic, resets the lens, and locks the reveal
+  the full texture, drops every mosaic, resets both zooms, and locks the reveal
   with `RevealLock.shelf` until the input is released. The shelf list itself
   contains no image pixels.
 - **Opening is a normal folder open.** A bookmark is scanned with the session
@@ -276,8 +284,10 @@ a 16-pixel duotone mosaic, do not open that folder in PeekTea.
 
 The hidden-window smoke prints `full_loads`, `full_unloads`,
 `mosaics_before_release`, `full_before_release`, `full_width`, `full_height`,
-`lens`, `dissolve`, `browse_row`, `shelf_folders`, `shelf_writes`, and
-`shelf_error`; the UI tour fails if the full loads and unloads do not balance, a
-full texture survives a panic, a read-only shelf action writes, a mixed-format
+`lens`, `dissolve`, `browse_row`, `shelf_folders`, `shelf_writes`, `shelf_error`,
+and `image_zoom`; the UI tour fails if the full loads and unloads do not balance,
+a full texture survives a panic, a read-only shelf action writes, a mixed-format
 folder does not decode every visible mosaic, the EXIF case does not load as
-800x1200, or the zoom/dissolve cases could not compile their shaders.
+800x1200, or the zoom/dissolve cases could not compile their shaders. It also
+pins the whole-image zoom at its native 1:1 limit and resets both zooms on
+release.

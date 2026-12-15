@@ -60,10 +60,10 @@ pixels, or copies.*
 ![PeekTea, revealed while the reveal is held](docs/revealed.png)
 
 *Double-press and hold Space or the right mouse button: the focused image only
-is decoded to a full
-texture. The filmstrip stays mosaicked. At 1x the whole photo is sharp; scrolling
-raises a magnifier lens around the pointer, and the photo outside the lens stays
-sharp. Releasing the hold, losing focus, or spending the reveal lease unloads the
+is decoded to a full texture. The filmstrip stays mosaicked. At 1x the whole
+photo is sharp; scrolling up raises a magnifier lens around the pointer, while
+scrolling down scales the whole photo without the lens up to its native pixel
+size. Releasing the hold, losing focus, or spending the reveal lease unloads the
 full texture immediately.*
 
 ![PeekTea, mid-reveal dissolve](docs/reveal-mid.png)
@@ -77,17 +77,25 @@ sharp image.*
 
 ![PeekTea, focus lens zoomed](docs/zoom.png)
 
-*Once zoomed past 1x, the mouse wheel magnifies the focus lens up to 3x. The lens
-is a circle around the pointer with a subtle barrel warp and an embossed metallic
-rim; the photo outside it stays sharp, and the wheel never navigates while the
-reveal is held. The sharp samples come from the full texture. When the lens
-magnifies past the source's native pixel density it uses a Lanczos3 resampler by
-default (bicubic is a compile-time switch); otherwise it samples the full texture
-directly. Scrolling back to 1x returns the whole sharp photo.*
+*Once the reveal has resolved, scroll up to magnify the focus lens up to 3x. The
+lens is a circle around the pointer with a subtle barrel warp and an embossed
+metallic rim; the photo outside it stays sharp, and the wheel never navigates
+while the reveal is held. The sharp samples come from the full texture. When the
+lens magnifies past the source's native pixel density it uses a Lanczos3
+resampler by default (bicubic is a compile-time switch); otherwise it samples the
+full texture directly.*
+
+![PeekTea, whole-image zoom](docs/whole-zoom.png)
+
+*Scroll down while revealed to zoom the whole image instead, with no magnifier.
+It grows from the fitted size up to its native 1:1 pixel size and stops there; a
+photo already fitted at or above native size does not zoom further. Left-drag
+pans the zoomed image inside the pane. Switching wheel direction switches zoom
+mode, and releasing the reveal resets both.*
 
 ![PeekTea help](docs/help.png)
 
-*F1 shows the whole contract: double-press behaviour, the focus lens, panic,
+*F1 shows the whole contract: double-press behaviour, the zoom controls, panic,
 mosaic strength, the navigator keys, and the honest limit of a mosaic. The help
 page is mode-aware.*
 
@@ -130,14 +138,17 @@ The consequences shape the whole app:
   leave the image up indefinitely; the status line counts down in whole seconds
   as `M:SS`, updating once per second. `--reveal-seconds 0` disables the cap for a
   trusted session.
-- **The focus lens is a magnifier over the sharp photo.** After the 1.5-second
-  dissolve, the whole revealed photo is sharp. Above 1x the wheel magnifies a
-  circular lens around the pointer, with a subtle barrel warp inside and an
+- **Wheel up is a focus lens; wheel down is whole-image zoom.** After the
+  1.5-second dissolve, the whole revealed photo is sharp. Scrolling up magnifies
+  a circular lens around the pointer, with a subtle barrel warp inside and an
   embossed metallic rim; the photo outside the lens stays sharp, so the lens
-  reads as glass rather than a second image. The sharp pixels come from the one
-  full texture. When the source still has more pixels than the screen, the lens
-  samples it directly; past native density it switches to a Lanczos3 resample by
-  default (bicubic is a compile-time alternative), never an AI guess.
+  reads as glass rather than a second image. Scrolling down scales the whole
+  photo without the lens, stopping at its native 1:1 pixel size (one screen pixel
+  per source pixel). Left-drag pans the zoomed image inside the pane. Both zooms
+  sample the one full texture and create no second texture or image copy. When
+  the source still has more pixels than the screen, the lens samples it directly;
+  past native density it switches to a Lanczos3 resample by default (bicubic is
+  a compile-time alternative), never an AI guess.
 - **Tone-mapped, not just downscaled.** Every mosaic pixel is quantized onto a
   fixed five-tone teal/cream ramp. Colour, skin tone, text edges, and smooth
   gradients do not survive; composition still reads.
@@ -263,7 +274,7 @@ parent folder with that image focused. A file that fails to decode shows
 | **Up / Down** | Previous / next image. Hold to repeat. |
 | **Home / End** | First / last image. |
 | **Page Up / Page Down** | Jump 10 images. |
-| **Mouse wheel** | Previous / next. While revealed: zoom the lens after the dissolve (1x = full image). |
+| **Mouse wheel** | Previous / next. While revealed: scroll up zooms the lens; scroll down zooms the whole image (max native 1:1). Left-drag pans the whole-image zoom. |
 | **Click a filmstrip item** | Focus it. |
 | **Click the photo pane** | Show the decoy terminal screen. |
 | **D** | Show the decoy from any viewer state. |
@@ -388,14 +399,14 @@ memory matters.
 | `src/media/reveal_image.mt` | The transient full image and its lifetime |
 | `src/ui/layout.mt` | Top bar, rail, pane, footer, navigator row geometry |
 | `src/ui/list.mt` | Shared navigator/shelf row frame, name label, folder glyph, counts, scrollbar, hit testing |
-| `src/ui/draw.mt` | Frame composition, 1.5 s reveal dissolve, focus lens, top/bottom bars, help, screenshots |
+| `src/ui/draw.mt` | Frame composition, 1.5 s reveal dissolve, focus lens, whole-image zoom, top/bottom bars, help, screenshots |
 | `src/ui/browse.mt` | Navigator list, breadcrumb, empty state, inline errors |
 | `src/ui/shelf.mt` | Saved-folder list, short parent labels, missing state, inline errors |
 | `src/ui/font.mt` | Unicode font loading, measured names, and the Raygui font |
 | `src/ui/theme.mt` | Shared palette and plain panel frame |
 | `src/ui/decoy.mt` | The fake terminal screen and its animation |
 | `src/ui/script.mt` | Hidden-window scripted input and screenshot driver |
-| `tests/` | 11 files / 89 pure and in-language tests |
+| `tests/` | 11 files / 92 pure and in-language tests |
 | `design/privacy-model.md` | Threat model, guarantees, non-goals, texture audit |
 | `design/architecture.md` | Layers, data flow, why no shader cache, testing |
 | `design/browsing.md` | The folder-navigator design and verified upstream notes |
@@ -441,7 +452,8 @@ covers:
    that captures the mosaic leaving and the block grid refining;
 2. a single-press and slow-double case that must load no full texture;
 3. a right-mouse-button double-press reveal;
-4. a focus-lens zoom and reset with the wheel after the dissolve;
+4. a focus-lens wheel-up zoom, a whole-image wheel-down zoom to native 1:1 size
+   with left-drag pan, and release reset;
 5. the decoy screen and both return gestures (double right-click and double Space);
 6. a lease expiry while Space is still held;
 7. leaving the window while Space is held (the final unload in `finish`);
@@ -468,13 +480,14 @@ write the window-state file, so the tour is deterministic.
 A headless run prints one line and exits 0:
 
 ```text
-peektea smoke: frames=1800 full_loads=... full_unloads=... failures=... mosaics_before_release=... full_before_release=... full_width=... full_height=... images=... lens=... dissolve=... browse_row=... shelf_folders=... shelf_writes=... shelf_error=...
+peektea smoke: frames=1800 full_loads=... full_unloads=... failures=... mosaics_before_release=... full_before_release=... full_width=... full_height=... images=... lens=... dissolve=... browse_row=... shelf_folders=... shelf_writes=... shelf_error=... image_zoom=...
 ```
 
 The tour fails if `full_loads != full_unloads` or a full texture survives a
 panic. The recursive cases also pin the final `images=` count, the zoom case
-pins `lens=1`, the dissolve case pins `dissolve=1` so a shader compile failure
-cannot pass silently, and the held navigator case pins `browse_row=4`. The
+pins `lens=1` and `image_zoom=100`, the whole-image zoom case pins
+`image_zoom=125`, the dissolve case pins `dissolve=1` so a shader compile
+failure cannot pass silently, and the held navigator case pins `browse_row=4`. The
 mixed-format case pins five live mosaics, and the EXIF case pins
 `full_width=800 full_height=1200`. The single-press and slow-double cases require
 zero full-texture loads, pinning the accidental-reveal guard. The shelf cases pin

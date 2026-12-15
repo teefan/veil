@@ -144,14 +144,27 @@ RIGHT_HOLD="$RIGHT_HOLD;14 right 0"
 run_case right_hold 18 "$RIGHT_HOLD" "$FIXTURES"
 expect_line right_hold "full_loads=1 full_unloads=1 failures=0"
 
-# 3. The focus lens: the dissolve resolves, then wheel up zooms to 1.5x and
-#    wheel down resets; release unloads.
+# 3. The focus lens: the dissolve resolves, then wheel up zooms the lens to
+#    1.5x; release unloads.
 ZOOM="2 key space 1;3 key space 0;4 key space 1;4 move 640 400"
-ZOOM="$ZOOM;96 wheel 0 2;100 shot $TARGET/zoom.png"
-ZOOM="$ZOOM;102 wheel 0 -2;104 shot $TARGET/zoom-reset.png;106 key space 0"
+ZOOM="$ZOOM;96 wheel 0 2;100 shot $TARGET/zoom.png;102 key space 0"
 run_case zoom 110 "$ZOOM" "$FIXTURES"
 expect_line zoom "full_loads=1 full_unloads=1 failures=0"
 expect_line zoom "lens=1"
+expect_line zoom "image_zoom=100"
+
+# 3b. Wheel down zooms the whole revealed image up to its native 1:1 size
+#     (1.25x fit for the 1200x800 demo in the 1280x800 hidden window) without
+#     the lens.  A left-drag pans the scaled image; the case ends while the
+#     reveal is held so the smoke line pins the final image_zoom.
+WHOLE_ZOOM="2 key space 1;3 key space 0;4 key space 1;4 move 640 400"
+WHOLE_ZOOM="$WHOLE_ZOOM;96 wheel 0 -2;100 shot $TARGET/whole-zoom.png"
+WHOLE_ZOOM="$WHOLE_ZOOM;102 move 700 400;102 left 1;104 move 760 430;106 left 0"
+WHOLE_ZOOM="$WHOLE_ZOOM;108 shot $TARGET/whole-zoom-pan.png"
+run_case whole_zoom 112 "$WHOLE_ZOOM" "$FIXTURES"
+expect_line whole_zoom "full_loads=1 full_unloads=1 failures=0"
+expect_line whole_zoom "full_before_release=1"
+expect_line whole_zoom "image_zoom=125"
 
 # 4. A pane left-click enters the decoy screen; double right-click returns.
 DECOY="2 move 640 400;2 left 1;3 left 0;8 shot $TARGET/decoy.png"
@@ -479,7 +492,7 @@ print(f"soak ok: {loads} reveal(s), all unloaded")
 PY
 
 if [ "${PEEKTEA_DOCS:-0}" = "1" ]; then
-    for shot in veiled revealed reveal-mid zoom decoy help lease no-preview browse browse-empty shelf shelf-empty; do
+    for shot in veiled revealed reveal-mid zoom whole-zoom decoy help lease no-preview browse browse-empty shelf shelf-empty; do
         install -m 644 "$TARGET/$shot.png" "$ROOT/docs/$shot.png"
     done
     echo "docs screenshots refreshed in $ROOT/docs"

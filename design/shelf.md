@@ -35,7 +35,7 @@ and scroll. A source switch is a texture boundary, not a folder change:
 
 - unload the full texture;
 - drop every mosaic;
-- force-hide and reset the lens;
+- force-hide and reset both zoom modes;
 - lock reveal with `RevealLock.shelf` until the held input is released;
 - reset both double-press latches.
 

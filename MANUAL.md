@@ -89,20 +89,27 @@ is ever sharp, and only while you hold the gesture.
 | **Left / Right** or **Up / Down** | Previous / next image; hold to repeat |
 | **Home / End** | First / last image |
 | **Page Up / Page Down** | Jump ten images |
-| **Mouse wheel** | Previous / next image |
+| **Mouse wheel** | Previous / next image. While revealed: zoom (see 4). |
 | **Click a filmstrip item** | Focus that image |
 
 Navigation is ignored while an image is revealed. That is deliberate: a held
 reveal plus an arrow key must not walk through the folder showing one photo after
 another. Release the gesture first.
 
-### 4. Zoom the focus lens
+### 4. Zoom while revealed
 
 Once the reveal has finished, scroll the wheel up while still holding. The pointer
 becomes a circular magnifier, from 1x to 3x. At 1x the whole photo is sharp;
-outside the lens the photo stays sharp. Scroll back to 1x to return to the whole
-photo. The lens samples the same full-resolution texture and creates no second
-image.
+outside the lens the photo stays sharp.
+
+Scroll down instead to zoom the whole photo without the magnifier. It grows from
+the fitted view up to its original 1:1 pixel size and stops there; a photo
+already displayed at or larger than its original size does not zoom further.
+Left-drag to pan the zoomed image inside the pane. Moving the wheel the other
+direction switches zoom mode, and releasing the reveal resets both. Both zooms
+sample the same full-resolution texture and create no second image.
+
+![Whole-image zoom without the magnifier](docs/whole-zoom.png)
 
 ### 5. Find another folder
 
@@ -167,8 +174,8 @@ command line. It does drop all image textures from the process.
 ### 8. Get help in the app
 
 Press **F1** in any mode. The help page is mode-aware and includes the full
-contract: the double press, the focus lens, panic, mosaic strength, the navigator
-keys, and the honest limit of a mosaic.
+contract: the double press, the zoom controls, panic, mosaic strength, the
+navigator keys, and the honest limit of a mosaic.
 
 ![The in-app help page](docs/help.png)
 

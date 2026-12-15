@@ -380,6 +380,51 @@ function draw_lens(
     return true
 
 
+## Draw the whole revealed image scaled around the pane centre and clipped to
+## the pane.  Unlike the focus lens, this scales every pixel uniformly instead
+## of magnifying a circle; the pan offset is clamped so the image edges cannot
+## be dragged inside the pane.
+function draw_image_zoom(
+    full_image: ref[reveal_image.RevealImage],
+    fitted: rl.Rectangle,
+    inner_rect: rl.Rectangle,
+    zoom: float,
+    pan_x: float,
+    pan_y: float,
+) -> void:
+    let zoomed_width = fitted.width * zoom
+    let zoomed_height = fitted.height * zoom
+    let clamped_x = mosaic.clamp_pan(pan_x, zoomed_width, inner_rect.width)
+    let clamped_y = mosaic.clamp_pan(pan_y, zoomed_height, inner_rect.height)
+    let dest = rl.Rectangle(
+        x = fitted.x - (zoomed_width - fitted.width) * 0.5 + clamped_x,
+        y = fitted.y - (zoomed_height - fitted.height) * 0.5 + clamped_y,
+        width = zoomed_width,
+        height = zoomed_height,
+    )
+    let source = rl.Rectangle(
+        x = 0.0,
+        y = 0.0,
+        width = float<-full_image.texture.width,
+        height = float<-full_image.texture.height,
+    )
+    rl.begin_scissor_mode(
+        int<-inner_rect.x,
+        int<-inner_rect.y,
+        int<-inner_rect.width,
+        int<-inner_rect.height,
+    )
+    rl.draw_texture_pro(
+        full_image.texture,
+        source,
+        dest,
+        rl.Vector2(x = 0.0, y = 0.0),
+        0.0,
+        rl.WHITE,
+    )
+    rl.end_scissor_mode()
+
+
 ## A stable per-tile order for the dissolve.  No frame randomness, so a scripted
 ## screenshot is reproducible and a tile cannot flicker between frames.
 function tile_threshold(column: int, row: int) -> float:
@@ -970,12 +1015,7 @@ function draw_pane(
     pointer: vec2,
 ) -> void:
     theme.panel(screen.pane)
-    let inner_rect = rl.Rectangle(
-        x = screen.pane.x + 8.0,
-        y = screen.pane.y + 8.0,
-        width = screen.pane.width - 16.0,
-        height = screen.pane.height - 16.0,
-    )
+    let inner_rect = screen.pane_inner()
     rl.draw_rectangle_rec(inner_rect, theme.BACKGROUND)
     let revealed = viewer.reveal.revealed and full_image.loaded
     var resolving = false
@@ -1016,6 +1056,15 @@ function draw_pane(
                     0.0,
                     rl.WHITE,
                 )
+        else if viewer.image_zoom_active():
+            draw_image_zoom(
+                ref_of(full_image),
+                fitted,
+                inner_rect,
+                viewer.image_zoom,
+                viewer.image_pan_x,
+                viewer.image_pan_y,
+            )
         else:
             draw_fit(
                 full_image.texture,
@@ -1136,6 +1185,8 @@ function draw_bottom(
                 status.append_format("  |  NO LEASE CAP")
             if viewer.lens_active() and not resolving:
                 status.append_format(f"  |  LENS #{viewer.reveal_zoom:.1f}x")
+            else if viewer.image_zoom_active() and not resolving:
+                status.append_format(f"  |  IMAGE #{viewer.image_zoom:.2f}x")
         else:
             status.append_format("  |  VEILED  |  mosaic ")
             status.append_format(f"#{viewer.mosaic_dim}")
@@ -1479,7 +1530,7 @@ function draw_help(viewer: ref[Viewer], screen: layout.Layout) -> void:
             left_x,
             line_y,
             "SCROLL (REVEALED)",
-            "zoom the lens; 1x is the full image",
+            "up: lens; down: image to 1:1",
             body_size,
             description_offset,
         )
