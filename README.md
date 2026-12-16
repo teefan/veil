@@ -31,7 +31,7 @@ Written in **[Milk Tea](https://github.com/teefan/mt-lang) 0.34.6**, using
 there is no hand-written C in the app. The PeekTea-driven upstream fixes landed
 in releases `v0.29.5` through `v0.31.0`; the current toolchain pin is `v0.34.6`.
 
-The running version is shown as `v1.1.1` next to the top-bar wordmark, in the
+The running version is shown as `v1.1.2` next to the top-bar wordmark, in the
 help overlay, and by `peektea --version`.
 
 ![PeekTea, veiled](docs/veiled.png)
@@ -92,10 +92,11 @@ It grows from the fitted size up to its native 1:1 pixel size and stops there; a
 photo already fitted at or above native size does not zoom further. Moving the
 pointer pans the zoomed image: the area under the cursor stays anchored to the
 same part of the photo as in the fitted view. Zoom steps ease into place over
-about 0.15 seconds. Reversing the wheel first resets both zooms to the fitted
-view, and the next step in the new direction starts that zoom mode from 1x.
-Releasing the reveal resets both. A central deadzone at the middle of the wheel
-keeps scroll noise from flipping between the two zoom modes.*
+about 0.15 seconds. Reversing the wheel eases the active zoom back down to the
+fitted view; after it parks there briefly, the next scroll in that direction
+switches to the other zoom mode from 1x. Releasing the reveal resets both
+immediately. A central deadzone at the middle of the wheel keeps scroll noise
+from flipping between the two zoom modes.*
 
 ![PeekTea help](docs/help.png)
 
@@ -150,12 +151,12 @@ The consequences shape the whole app:
   photo without the lens, stopping at its native 1:1 pixel size (one screen pixel
   per source pixel). Moving the pointer pans the zoomed image toward the area it
   points at, keeping the source point under the cursor consistent with the
-  fitted view. Wheel steps ease into place over about 0.15 seconds, while
-  direction switches and resets stay immediate. On the first wheel step
-  opposite the active zoom mode, both zooms reset to the fitted view; the next
-  step in the new direction starts that mode from 1x. A symmetric central wheel
-  deadzone separates the lens and whole-image zoom directions so touchpad noise
-  cannot flip them. Both zooms
+  fitted view. Wheel steps ease into place over about 0.15 seconds, and
+  reversing the wheel eases the active zoom smoothly back down to 1x instead of
+  snapping. After a brief ~0.25-second park at 1x, another step in the opposite
+  direction switches to the other zoom mode from 1x; direction resets on release
+  stay immediate. A symmetric central wheel deadzone separates the lens and
+  whole-image zoom directions so touchpad noise cannot flip them. Both zooms
   sample the one full texture and create no second texture or image copy. When
   the source still has more pixels than the screen, the lens samples it directly;
   past native density it switches to a Lanczos3 resample by default (bicubic is
@@ -285,7 +286,7 @@ parent folder with that image focused. A file that fails to decode shows
 | **Up / Down** | Previous / next image. Hold to repeat. |
 | **Home / End** | First / last image. |
 | **Page Up / Page Down** | Jump 10 images. |
-| **Mouse wheel** | Previous / next. While revealed: scroll up zooms the lens; scroll down zooms the whole image (max native 1:1); reversing direction first resets to the fitted view, and the next step starts the other mode. A central deadzone separates them. Move the pointer to pan the whole-image zoom. |
+| **Mouse wheel** | Previous / next. While revealed: scroll up zooms the lens; scroll down zooms the whole image (max native 1:1); reversing eases back to the fitted view, parks briefly, then switches mode. A central deadzone separates them. Move the pointer to pan the whole-image zoom. |
 | **Click a filmstrip item** | Focus it. |
 | **Click the photo pane** | Show the decoy terminal screen. |
 | **D** | Show the decoy from any viewer state. |
@@ -463,8 +464,9 @@ covers:
    that captures the mosaic leaving and the block grid refining;
 2. a single-press and slow-double case that must load no full texture;
 3. a right-mouse-button double-press reveal;
-4. a focus-lens wheel-up zoom, a whole-image wheel-down zoom to native 1:1 size
-   with pointer-driven pan, a direction-switch reset, and release reset;
+4. a focus-lens wheel-up zoom, wheel-out parking and delayed mode switch, a
+   whole-image wheel-down zoom to native 1:1 size with pointer-driven pan, and
+   release reset;
 5. the decoy screen and both return gestures (double right-click and double Space);
 6. a lease expiry while Space is still held;
 7. leaving the window while Space is held (the final unload in `finish`);
@@ -615,6 +617,7 @@ Security reports follow [`SECURITY.md`](SECURITY.md).
 - [x] 1.1.0 release: PeekTea rename, local app shell on Milk Tea 0.34.6,
       wheel-up lens and wheel-down whole-image zoom with pointer pan
 - [x] 1.1.1 release: eased zoom steps and direction-switch resets
+- [x] 1.1.2 release: smooth zoom-out and parked mode-switch guard
 - [ ] Manual usability pass on a real photo library and shelf of folders
 - [ ] Optional per-image "safe" marker that never reveals (e.g. skip on hold)
 - [ ] A real Raygui font if non-ASCII labels beyond the navigator are needed

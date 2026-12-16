@@ -166,15 +166,25 @@ expect_line whole_zoom "full_loads=1 full_unloads=1 failures=0"
 expect_line whole_zoom "full_before_release=1"
 expect_line whole_zoom "image_zoom=125"
 
-# 3c. Reversing the wheel while revealed resets both zooms to the fitted view;
-#     the next step in the new direction starts that mode from 1x.  The reveal
-#     stays held so the smoke line pins image_zoom=100 (not 125).
+# 3c. Reversing the wheel eases the lens back to 1x and parks it there; an
+#     immediate opposite step during the park guard stays at 1x instead of
+#     switching to whole-image zoom.  The reveal stays held so the smoke line
+#     pins image_zoom=100 (not 125).
 ZOOM_RESET="2 key space 1;3 key space 0;4 key space 1;4 move 640 400"
-ZOOM_RESET="$ZOOM_RESET;96 wheel 0 2;98 wheel 0 -2"
-ZOOM_RESET="$ZOOM_RESET;104 shot $TARGET/zoom-reset.png"
-run_case zoom_reset 108 "$ZOOM_RESET" "$FIXTURES"
+ZOOM_RESET="$ZOOM_RESET;96 wheel 0 2;108 wheel 0 -2;110 wheel 0 -2"
+ZOOM_RESET="$ZOOM_RESET;126 shot $TARGET/zoom-reset.png"
+run_case zoom_reset 132 "$ZOOM_RESET" "$FIXTURES"
 expect_line zoom_reset "full_loads=1 full_unloads=1 failures=0"
 expect_line zoom_reset "image_zoom=100"
+
+# 3d. After the park guard expires at 1x, a deliberate wheel-down switches to
+#     whole-image zoom from 1x and reaches its native 1:1 limit.
+ZOOM_SWITCH="2 key space 1;3 key space 0;4 key space 1;4 move 640 400"
+ZOOM_SWITCH="$ZOOM_SWITCH;96 wheel 0 2;108 wheel 0 -2;110 wheel 0 -2"
+ZOOM_SWITCH="$ZOOM_SWITCH;138 wheel 0 -2;150 shot $TARGET/zoom-switch.png"
+run_case zoom_switch 156 "$ZOOM_SWITCH" "$FIXTURES"
+expect_line zoom_switch "full_loads=1 full_unloads=1 failures=0"
+expect_line zoom_switch "image_zoom=125"
 
 # 4. A pane left-click enters the decoy screen; double right-click returns.
 DECOY="2 move 640 400;2 left 1;3 left 0;8 shot $TARGET/decoy.png"

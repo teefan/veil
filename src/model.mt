@@ -28,6 +28,11 @@ const ZOOM_EASE_EPSILON: float = 0.002
 ## mode, so touchpad noise cannot flip between lens and whole-image zoom.
 public const ZOOM_WHEEL_DEADZONE: float = 0.2
 
+## Fixed steps the wheel must pause at 1x before the opposite direction may
+## switch zoom modes (~0.25 s at 60 Hz).  The pause starts only after the
+## displayed zoom finishes easing back to 1x.
+public const ZOOM_SWITCH_GUARD_TICKS: int = 15
+
 
 ## Map a wheel delta to the zoom mode: +1 lens, -1 whole image, 0 deadzone.
 public function zoom_wheel_direction(wheel: float) -> int:
@@ -44,6 +49,12 @@ function ease_zoom(current: float, target: float) -> float:
     if delta > -ZOOM_EASE_EPSILON and delta < ZOOM_EASE_EPSILON:
         return target
     return current + delta * ZOOM_EASE_FACTOR
+
+## Which zoom mode the wheel is driving while revealed.
+public enum ZoomMode: ubyte
+    none = 0
+    lens = 1
+    image = 2
 
 ## Which full-window mode the app is showing.
 public enum ViewerMode: ubyte
@@ -208,6 +219,10 @@ public struct Viewer:
     image_zoom: float
     ## Requested whole-image zoom set by wheel steps.
     image_zoom_target: float
+    ## Active wheel-controlled zoom mode; `none` when both zooms are at 1x.
+    zoom_mode: ZoomMode
+    ## Fixed steps left before the opposite direction may switch zoom modes.
+    zoom_guard_ticks: int
     ## Long-edge pixel count of the mosaic texture.
     mosaic_dim: int
     help_open: bool
@@ -254,6 +269,8 @@ extending Viewer:
             reveal_zoom_target = MIN_REVEAL_ZOOM,
             image_zoom = MIN_REVEAL_ZOOM,
             image_zoom_target = MIN_REVEAL_ZOOM,
+            zoom_mode = ZoomMode.none,
+            zoom_guard_ticks = 0,
             mosaic_dim = mosaic.clamp_dim(mosaic_dim),
             help_open = false,
             decoy = false,
@@ -463,16 +480,7 @@ extending Viewer:
     public editable function cycle_mosaic() -> void:
         this.mosaic_dim = mosaic.next_dim(this.mosaic_dim)
 
-    ## One wheel-up step while revealed zooms the focus lens.  The range is
-    ## [MIN_REVEAL_ZOOM, MAX_REVEAL_ZOOM]; a large touchpad delta clamps instead
-    ## of escaping it.  While whole-image zoom is active, the first opposite
-    ## step resets both zooms to the fitted view; the next wheel-up step starts
-    ## the lens from 1x.  The displayed value eases toward the target on
-    ## `advance_zoom`.
-    public editable function adjust_reveal_zoom(wheel: float) -> void:
-        if this.image_zoom_target > MIN_REVEAL_ZOOM:
-            this.reset_reveal_zoom()
-            return
+    editable function add_reveal_zoom(wheel: float) -> void:
         var next = this.reveal_zoom_target + wheel * REVEAL_ZOOM_STEP
         if next < MIN_REVEAL_ZOOM:
             next = MIN_REVEAL_ZOOM
@@ -480,15 +488,7 @@ extending Viewer:
             next = MAX_REVEAL_ZOOM
         this.reveal_zoom_target = next
 
-    ## Wheel-down whole-image zoom.  `wheel` is the positive zoom-in amount and
-    ## `max_zoom` is the native-size ceiling computed from the source and pane.
-    ## While lens zoom is active, the first opposite step resets both zooms to
-    ## the fitted view; the next wheel-down step starts the whole-image zoom
-    ## from 1x.  The caller guarantees the two zoom modes never stack.
-    public editable function adjust_image_zoom(wheel: float, max_zoom: float) -> void:
-        if this.reveal_zoom_target > MIN_REVEAL_ZOOM:
-            this.reset_reveal_zoom()
-            return
+    editable function add_image_zoom(wheel: float, max_zoom: float) -> void:
         var limit = max_zoom
         if limit < MIN_REVEAL_ZOOM:
             limit = MIN_REVEAL_ZOOM
@@ -501,27 +501,122 @@ extending Viewer:
         if this.image_zoom > limit:
             this.image_zoom = limit
 
+    ## Handle one wheel step while revealed.  Inside the active zoom mode, the
+    ## wheel zooms in its natural direction and the opposite direction eases the
+    ## same zoom back toward 1x.  At 1x the mode parks for
+    ## `ZOOM_SWITCH_GUARD_TICKS` after the display settles, so momentum cannot
+    ## flip modes; the next deliberate opposite step switches mode from 1x.
+    public editable function apply_zoom_wheel(wheel: float, max_zoom: float) -> void:
+        let direction = zoom_wheel_direction(wheel)
+        if direction == 0:
+            return
+        match this.zoom_mode:
+            ZoomMode.lens:
+                if this.reveal_zoom_target > MIN_REVEAL_ZOOM:
+                    this.add_reveal_zoom(wheel)
+                    if this.reveal_zoom_target <= MIN_REVEAL_ZOOM:
+                        this.reveal_zoom_target = MIN_REVEAL_ZOOM
+                        this.zoom_guard_ticks = ZOOM_SWITCH_GUARD_TICKS
+                    return
+                if direction > 0:
+                    this.zoom_guard_ticks = 0
+                    this.add_reveal_zoom(wheel)
+                    return
+                if this.zoom_guard_ticks > 0:
+                    this.zoom_guard_ticks = ZOOM_SWITCH_GUARD_TICKS
+                    return
+                this.reveal_zoom = MIN_REVEAL_ZOOM
+                this.reveal_zoom_target = MIN_REVEAL_ZOOM
+                if max_zoom > MIN_REVEAL_ZOOM:
+                    this.zoom_mode = ZoomMode.image
+                    this.add_image_zoom(-wheel, max_zoom)
+                else:
+                    this.zoom_mode = ZoomMode.none
+                return
+            ZoomMode.image:
+                if this.image_zoom_target > MIN_REVEAL_ZOOM:
+                    this.add_image_zoom(-wheel, max_zoom)
+                    if this.image_zoom_target <= MIN_REVEAL_ZOOM:
+                        this.image_zoom_target = MIN_REVEAL_ZOOM
+                        this.zoom_guard_ticks = ZOOM_SWITCH_GUARD_TICKS
+                    return
+                if direction < 0:
+                    if max_zoom <= MIN_REVEAL_ZOOM:
+                        this.zoom_mode = ZoomMode.none
+                        this.zoom_guard_ticks = 0
+                        return
+                    this.zoom_guard_ticks = 0
+                    this.add_image_zoom(-wheel, max_zoom)
+                    return
+                if this.zoom_guard_ticks > 0:
+                    this.zoom_guard_ticks = ZOOM_SWITCH_GUARD_TICKS
+                    return
+                this.image_zoom = MIN_REVEAL_ZOOM
+                this.image_zoom_target = MIN_REVEAL_ZOOM
+                this.zoom_mode = ZoomMode.lens
+                this.add_reveal_zoom(wheel)
+                return
+            ZoomMode.none:
+                if direction > 0:
+                    this.zoom_mode = ZoomMode.lens
+                    this.add_reveal_zoom(wheel)
+                else if max_zoom > MIN_REVEAL_ZOOM:
+                    this.zoom_mode = ZoomMode.image
+                    this.add_image_zoom(-wheel, max_zoom)
+                return
+
+    ## Clamp whole-image zoom to a changed native-size ceiling.  The ceiling is
+    ## a hard limit, so both the target and displayed value snap down.
+    public editable function clamp_image_zoom(max_zoom: float) -> void:
+        var limit = max_zoom
+        if limit < MIN_REVEAL_ZOOM:
+            limit = MIN_REVEAL_ZOOM
+        if this.image_zoom_target > limit:
+            this.image_zoom_target = limit
+        if this.image_zoom > limit:
+            this.image_zoom = limit
+
     ## Advance the displayed zooms one fixed step toward their targets.  Resets
     ## and the native-size ceiling stay immediate; only wheel steps ease.
     public editable function advance_zoom() -> void:
         this.reveal_zoom = ease_zoom(this.reveal_zoom, this.reveal_zoom_target)
         this.image_zoom = ease_zoom(this.image_zoom, this.image_zoom_target)
+        let lens_parked = (
+            this.zoom_mode == ZoomMode.lens
+            and this.reveal_zoom_target <= MIN_REVEAL_ZOOM
+            and this.reveal_zoom <= MIN_REVEAL_ZOOM
+        )
+        let image_parked = (
+            this.zoom_mode == ZoomMode.image
+            and this.image_zoom_target <= MIN_REVEAL_ZOOM
+            and this.image_zoom <= MIN_REVEAL_ZOOM
+        )
+        if (lens_parked or image_parked) and this.zoom_guard_ticks > 0:
+            this.zoom_guard_ticks -= 1
 
     public editable function reset_reveal_zoom() -> void:
         this.reveal_zoom = MIN_REVEAL_ZOOM
         this.reveal_zoom_target = MIN_REVEAL_ZOOM
         this.image_zoom = MIN_REVEAL_ZOOM
         this.image_zoom_target = MIN_REVEAL_ZOOM
+        this.zoom_mode = ZoomMode.none
+        this.zoom_guard_ticks = 0
 
     ## True only when the wheel has magnified the focus lens past 1x.  At 1x the
     ## pane draws the sharp full image; above it the magnifier lens warps the
     ## focused region while the rest of the photo stays sharp.
     public function lens_active() -> bool:
-        return this.reveal_zoom > MIN_REVEAL_ZOOM
+        return (
+            this.zoom_mode == ZoomMode.lens
+            and this.reveal_zoom > MIN_REVEAL_ZOOM
+        )
 
     ## True when the whole revealed image is scaled above the fitted rect.
     public function image_zoom_active() -> bool:
-        return this.image_zoom > MIN_REVEAL_ZOOM
+        return (
+            this.zoom_mode == ZoomMode.image
+            and this.image_zoom > MIN_REVEAL_ZOOM
+        )
 
     public editable function toggle_help() -> void:
         this.help_open = not this.help_open

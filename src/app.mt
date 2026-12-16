@@ -509,14 +509,10 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
         # native pixel size.  Navigation is intentionally dead while revealed.
         if new_frame:
             let wheel = input.wheel_delta().y
-            let direction = model.zoom_wheel_direction(wheel)
-            if direction > 0:
-                app.viewer.adjust_reveal_zoom(wheel)
-            else if direction < 0:
-                let max_zoom = image_zoom_limit(ref_of(app))
-                app.viewer.adjust_image_zoom(-wheel, max_zoom)
+            if model.zoom_wheel_direction(wheel) != 0:
+                app.viewer.apply_zoom_wheel(wheel, image_zoom_limit(ref_of(app)))
         if app.viewer.image_zoom_active():
-            app.viewer.adjust_image_zoom(0.0, image_zoom_limit(ref_of(app)))
+            app.viewer.clamp_image_zoom(image_zoom_limit(ref_of(app)))
         app.viewer.advance_zoom()
         ensure_mosaics(ref_of(app), ref_of(app.viewer))
         return

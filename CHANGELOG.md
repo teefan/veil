@@ -3,6 +3,13 @@
 All notable changes to PeekTea are recorded here. The version in `package.toml`
 and `src/version.mt` is the single source of truth.
 
+## 1.1.2 - 2026-12-16
+
+- Reversing the wheel now eases the active zoom smoothly back down to 1x
+  instead of snapping; after the zoom parks at the fitted view for about
+  0.25 seconds, another step in the opposite direction switches to the other
+  zoom mode from 1x. Release still resets both immediately.
+
 ## 1.1.1 - 2026-12-16
 
 - Reveal zoom steps now ease into the requested magnification over roughly
