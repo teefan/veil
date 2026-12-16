@@ -3,6 +3,14 @@
 All notable changes to PeekTea are recorded here. The version in `package.toml`
 and `src/version.mt` is the single source of truth.
 
+## 1.1.1 - 2026-12-16
+
+- Reveal zoom steps now ease into the requested magnification over roughly
+  0.15 seconds instead of popping by a full quarter-step; direction switches,
+  resets, and releasing the reveal remain immediate.
+- Reversing the wheel first resets both zoom modes to the fitted view; the next
+  step in the new direction starts that mode from 1x.
+
 ## 1.1.0 - 2026-12-15
 
 - Renamed from Veil to PeekTea; the state directory (`$XDG_STATE_HOME/veil`)

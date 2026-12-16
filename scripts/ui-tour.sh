@@ -144,11 +144,11 @@ RIGHT_HOLD="$RIGHT_HOLD;14 right 0"
 run_case right_hold 18 "$RIGHT_HOLD" "$FIXTURES"
 expect_line right_hold "full_loads=1 full_unloads=1 failures=0"
 
-# 3. The focus lens: the dissolve resolves, then wheel up zooms the lens to
+# 3. The focus lens: the dissolve resolves, then wheel up eases the lens to
 #    1.5x; release unloads.
 ZOOM="2 key space 1;3 key space 0;4 key space 1;4 move 640 400"
-ZOOM="$ZOOM;96 wheel 0 2;100 shot $TARGET/zoom.png;102 key space 0"
-run_case zoom 110 "$ZOOM" "$FIXTURES"
+ZOOM="$ZOOM;96 wheel 0 2;110 shot $TARGET/zoom.png;112 key space 0"
+run_case zoom 120 "$ZOOM" "$FIXTURES"
 expect_line zoom "full_loads=1 full_unloads=1 failures=0"
 expect_line zoom "lens=1"
 expect_line zoom "image_zoom=100"
@@ -159,12 +159,22 @@ expect_line zoom "image_zoom=100"
 #     cursor; the case ends while the reveal is held so the smoke line pins
 #     the final image_zoom.
 WHOLE_ZOOM="2 key space 1;3 key space 0;4 key space 1;4 move 756 396"
-WHOLE_ZOOM="$WHOLE_ZOOM;96 wheel 0 -2;100 shot $TARGET/whole-zoom.png"
-WHOLE_ZOOM="$WHOLE_ZOOM;102 move 1000 600;104 shot $TARGET/whole-zoom-pan.png"
-run_case whole_zoom 112 "$WHOLE_ZOOM" "$FIXTURES"
+WHOLE_ZOOM="$WHOLE_ZOOM;96 wheel 0 -2;108 shot $TARGET/whole-zoom.png"
+WHOLE_ZOOM="$WHOLE_ZOOM;110 move 1000 600;112 shot $TARGET/whole-zoom-pan.png"
+run_case whole_zoom 120 "$WHOLE_ZOOM" "$FIXTURES"
 expect_line whole_zoom "full_loads=1 full_unloads=1 failures=0"
 expect_line whole_zoom "full_before_release=1"
 expect_line whole_zoom "image_zoom=125"
+
+# 3c. Reversing the wheel while revealed resets both zooms to the fitted view;
+#     the next step in the new direction starts that mode from 1x.  The reveal
+#     stays held so the smoke line pins image_zoom=100 (not 125).
+ZOOM_RESET="2 key space 1;3 key space 0;4 key space 1;4 move 640 400"
+ZOOM_RESET="$ZOOM_RESET;96 wheel 0 2;98 wheel 0 -2"
+ZOOM_RESET="$ZOOM_RESET;104 shot $TARGET/zoom-reset.png"
+run_case zoom_reset 108 "$ZOOM_RESET" "$FIXTURES"
+expect_line zoom_reset "full_loads=1 full_unloads=1 failures=0"
+expect_line zoom_reset "image_zoom=100"
 
 # 4. A pane left-click enters the decoy screen; double right-click returns.
 DECOY="2 move 640 400;2 left 1;3 left 0;8 shot $TARGET/decoy.png"

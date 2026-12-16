@@ -106,11 +106,13 @@ Scroll down instead to zoom the whole photo without the magnifier. It grows from
 the fitted view up to its original 1:1 pixel size and stops there; a photo
 already displayed at or larger than its original size does not zoom further.
 Move the pointer to pan the zoomed image: the area under the cursor stays
-anchored to the same part of the photo as in the fitted view. A small deadzone
-at the middle of the wheel keeps tiny scroll jitter from flipping between the
-two zoom modes. Moving the wheel the other direction switches zoom mode, and
-releasing the reveal resets both. Both zooms sample the same full-resolution
-texture and create no second image.
+anchored to the same part of the photo as in the fitted view. Zoom steps ease
+into place over about 0.15 seconds. A small deadzone at the middle of the wheel
+keeps tiny scroll jitter from flipping between the two zoom modes. Moving the
+wheel the other direction first resets both zooms to the fitted view, and the
+next step in that direction starts the other zoom mode from 1x. Releasing the
+reveal resets both. Both zooms sample the same full-resolution texture and
+create no second image.
 
 ![Whole-image zoom without the magnifier](docs/whole-zoom.png)
 

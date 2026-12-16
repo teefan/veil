@@ -1,7 +1,7 @@
 # PeekTea browsing design
 
 **Status:** implemented in PeekTea 0.2.0; recursive mode added in 0.3.0; shelf
-added in 0.6.2 · **Current:** 1.1.0 · **Date:** 2026-12-15 · **Verified on:**
+added in 0.6.2 · **Current:** 1.1.1 · **Date:** 2026-12-16 · **Verified on:**
 Milk Tea 0.34.6
 
 > The saved-folder **shelf** is a separate source with its own design in

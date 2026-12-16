@@ -17,6 +17,13 @@ public const MAX_REVEAL_ZOOM: float = 3.0
 ## One wheel notch adds this much to either zoom factor.
 const REVEAL_ZOOM_STEP: float = 0.25
 
+## Each fixed step covers this fraction of the remaining zoom distance, so wheel
+## steps ease out over about 0.15 s instead of popping.  Resets stay immediate.
+const ZOOM_EASE_FACTOR: float = 0.4
+
+## Snap to the target once the remaining distance is visually negligible.
+const ZOOM_EASE_EPSILON: float = 0.002
+
 ## Wheel deltas inside this symmetric central deadzone do not select either zoom
 ## mode, so touchpad noise cannot flip between lens and whole-image zoom.
 public const ZOOM_WHEEL_DEADZONE: float = 0.2
@@ -29,6 +36,14 @@ public function zoom_wheel_direction(wheel: float) -> int:
     if wheel < -ZOOM_WHEEL_DEADZONE:
         return -1
     return 0
+
+
+## Exponential ease-out toward a target zoom value.
+function ease_zoom(current: float, target: float) -> float:
+    let delta = target - current
+    if delta > -ZOOM_EASE_EPSILON and delta < ZOOM_EASE_EPSILON:
+        return target
+    return current + delta * ZOOM_EASE_FACTOR
 
 ## Which full-window mode the app is showing.
 public enum ViewerMode: ubyte
@@ -182,13 +197,17 @@ public struct Viewer:
     ## First filmstrip item currently visible.
     scroll_first: int
     reveal: core_reveal.Reveal
-    ## Focus-lens magnification while revealed; 1.0 when veiled or in
-    ## whole-image zoom.
+    ## Focus-lens magnification drawn while revealed; 1.0 when veiled or in
+    ## whole-image zoom.  `advance_zoom` eases it toward `reveal_zoom_target`.
     reveal_zoom: float
+    ## Requested focus-lens magnification set by wheel steps.
+    reveal_zoom_target: float
     ## Whole-image zoom relative to the fitted rect; 1.0 when veiled or in
-    ## lens zoom.  The caller clamps it to the source's native pixel size, and
-    ## pan is derived from the pointer while drawing.
+    ## lens zoom.  The caller clamps the target to the source's native pixel
+    ## size, and pan is derived from the pointer while drawing.
     image_zoom: float
+    ## Requested whole-image zoom set by wheel steps.
+    image_zoom_target: float
     ## Long-edge pixel count of the mosaic texture.
     mosaic_dim: int
     help_open: bool
@@ -232,7 +251,9 @@ extending Viewer:
             scroll_first = 0,
             reveal = core_reveal.Reveal.create(reveal_seconds),
             reveal_zoom = MIN_REVEAL_ZOOM,
+            reveal_zoom_target = MIN_REVEAL_ZOOM,
             image_zoom = MIN_REVEAL_ZOOM,
+            image_zoom_target = MIN_REVEAL_ZOOM,
             mosaic_dim = mosaic.clamp_dim(mosaic_dim),
             help_open = false,
             decoy = false,
@@ -442,38 +463,55 @@ extending Viewer:
     public editable function cycle_mosaic() -> void:
         this.mosaic_dim = mosaic.next_dim(this.mosaic_dim)
 
-    ## One wheel notch up while revealed zooms the focus lens.  The range is
+    ## One wheel-up step while revealed zooms the focus lens.  The range is
     ## [MIN_REVEAL_ZOOM, MAX_REVEAL_ZOOM]; a large touchpad delta clamps instead
-    ## of escaping it.  Zooming the lens leaves whole-image zoom.
+    ## of escaping it.  While whole-image zoom is active, the first opposite
+    ## step resets both zooms to the fitted view; the next wheel-up step starts
+    ## the lens from 1x.  The displayed value eases toward the target on
+    ## `advance_zoom`.
     public editable function adjust_reveal_zoom(wheel: float) -> void:
-        if wheel > 0.0:
-            this.image_zoom = MIN_REVEAL_ZOOM
-        var next = this.reveal_zoom + wheel * REVEAL_ZOOM_STEP
+        if this.image_zoom_target > MIN_REVEAL_ZOOM:
+            this.reset_reveal_zoom()
+            return
+        var next = this.reveal_zoom_target + wheel * REVEAL_ZOOM_STEP
         if next < MIN_REVEAL_ZOOM:
             next = MIN_REVEAL_ZOOM
         if next > MAX_REVEAL_ZOOM:
             next = MAX_REVEAL_ZOOM
-        this.reveal_zoom = next
+        this.reveal_zoom_target = next
 
     ## Wheel-down whole-image zoom.  `wheel` is the positive zoom-in amount and
-    ## `max_zoom` is the native-size ceiling computed from the source and pane;
-    ## the caller guarantees the two zoom modes never stack.
+    ## `max_zoom` is the native-size ceiling computed from the source and pane.
+    ## While lens zoom is active, the first opposite step resets both zooms to
+    ## the fitted view; the next wheel-down step starts the whole-image zoom
+    ## from 1x.  The caller guarantees the two zoom modes never stack.
     public editable function adjust_image_zoom(wheel: float, max_zoom: float) -> void:
+        if this.reveal_zoom_target > MIN_REVEAL_ZOOM:
+            this.reset_reveal_zoom()
+            return
         var limit = max_zoom
         if limit < MIN_REVEAL_ZOOM:
             limit = MIN_REVEAL_ZOOM
-        if wheel > 0.0:
-            this.reveal_zoom = MIN_REVEAL_ZOOM
-        var next = this.image_zoom + wheel * REVEAL_ZOOM_STEP
+        var next = this.image_zoom_target + wheel * REVEAL_ZOOM_STEP
         if next < MIN_REVEAL_ZOOM:
             next = MIN_REVEAL_ZOOM
         if next > limit:
             next = limit
-        this.image_zoom = next
+        this.image_zoom_target = next
+        if this.image_zoom > limit:
+            this.image_zoom = limit
+
+    ## Advance the displayed zooms one fixed step toward their targets.  Resets
+    ## and the native-size ceiling stay immediate; only wheel steps ease.
+    public editable function advance_zoom() -> void:
+        this.reveal_zoom = ease_zoom(this.reveal_zoom, this.reveal_zoom_target)
+        this.image_zoom = ease_zoom(this.image_zoom, this.image_zoom_target)
 
     public editable function reset_reveal_zoom() -> void:
         this.reveal_zoom = MIN_REVEAL_ZOOM
+        this.reveal_zoom_target = MIN_REVEAL_ZOOM
         this.image_zoom = MIN_REVEAL_ZOOM
+        this.image_zoom_target = MIN_REVEAL_ZOOM
 
     ## True only when the wheel has magnified the focus lens past 1x.  At 1x the
     ## pane draws the sharp full image; above it the magnifier lens warps the

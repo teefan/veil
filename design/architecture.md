@@ -134,7 +134,11 @@ rectangle around the pane centre, clips it to the pane, and stops at the native
 maps the pointer across the pane to pan the scaled image inside its bounds,
 keeping the source point under the cursor consistent with the fitted view; a
 central wheel deadzone (`model.zoom_wheel_direction`) separates the two zoom
-directions. It samples the one full texture through the normal textured quad
+directions. The first opposite wheel step resets both zooms to the fitted view,
+and the next step in the new direction starts that mode from 1x. Wheel steps
+move target zoom values; `model.Viewer.advance_zoom` eases the displayed values
+toward them each fixed step, while resets and the native-size ceiling stay
+immediate. It samples the one full texture through the normal textured quad
 path, so it creates no derived texture or image data. The two zoom modes are
 mutually exclusive and reset when the reveal hides.
 
@@ -296,9 +300,9 @@ that creates a full texture.
 - **Centre:** focused mosaic or the transient full image; during the first 1.5
   seconds of a reveal, the mosaic tiles fade while the full texture refines.
   After the dissolve, wheel up enables the focus lens and wheel down enables
-  whole-image zoom up to native 1:1 size, with pointer-driven pan while zoomed.
-  The pane carries a VEILED/REVEALING/REVEALED badge and a decode-failure
-  badge.
+  whole-image zoom up to native 1:1 size, with pointer-driven pan while zoomed;
+  wheel steps ease into place over about 0.15 seconds. The pane carries a
+  VEILED/REVEALING/REVEALED badge and a decode-failure badge.
 - **Bottom:** status bar, the reveal-lease progress bar, and the lens or
   whole-image zoom readout. The lease counts whole seconds as `M:SS`, so the
   text updates once per second; the status line never contains a filename.
@@ -328,8 +332,9 @@ hidden-window tour able to click buttons without moving the OS pointer.
 - `tests/window_state_test.mt` — window-state parsing, negative positions,
   malformed and out-of-range rejection.
 - `tests/model_test.mt` — selection, navigation lock, decoy mode, mosaic cycle,
-  lens and whole-image zoom clamping, wheel deadzone, zoom-mode switching and
-  reset, navigator row mapping, mode round-trips, empty-folder start.
+  eased lens and whole-image zoom clamping, wheel deadzone, zoom-mode switching
+  and immediate reset, navigator row mapping, mode round-trips, empty-folder
+  start.
 - `tests/script_test.mt` — command parsing, held keys, wheel, pointer, right
   button, navigator keys, shelf keys, quit.
 - `tests/shelf_test.mt` — the versioned format, percent codec, dedupe, labels,

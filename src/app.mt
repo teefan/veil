@@ -517,6 +517,7 @@ public function step(app: ref[App], input: ref[inp.InputSnapshot], dt: double) -
                 app.viewer.adjust_image_zoom(-wheel, max_zoom)
         if app.viewer.image_zoom_active():
             app.viewer.adjust_image_zoom(0.0, image_zoom_limit(ref_of(app)))
+        app.viewer.advance_zoom()
         ensure_mosaics(ref_of(app), ref_of(app.viewer))
         return
     if app.viewer.help_open:
